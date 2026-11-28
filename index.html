@@ -1761,7 +1761,8 @@ header .kbar{display:none}
 .ph-ainote{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.6}
 @media (max-width:420px){.ph-row .jpw{grid-column:2}}
 /* ---- game: ミーモ・タイムアタック ---- */
-.bnav{grid-template-columns:repeat(6,1fr)!important}
+.bnav{grid-template-columns:repeat(5,1fr)!important}
+#navSet{display:none!important}
 .gamev{background:#0a0a0c!important;color:#f2f2f3;font-family:var(--f-jp);font-weight:800;overflow:hidden!important;padding-bottom:0!important}
 .gm-top{position:relative;height:100%;min-height:560px;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px calc(78px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:hidden}
 .gm-deco{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -2222,6 +2223,17 @@ button.me-s{cursor:pointer}
 .me-s b{font-family:var(--f);font-weight:900;font-size:1.4rem}
 .me-s small{font-family:var(--f-jp);font-size:.75rem;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wdv{z-index:61}
+/* overlays from Mimo's page slide back down the way they came up when closed */
+.mev,.setv{transition:transform .38s cubic-bezier(.3,1.1,.4,1),visibility 0s linear .38s}
+.mev.open,.setv.open{transition:transform .38s cubic-bezier(.3,1.1,.4,1),visibility 0s}
+.setv{z-index:62}
+#setv .bv-hero{position:sticky;top:0;z-index:5}
+/* dressing-up screen: ✕ / 着せ替え / 完了 on the page above the stage; the stage shows Mimo head to toe */
+.wdv .wd-top{position:static;padding:max(6px,calc(env(safe-area-inset-top,0px) - 6px)) 12px 6px}
+.wdv .me-stage{height:300px;margin:0 16px;border-radius:28px}
+.wdv .me-stage>.mfig{top:auto;bottom:22px;width:176px;margin-left:-88px}
+.wdv .me-stage::after{content:"";position:absolute;left:50%;bottom:14px;width:180px;height:24px;margin-left:-90px;border-radius:50%;background:rgba(0,0,0,.08);z-index:-1}
+.wdv .me-stage{isolation:isolate}
 .me-shop{margin-top:4px}
 .me-body{display:flex;flex-direction:column;gap:14px;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 .me-bar{display:flex;align-items:center;gap:12px}
@@ -2415,8 +2427,9 @@ header.qh{padding-bottom:6px}
     </div>
   </section>
   <section class="bv mev wdv" id="wdv" role="dialog" aria-modal="true" aria-labelledby="wdTitle" aria-hidden="true">
+    <div class="me-top wd-top"><button class="me-ib" id="wdClose" aria-label="閉じる"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="wdTitle">着せ替え</h2><span class="me-tr"><button class="me-done" id="wdDone">完了</button></span></div>
     <div class="me-stage"><span class="mfig" id="wdFig"></span>
-      <div class="me-top"><button class="me-ib" id="wdClose" aria-label="閉じる"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="wdTitle">着せ替え</h2><span class="me-tr"><button class="me-done" id="wdDone">完了</button></span></div>
+      
     </div>
     <div class="sv-in me-body">
       <div class="me-wd" id="meWd"><p class="me-none" id="meNone">まだアイテムを持っていません。ショップで買うと、ここで着せ替えられます。</p></div>
@@ -2618,8 +2631,8 @@ header.qh{padding-bottom:6px}
   <div class="gscr g-on" id="gOn"></div>
 </div>
 
-<section class="bv navv setv" id="setv" role="dialog" aria-labelledby="setTitle" aria-hidden="true">
-  <div class="bv-hero"><div class="sv-in"><div class="sv-bar"><span></span><h2 id="setTitle">設定</h2><span></span></div></div></div>
+<section class="bv setv" id="setv" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
+  <div class="bv-hero"><div class="sv-in"><div class="sv-bar"><button class="sv-x" id="setClose" aria-label="閉じる"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="setTitle">設定</h2><span></span></div></div></div>
   <div class="sv-in bv-body setbody">
   <h2 class="sgl" id="thTitle">画面の明るさ</h2>
   <div class="sgroup thseg" role="radiogroup" aria-labelledby="thTitle"><button type="button" role="radio" data-th="auto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 6.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg><span>端末に合わせる</span></button><button type="button" role="radio" data-th="dark"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg><span>暗い</span></button><button type="button" role="radio" data-th="light"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><span>明るい</span></button><select id="theme" hidden><option value="auto">端末に合わせる</option><option value="dark">暗い</option><option value="light">明るい</option></select></div>
@@ -3317,7 +3330,7 @@ function openPrem(){const v=$('premv');v.classList.add('open');v.setAttribute('a
 function closePrem(){const v=$('premv');v.classList.remove('open');v.setAttribute('aria-hidden','true');if(!document.querySelector('.bv.open'))document.body.classList.remove('sv-lock')}
 function renderPrem(){document.querySelectorAll('.pm-plan').forEach(b=>b.setAttribute('aria-checked',b.dataset.plan===pmPlan))}
 function navOn(id){for(const b of document.querySelectorAll('.bnav button'))b.classList.toggle('on',b.id===id)}
-function closeNavViews(){libSel=null;libArm=false;for(const id of ['libv','setv','shopnv','gamev']){const v=$(id);v.classList.remove('open');v.setAttribute('aria-hidden','true')} document.body.classList.remove('sv-lock')}
+function closeNavViews(){libSel=null;libArm=false;for(const id of ['libv','shopnv','gamev']){const v=$(id);v.classList.remove('open');v.setAttribute('aria-hidden','true')} document.body.classList.remove('sv-lock')}
 function openNavView(id){if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();const v=$(id);v.classList.add('open');v.setAttribute('aria-hidden','false');v.scrollTop=0;document.body.classList.add('sv-lock')}
 function goHome(){if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();navOn('navHome');scrollTo({top:0,behavior:'smooth'})}
 function setLibSel(on){libSel=on?new Set():null;libArm=false;renderLib()}
@@ -4723,10 +4736,12 @@ $('askClose').onclick=closeAsk;
 $('navHome').onclick=goHome;
 $('navNew').onclick=()=>{if(deckOpen())return;openDeckEdit('new')};
 $('navLib').onclick=()=>{renderLib();openNavView('libv');navOn('navLib')};
-$('navSet').onclick=()=>{renderAiStats();openNavView('setv');navOn('navSet')};
+function openSet(){renderAiStats();const v=$('setv');v.classList.add('open');v.setAttribute('aria-hidden','false');v.scrollTop=0;document.body.classList.add('sv-lock');setTimeout(()=>$('setClose').focus({preventScroll:true}),50)}
+function closeSet(){const v=$('setv');v.classList.remove('open');v.setAttribute('aria-hidden','true');if(!$('mev').classList.contains('open'))document.body.classList.remove('sv-lock');$('meSet').focus({preventScroll:true})}
+$('navSet').onclick=openSet; $('setClose').onclick=closeSet;
 $('navShop').onclick=()=>{renderShopTab();openNavView('shopnv');navOn('navShop')};
 $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')};
-{const ids=['libv','setv','shopnv','gamev','deckv'];const sync=()=>document.body.classList.toggle('navopen',ids.some(id=>$(id).classList.contains('open')));
+{const ids=['libv','shopnv','gamev','deckv'];const sync=()=>document.body.classList.toggle('navopen',ids.some(id=>$(id).classList.contains('open')));
   const mo=new MutationObserver(sync);ids.forEach(id=>mo.observe($(id),{attributes:true,attributeFilter:['class']}));sync();}
 // ---- iPhone-like feel ----------------------------------------------------
 // real spring curves (where the browser can draw them): --ease-ios settles without bouncing, --spring overshoots a little
@@ -4766,7 +4781,7 @@ $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')}
 
 // swipe left/right on a bottom-nav screen: the screen follows the finger and the neighbouring one slides in beside it
 (function(){
-  const ORDER=['navHome','navLib','navNew','navShop','navGame','navSet'];
+  const ORDER=['navHome','navLib','navNew','navShop','navGame'];
   const viewOf=id=>({navHome:document.querySelector('.wrap'),navLib:$('libv'),navNew:$('deckv'),navShop:$('shopnv'),navGame:$('gamev'),navSet:$('setv')})[id];
   const curNav=()=>{const b=document.querySelector('.bnav button.on');return b?b.id:'navHome'};
   const overlayOpen=()=>['askv','shopv','premv','bv','gplay'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
@@ -4906,12 +4921,12 @@ $('bagBtn').onclick=()=>toast('<div><strong>ランキングは準備中です</s
 $('hangerBtn').onclick=e=>{e.stopPropagation();$('wardrobe').hidden?openWardrobe():closeWardrobe()};
 $('wardrobe').onclick=e=>e.stopPropagation();
 document.addEventListener('click',()=>{const wd=$('wardrobe');if(!wd.hidden&&!wd.classList.contains('inme'))closeWardrobe()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('wdv').classList.contains('open')){closeWd();return}if($('mev').classList.contains('open')&&!$('bv').classList.contains('open')&&!$('sv').classList.contains('open')){closeMe();return}if(!$('cedit').hidden){closeCardEdit();return}if(bigCard)setBigCard(false);closeOpt();if(deckOpen()){closeDeckEdit();navOn('navHome')}if($('askv').classList.contains('open'))closeAsk();if($('shopv').classList.contains('open'))closeShop();closeWardrobe()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('setv').classList.contains('open')&&$('mev').classList.contains('open')){closeSet();return}if($('wdv').classList.contains('open')){closeWd();return}if($('mev').classList.contains('open')&&!$('bv').classList.contains('open')&&!$('sv').classList.contains('open')){closeMe();return}if(!$('cedit').hidden){closeCardEdit();return}if(bigCard)setBigCard(false);closeOpt();if(deckOpen()){closeDeckEdit();navOn('navHome')}if($('askv').classList.contains('open'))closeAsk();if($('shopv').classList.contains('open'))closeShop();closeWardrobe()}});
 applyWear(); renderAiStats();
 $('ptsBtn').onclick=openBadges; $('bvClose').onclick=closeBadges;
 $('mascot').onclick=openMe; $('meClose').onclick=closeMe;
 $('meAsk').onclick=()=>{closeMe();openAsk(ASK_FREE)}; $('meShop').onclick=()=>{closeMe();$('navShop').click()};
-$('meWdBtn').onclick=openWd; $('wdClose').onclick=()=>closeWd(); $('wdDone').onclick=()=>closeWd(); $('meSet').onclick=()=>{closeMe();$('navSet').click()};
+$('meWdBtn').onclick=openWd; $('wdClose').onclick=()=>closeWd(); $('wdDone').onclick=()=>closeWd(); $('meSet').onclick=openSet;
 $('meStk').onclick=openStreak; $('deckNameBtn').onclick=()=>$('navLib').click();
 $('goal').value=String(S.goal);
 $('goal').onchange=()=>{S.goal=+$('goal').value;if(checkGoal())celebrateGoal();save();header()};
