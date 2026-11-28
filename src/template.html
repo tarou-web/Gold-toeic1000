@@ -2215,6 +2215,17 @@ html.th-light .sgroup,html.th-light .acard{box-shadow:0 3px 0 #e1dee9}
 
 html.th-light .rvg-pills button[aria-selected=true],html.th-light .dk-seg button[aria-selected=true],html.th-light .sn-cats button[aria-selected=true],html.th-light #shopnv .sn-cats button[aria-selected=true]{background:#fff;color:var(--fg);box-shadow:0 2px 0 #d9d5e3}
 html.th-light .sn-ad .sn-g{background:#ebe9f2;color:#24222b}
+/* light mode: controls that still used dark-mode colours (selected item turned near-black with dark text) */
+html.th-light .tseg button[aria-checked=true]{background:#fff;color:var(--fg);box-shadow:0 2px 0 #d9d5e3}
+html.th-light .tkind button[aria-pressed=true]{border-color:#f5c518;background:#fff6d1;color:var(--fg)}
+html.th-light .tkind button[aria-pressed=true] i{background:#f5c518;color:#24222b}
+html.th-light .rvg-pills button{background:#ebe9f2;color:#625f6c}
+html.th-light .rvg-pills button[aria-selected=true]{background:#fff;color:var(--fg)}
+html.th-light .dk-seg .seg-ind,html.th-light .tabs .seg-ind{background:#fff;box-shadow:0 2px 0 #d9d5e3}
+html.th-light .dk-seg button[aria-selected=true]{color:var(--fg)}
+html.th-light .tnum.tkinds button{border-color:var(--line)}
+html.th-light .bnav .seg-ind{background:#ebe9f2}
+html.th-light .li-cur{color:#7a5d00}
 .dk-name input:focus-visible,.dk-add input:focus-visible{outline:none}
 
 /* today's goal = the ring around Mimo + a small d/g tag (no bar, so it never looks like the card's progress bar) */
@@ -2627,7 +2638,7 @@ function applyTheme(){
   const dark=v==='dark'||(v==='auto'&&darkMQ.matches), r=document.documentElement;
   if(v==='auto')r.removeAttribute('data-theme'); else r.setAttribute('data-theme',v);
   r.classList.toggle('th-dark',dark); r.classList.toggle('th-light',!dark);
-  const m=document.querySelector('meta[name=theme-color]'); if(m)m.setAttribute('content',dark?'#18181a':'#f3f2f7');
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content',dark?'#18181a':'#f3f2f7'));
 }
 applyTheme(); darkMQ.addEventListener&&darkMQ.addEventListener('change',applyTheme);
 let S={known:{},miss:{},fav:{}};

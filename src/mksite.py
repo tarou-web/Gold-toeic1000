@@ -9,7 +9,7 @@ headpart,bodypart=t[:i],t[i:]
 headpart=headpart.replace('<meta name="claude:viewport-fit-sides" content="cover">\n','')
 reset="""<style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{overflow-x:clip;overscroll-behavior-x:none}html{background:#18181a}
+html,body{overflow-x:clip;overscroll-behavior-x:none}html{background:var(--bg,#18181a)}
 body{margin:0;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 *{touch-action:manipulation}
 img{max-width:100%}[hidden]{display:none!important}
@@ -23,6 +23,13 @@ html=f"""<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+// light mode: dark text on a light status bar (black-translucent always draws white text, so it needs a dark band)
+(function(){{try{{var t=(JSON.parse(localStorage.getItem('toeic1000-v1-p')||'{{}}').theme)||'auto';
+var dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+if(!dark)document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').setAttribute('content','default');
+}}catch(e){{}}}})();
+</script>
 <meta name="apple-mobile-web-app-title" content="Meemory">
 <meta name="theme-color" content="#18181a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#18181a" media="(prefers-color-scheme: dark)">
