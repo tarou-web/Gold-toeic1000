@@ -2203,10 +2203,11 @@ button.me-s{cursor:pointer}
 #setv .bv-hero{position:sticky;top:0;z-index:5}
 /* dressing-up screen: ✕ / 着せ替え / 完了 on the page above the stage; the stage shows Mimo head to toe */
 .wdv .wd-top{position:static;padding:max(6px,calc(env(safe-area-inset-top,0px) - 6px)) 12px 6px}
-.wdv .me-stage{height:300px;margin:0 16px;border-radius:28px}
-.wdv .me-stage>.mfig{top:auto;bottom:22px;width:176px;margin-left:-88px}
+.wdv .me-stage{height:280px;margin:0 16px;border-radius:28px}
+.wdv .me-stage>.mfig{top:auto;bottom:-1px;width:176px;margin-left:-88px}
 .wdv .me-stage::after{content:"";position:absolute;left:50%;bottom:14px;width:180px;height:24px;margin-left:-90px;border-radius:50%;background:rgba(0,0,0,.08);z-index:-1}
 .wdv .me-stage{isolation:isolate}
+html.th-dark .wdv .me-stage::after{background:rgba(0,0,0,.3)}
 .me-shop{margin-top:4px}
 .me-body{display:flex;flex-direction:column;gap:14px;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 .me-bar{display:flex;align-items:center;gap:12px}
