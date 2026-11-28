@@ -3806,7 +3806,7 @@ function fillCard(){
   $('back').innerHTML=faceHTML(d,je?'en':'jp',true);
   void f.offsetWidth; f.classList.remove('instant');
   setPos();
-  if(hiP!==P){hiP=P;hi=ci} hi=Math.max(hi,ci);
+  if(hiP!==P){hiP=P;hi=ci;gone={}} hi=Math.max(hi,ci);
   $('prev').disabled=ci===0; $('next').disabled=ci>=hi;
 }
 function reshuffle(){$('order').value='shuf'; savePrefs(); ctlSync(); P=pool(); ci=0; fillCard()}
@@ -3882,20 +3882,33 @@ function showEnd(){
   };
   if(allOk&&typeof fanfare==='function')fanfare();
 }
-let hi=0,hiP=null; // the furthest card reached in this deal: 「›」 only goes back up to it (like a browser)
-function slideIn(from){const sc=$('scene');if(!sc||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const W=sc.offsetWidth;
-  sc.animate([{transform:`translateX(${from*W*.6}px)`,opacity:0},{transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.3,1)'})}
-function go(n){if(judging)return;if(n>0&&ci>=hi)return;const c=Math.max(0,Math.min(P.length-1,ci+n));if(c!==ci){ci=c;fillCard();slideIn(n<0?-1:1)}}
+let hi=0,hiP=null,gone={}; // hi: the furthest card reached in this deal (「›」 only goes back up to it, like a browser); gone[i]: which way card i left (1 = 覚えた →, -1 = まだ ←)
+const noMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const offX=(d,W)=>`translateX(${d*Math.round(W*1.4)}px) rotate(${d*18}deg)`;
+function go(n){
+  if(judging)return; if(n>0&&ci>=hi)return;
+  const c=Math.max(0,Math.min(P.length-1,ci+n)); if(c===ci)return;
+  const sc=$('scene'), W=sc.offsetWidth;
+  if(n<0){ // the previous card comes back from the side it was slid off to, the same move played backwards
+    const d=gone[c]||-1; ci=c; fillCard(); if(noMotion())return;
+    judging=true; const an=sc.animate([{transform:offX(d,W)},{transform:'none'}],{duration:240,easing:'ease-out'}); an.onfinish=an.oncancel=()=>{judging=false};
+  } else { // forward: this card slides off the way it went before, then the next one appears
+    const d=gone[ci]||1; if(noMotion()){ci=c;fillCard();return}
+    judging=true; const an=sc.animate([{transform:'none'},{transform:offX(d,W)}],{duration:240,easing:'ease-in',fill:'forwards'});
+    an.onfinish=()=>{judging=false;ci=c;fillCard();an.cancel();sc.animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})};
+  }
+}
 let judging=false;
 function fly(ok){
   const sc=$('scene'); if(judging||!P[ci])return;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){mark(ok);return}
   judging=true; const W=sc.offsetWidth;
-  const an=sc.animate([{transform:'none'},{transform:`translateX(${(ok?1:-1)*Math.round(W*1.4)}px) rotate(${ok?18:-18}deg)`}],{duration:240,easing:'ease-in',fill:'forwards'});
+  const an=sc.animate([{transform:'none'},{transform:offX(ok?1:-1,W)}],{duration:240,easing:'ease-in',fill:'forwards'});
   an.onfinish=()=>{judging=false;mark(ok,true);an.cancel();if(!$('scene').hidden)$('scene').animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})};
 }
 function mark(ok,fast){
   const d=P[ci]; if(!d||judging) return; setTimeout(renderBigTop,0);
+  gone[ci]=ok?1:-1;
   {const r=rdOf();(ok?r.ok:r.ng).add(d.id);(ok?r.ng:r.ok).delete(d.id)}
   review(d.id,ok); if(ok){S.known[d.id]=1;studied(5);credit(d.id,true);earnCoin(d.id)} else {delete S.known[d.id]; S.miss[d.id]=(S.miss[d.id]||0)+1}
   sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=chip(d)); mascotSay(ok?'ok':'ng');
