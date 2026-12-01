@@ -3106,12 +3106,13 @@ function rvLayout(o){
   const k=w/RV_O.w; o.k=k; o.tx=x-k*RV_O.x; o.ty=y-k*RV_O.y;
   const cs=o.cv.style; cs.left=o.tx+'px'; cs.top=o.ty+'px'; cs.width=k*RV_AB.w+'px'; cs.height=k*RV_AB.h+'px';
   if(o.r){try{o.r.resizeDrawingSurfaceToCanvas()}catch(e){}}
+  if(o.mirror){const d=Math.min(devicePixelRatio||1,3);o.cv.width=Math.round(k*RV_AB.w*d);o.cv.height=Math.round(k*RV_AB.h*d)}
   return true;
 }
-function rvSync(o){
-  const el=o.el; if(!o.h||!o.k)return;
-  const rt=o.rt,h=o.h, sx=rt.scaleX, sy=rt.scaleY, th=h.rotation, cs=Math.cos(th), sn=Math.sin(th);
-  const k=o.k, tx=o.tx, ty=o.ty, R0=RV_ROOT, hx=o.hx, hy=o.hy;
+function rvSync(o,src){
+  const el=o.el; src=src||o; if(!src.h||!o.k)return;
+  const rt=src.rt,h=src.h, sx=rt.scaleX, sy=rt.scaleY, th=h.rotation, cs=Math.cos(th), sn=Math.sin(th);
+  const k=o.k, tx=o.tx, ty=o.ty, R0=RV_ROOT, hx=src.hx, hy=src.hy;
   // an artboard-space affine p -> L p + e, moved into the figure box's px (p_box = k p + t)
   const mk=(a,b,c,d,e,f)=>`matrix(${a},${b},${c},${d},${k*e+tx-(a*tx+c*ty)},${k*f+ty-(b*tx+d*ty)})`;
   // head: root( h + R(p - R0 - h) ) ; root: root(p - R0)
@@ -3135,14 +3136,14 @@ function rvAttach(el,skin){
         rvLayout(o);
         for(const i of r.stateMachineInputs('Mimo'))o.ins[i.name]=i;
         try{const ab=r.artboard;o.rt=ab.node('root');o.h=ab.node('headG');o.hx=o.h.x;o.hy=o.h.y}catch(e){o.h=null}
-        r.on(rive.EventType.Advance,()=>rvSync(o));
+        r.on(rive.EventType.Advance,()=>{rvSync(o);if(o.master)queueMicrotask(rvCopy)});
         requestAnimationFrame(()=>requestAnimationFrame(()=>{if(el._rv===o)el.classList.add('rv-on')}));
         if(o.paused)r.pause();
         if(o.queued){const q=o.queued;o.queued=null;setTimeout(()=>rvFire(el,q),60)}},
       onLoadError:()=>rvDrop(el)});
   },()=>rvDrop(el));
 }
-function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; RV.all.delete(o); el.classList.remove('rv-on'); o.cv.remove(); try{o.ro.disconnect()}catch(e){} try{o.r&&o.r.cleanup()}catch(e){}
+function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; RV.all.delete(o); RVM.sl.delete(o); RVM.io&&RVM.io.unobserve(el); el.classList.remove('rv-on'); o.cv.remove(); try{o.ro.disconnect()}catch(e){} try{o.r&&o.r.cleanup()}catch(e){}
   for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=''}
 // fire a move; a figure that is still loading plays it as soon as it is ready
 function rvFire(el,name){const o=el&&el._rv; if(!o)return false;
@@ -3154,12 +3155,38 @@ function rvRun(el,on){const o=el&&el._rv; if(!o)return; o.paused=!on; if(o.r){tr
 let rvT=0;
 function rvTick(){ if(rvT)return; rvT=setInterval(()=>{
   for(const o of [...RV.all]){const el=o.el;
+    if(o.master)continue;
     if(!el.isConnected){rvDrop(el);continue}
+    if(o.mirror)continue;
     const vis=document.visibilityState==='visible'&&(el.checkVisibility?el.checkVisibility({visibilityProperty:true,opacityProperty:true}):!!el.offsetParent);
     if(vis===!!o.paused)rvRun(el,vis)}
-  if(!RV.all.size){clearInterval(rvT);rvT=0}},700)}
+  rvMasterRun();
+  if(!RV.all.size||(RV.all.size===1&&RVM.m&&RV.all.has(RVM.m._rv))){if(RVM.m&&RVM.m._rv)rvRun(RVM.m,false);clearInterval(rvT);rvT=0}},700)}
+// ---- shop cards: many small Mimos that move together. One hidden Mimo is drawn and every card
+// in view copies its picture each frame, so the cards stay in step and only one is ever animated.
+const RVM={m:null,sl:new Set(),io:null};
+const rvSeen=o=>o.inView&&document.visibilityState==='visible'&&o.el.isConnected&&(o.el.checkVisibility?o.el.checkVisibility({visibilityProperty:true,opacityProperty:true}):!!o.el.offsetParent);
+function rvMasterRun(){const m=RVM.m; if(!m||!m._rv)return; let on=false; for(const o of RVM.sl)if(rvSeen(o)){on=true;break}
+  if(on===!!m._rv.paused)rvRun(m,on)}
+function rvCopy(){const m=RVM.m&&RVM.m._rv; if(!m)return;
+  for(const o of RVM.sl){if(!rvSeen(o)||!o.k)continue;
+    const c=o.cx||(o.cx=o.cv.getContext('2d')); c.clearRect(0,0,o.cv.width,o.cv.height); c.drawImage(m.cv,0,0,o.cv.width,o.cv.height);
+    if(!o.el.classList.contains('rv-on'))o.el.classList.add('rv-on');
+    rvSync(o,m)}}
+function rvMirror(el){
+  if(el._rv||typeof ResizeObserver==='undefined')return;
+  if(!RVM.m){const h=RVM.m=document.createElement('span');h.className='mfig';h.setAttribute('aria-hidden','true');
+    h.style.cssText='position:fixed;left:-1000px;top:0;width:110px;pointer-events:none';h.innerHTML='<img src="mascot.png" alt="">';document.body.appendChild(h)}
+  if(!RVM.m._rv)rvAttach(RVM.m,''); RVM.m._rv.master=true;
+  if(!RVM.io)RVM.io=new IntersectionObserver(es=>{for(const e of es){const o=e.target._rv;if(o)o.inView=e.isIntersecting}rvMasterRun()});
+  const o=el._rv={el,cv:document.createElement('canvas'),mirror:true,k:0};
+  o.cv.className='rv-cv'; o.cv.setAttribute('aria-hidden','true'); el.insertBefore(o.cv,el.firstChild);
+  o.ro=new ResizeObserver(()=>{if(el._rv===o)rvLayout(o)}); o.ro.observe(el);
+  RV.all.add(o); RVM.sl.add(o); RVM.io.observe(el); rvTick();
+}
 // game and shop figures are written as HTML strings: <span class="mfig" data-rv> marks the ones that move
-function rvScan(root){(root||document).querySelectorAll('.mfig[data-rv]').forEach(el=>{if(el._rv)return;rvAttach(el,'');
+function rvScan(root){(root||document).querySelectorAll('.mfig[data-rvm]').forEach(el=>{if(!el._rv)rvMirror(el)});
+  (root||document).querySelectorAll('.mfig[data-rv]').forEach(el=>{if(el._rv)return;rvAttach(el,'');
   const w=el.closest('.won,.lost'); if(w&&el._rv)el._rv.queued=w.classList.contains('won')?'correct':'wrong'})}
 // ---- shop: try things on Meemo, then buy / wear
 const SHOP_CATS=[['head','ぼうし','hat'],['face','顔','face'],['neck','首もと','neck']];
@@ -3437,7 +3464,7 @@ function renderShopTab(){
   $('snCats').innerHTML=cats.map(([sl,l])=>`<button role="tab" data-cat="${sl}" aria-selected="${sl===snCat}">${l}</button>`).join('');
   const pv=x=>slot==='head'?fig('','',x.id):slot==='neck'?fig('','','',x.id):fig('',x.id,'');
   $('snItems').innerHTML=list.map(x=>{const o=S.owned[x.id],w=worn===x.id;
-    return `<button class="sn-it ${x.id===snSel?'on':''}" data-it="${x.id}" aria-pressed="${x.id===snSel}" aria-label="${esc(x.name)}"><span class="sh-pv mfig">${pv(x)}</span><span class="sn-nm">${esc(x.short||x.name)}</span><span class="sn-pr">${w?'着ている':o?'持っている':C+x.price}</span></button>`}).join('');
+    return `<button class="sn-it ${x.id===snSel?'on':''}" data-it="${x.id}" aria-pressed="${x.id===snSel}" aria-label="${esc(x.name)}"><span class="sh-pv mfig" data-rvm>${pv(x)}</span><span class="sn-nm">${esc(x.short||x.name)}</span><span class="sn-pr">${w?'着ている':o?'持っている':C+x.price}</span></button>`}).join('');
   $('snCats').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{snCat=b.dataset.cat;snSel=null;renderShopTab();$('snItems').scrollLeft=0});
   $('snItems').querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{const sl=$('snItems').scrollLeft;snSel=b.dataset.it;renderShopTab();$('snItems').scrollLeft=sl});
   const no=$('snNo'); if(no)no.onclick=closeSnSheet;
