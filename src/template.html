@@ -2186,6 +2186,12 @@ html.th-light .totop{background:#fff;box-shadow:0 6px 18px rgba(60,50,90,.18),0 
 html.th-light #shopnv .sn-box2 .sn-cats button[aria-selected=false]{box-shadow:0 3px 0 #e1dee9}
 html.th-light #shopnv .sn-box2 .sn-cats button[aria-selected=true]{background:#24222b;color:#fff;box-shadow:none}
 #shopnv .sn-box2 .sn-shelf{margin:0 -16px;padding:2px 16px 8px;gap:10px;scroll-padding-inline:16px}
+/* the bar under the cards: shows where you are, and can be dragged to scroll */
+.sn-bar{position:relative;height:24px;margin:2px 22px 0;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sn-bar::before{content:"";position:absolute;left:0;right:0;top:9px;height:6px;border-radius:3px;background:var(--line,#e1dee9)}
+.sn-bar>i{position:absolute;top:9px;left:0;height:6px;border-radius:3px;background:var(--mut,#625f6c);transition:height .15s,top .15s}
+.sn-bar.drag>i,.sn-bar:active>i{top:7px;height:10px;border-radius:5px;background:var(--fg,#24222b)}
+.sn-bar[hidden]{display:none}
 #shopnv .sn-box2 .sn-shelf .sn-it{width:164px;padding:14px 6px 12px;border-radius:20px;background:var(--surface);gap:4px}
 #shopnv .sn-box2 .sn-shelf .sn-it .sh-pv{width:100px}
 #shopnv .sn-box2 .sn-shelf .sn-nm{font-size:14px;font-weight:800;margin-top:4px}
@@ -2600,6 +2606,7 @@ header.qh{padding-bottom:6px}
     <div class="sn-box2">
       <div class="sn-cats" id="snCats" role="tablist" aria-label="種類"></div>
       <div class="sn-shelf" id="snItems"></div>
+      <div class="sn-bar" id="snBar" aria-hidden="true"><i></i></div>
     </div>
     <div class="sn-h"><b>広告を見てもらう</b><small>毎日リセット</small></div>
     <button class="sn-adc" data-ad="coin"><span class="sn-t"><svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38b00" stroke-width="1.6"/></svg><span><b>コイン</b><small id="adL-coin"></small></span></span><span class="sn-g"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>+20</span></button>
@@ -3448,7 +3455,32 @@ function limitCard(id,on,title,k,n){const b=$(id);if(!b)return;if(!on){b.innerHT
   b.querySelector('.lim-ad').onclick=()=>adSoon(k); b.querySelector('.lim-pm').onclick=openPrem}
 let snCat='head', snSel=null;
 function closeSnSheet(){if(!snSel)return;const sl=$('snItems').scrollLeft;snSel=null;renderShopTab();$('snItems').scrollLeft=sl}
+// shop: the bar under the cards follows the shelf, and dragging the bar scrolls the shelf
+function snBarUpd(){
+  const sh=$('snItems'),bar=$('snBar'); if(!sh||!bar)return;
+  const max=sh.scrollWidth-sh.clientWidth; bar.hidden=max<=2; if(bar.hidden)return;
+  const W=bar.clientWidth, tw=Math.max(40,W*sh.clientWidth/sh.scrollWidth), th=bar.firstElementChild;
+  th.style.width=tw+'px'; th.style.transform=`translateX(${(W-tw)*Math.min(1,Math.max(0,sh.scrollLeft/max))}px)`;
+}
+{
+  let drag=null; const sh=()=>$('snItems');
+  const at=e=>{const bar=$('snBar'),r=bar.getBoundingClientRect(),s=sh(),max=s.scrollWidth-s.clientWidth;
+    const tw=bar.firstElementChild.offsetWidth, x=e.clientX-r.left-drag.off;
+    s.scrollLeft=max*Math.min(1,Math.max(0,x/(r.width-tw)))};
+  document.addEventListener('pointerdown',e=>{const bar=e.target.closest&&e.target.closest('#snBar'); if(!bar)return;
+    const th=bar.firstElementChild, tr=th.getBoundingClientRect();
+    // grab the thumb where it was touched; a touch on the track centres the thumb under the finger
+    drag={id:e.pointerId,off:(e.clientX>=tr.left&&e.clientX<=tr.right)?e.clientX-tr.left:tr.width/2};
+    bar.classList.add('drag'); sh().style.scrollSnapType='none'; bar.setPointerCapture(e.pointerId); at(e); e.preventDefault()});
+  document.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)at(e)});
+  const end=e=>{if(!drag||e.pointerId!==drag.id)return; drag=null; const bar=$('snBar'); bar.classList.remove('drag'); sh().style.scrollSnapType=''};
+  document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
+  addEventListener('resize',snBarUpd);
+  document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='snItems')snBarUpd()},true);
+  if(typeof ResizeObserver!=='undefined')requestAnimationFrame(()=>{const b=$('snBar');b&&new ResizeObserver(snBarUpd).observe(b)});
+}
 function renderShopTab(){
+  requestAnimationFrame(snBarUpd);
   $('snCoins').textContent=S.coins||0;
   const cats=SHOP_CATS.filter(([sl])=>ITEMS.some(it=>it.slot===sl));
   if(!cats.some(c=>c[0]===snCat))snCat=cats[0][0];
