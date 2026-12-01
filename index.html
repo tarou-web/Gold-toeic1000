@@ -2255,6 +2255,7 @@ html.th-light .sw i{background:#e3e1ea}
 .sw input:checked:active+i::after,.swrow:active .sw input:checked+i::after{left:16px}
 .sw input:focus-visible+i{outline:2px solid var(--green);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+.lt-burst{position:fixed;left:50%;top:44%;width:min(115vw,540px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:80;pointer-events:none}
 .mev{z-index:59}
 /* Mimo's page (Duolingo-like): a stage up under the status bar with ✕ / hanger / gear on it, Mimo cut off a little below the waist */
 .mev .me-body{padding-top:14px}
@@ -3570,7 +3571,15 @@ function badgeHTML(p,small){
 }
 let toastTimer=null;
 function toast(html){const el=$('toast');el.innerHTML=html;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
-function celebrateGoal(){toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`);fanfare()}
+// a Lottie burst (confetti, star, ring) over the screen when today's goal is met; the player loads only the first time it's needed
+let lottieP=null;
+function loadLottie(){return lottieP||(lottieP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='lib/lottie_light.min.js';sc.onload=()=>res(window.lottie);sc.onerror=()=>{lottieP=null;rej()};document.head.appendChild(sc)}))}
+async function burst(name='goal'){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  try{const L=await loadLottie(); const d=document.createElement('div'); d.className='lt-burst'; d.setAttribute('aria-hidden','true'); document.body.appendChild(d);
+    const an=L.loadAnimation({container:d,renderer:'svg',loop:false,autoplay:true,path:'lib/'+name+'.json'});
+    const done=()=>{try{an.destroy()}catch(e){} d.remove()}; an.addEventListener('complete',done); setTimeout(done,4000)}catch(e){}}
+function celebrateGoal(){burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`);fanfare()}
 // a new badge also pays shopping points: badge points ÷ 10 (once per badge)
 function badgeReward(p){
   S.bcoin=S.bcoin||{}; if(S.bcoin[p])return 0;
