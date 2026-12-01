@@ -314,7 +314,7 @@ body.sv-lock{overflow:hidden}
 .bnav #navShop.bump svg,.stat.bag.bump svg{animation:bagbump .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes bagbump{40%{transform:scale(1.35) rotate(-8deg)}}
 .mfig{position:relative;display:block}
-.mfig>.rv-cv{position:absolute;left:-21.653%;top:-19.605%;width:143.30%;height:122.53%;display:block;pointer-events:none}
+.mfig>.rv-cv{position:absolute;left:-21.653%;top:-19.605%;width:143.30%;height:122.53%;display:block;pointer-events:none;max-width:none}
 .mfig.rv-on>img{visibility:hidden}
 .mfig>svg[data-s]{transform-origin:0 0}
 .me-stage>.mfig.rv-on{cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -2126,6 +2126,7 @@ html.th-light .gm-start{box-shadow:0 5px 0 #cfa400}
 .gw-st .a .mfig{transform:scaleX(-1)}
 .gw-st .lost .fig{filter:brightness(.35) grayscale(.7);transform:rotate(-8deg)}
 .gw-st .won .fig{animation:ghop .6s cubic-bezier(.3,1.6,.5,1) 2}
+.gw-st .won .fig:has(.rv-on){animation:none}
 .gw-st .fig{width:100%;height:100%}
 
 .gplay[data-s=dres] .g-on{overflow-y:auto}
@@ -3085,8 +3086,8 @@ function applyWear(){
 // The still <img> stays underneath as the fallback (no skin support yet, no runtime, load error).
 // Hats, glasses and neckwear follow the rig: every frame the head and root transforms are read
 // from the artboard and copied onto the accessory SVGs.
-const RV={p:null,buf:null};
-const RV_O={x:63.46,y:83.2,w:293.08}, RV_ROOT={x:210,y:468}; // the picture's box inside the 420x520 artboard
+const RV={p:null,buf:null,all:new Set()};
+const RV_O={x:63.46,y:83.2,w:293.08}, RV_ROOT={x:210,y:468}, RV_AB={w:420,h:520}; // the picture's box inside the 420x520 artboard
 function rvReady(){
   if(RV.p)return RV.p;
   RV.p=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/rive.js';s.onerror=no;
@@ -3096,13 +3097,23 @@ function rvReady(){
   RV.p.catch(()=>{});
   return RV.p;
 }
+// where the still picture is drawn inside the figure box (it fills the width at the top, or is
+// letterboxed with object-fit:contain in the game); the canvas and the accessory maths follow it
+function rvLayout(o){
+  const el=o.el,im=el.querySelector('img'); if(!im)return false;
+  let x=im.offsetLeft,y=im.offsetTop,w=im.offsetWidth,h=im.offsetHeight; if(!w||!h)return false;
+  if(getComputedStyle(im).objectFit==='contain'){const r=465/364; if(h/w>r){const nh=w*r;y+=(h-nh)/2;h=nh}else{const nw=h/r;x+=(w-nw)/2;w=nw}}
+  const k=w/RV_O.w; o.k=k; o.tx=x-k*RV_O.x; o.ty=y-k*RV_O.y;
+  const cs=o.cv.style; cs.left=o.tx+'px'; cs.top=o.ty+'px'; cs.width=k*RV_AB.w+'px'; cs.height=k*RV_AB.h+'px';
+  if(o.r){try{o.r.resizeDrawingSurfaceToCanvas()}catch(e){}}
+  return true;
+}
 function rvSync(o){
-  const el=o.el,W=el.clientWidth; if(!W||!o.h)return;
+  const el=o.el; if(!o.h||!o.k)return;
   const rt=o.rt,h=o.h, sx=rt.scaleX, sy=rt.scaleY, th=h.rotation, cs=Math.cos(th), sn=Math.sin(th);
-  const k=W/RV_O.w, ox=RV_O.x, oy=RV_O.y, R0=RV_ROOT;
-  const mk=(a,b,c,d,e,f)=>{ // affine in artboard units -> CSS matrix in the figure box's px
-    const ex=a*ox+c*oy+e-ox, fy=b*ox+d*oy+f-oy; return `matrix(${a},${b},${c},${d},${k*ex},${k*fy})`};
-  const hx=o.hx, hy=o.hy;
+  const k=o.k, tx=o.tx, ty=o.ty, R0=RV_ROOT, hx=o.hx, hy=o.hy;
+  // an artboard-space affine p -> L p + e, moved into the figure box's px (p_box = k p + t)
+  const mk=(a,b,c,d,e,f)=>`matrix(${a},${b},${c},${d},${k*e+tx-(a*tx+c*ty)},${k*f+ty-(b*tx+d*ty)})`;
   // head: root( h + R(p - R0 - h) ) ; root: root(p - R0)
   const a=sx*cs,c=-sx*sn,b=sy*sn,d=sy*cs;
   const head=mk(a,b,c,d, rt.x+sx*hx-(a*(R0.x+hx)+c*(R0.y+hy)), rt.y+sy*hy-(b*(R0.x+hx)+d*(R0.y+hy)));
@@ -3111,28 +3122,45 @@ function rvSync(o){
 }
 function rvAttach(el,skin){
   if(!el)return;
-  if(skin||!window.Promise){rvDrop(el);return}
-  if(el._rv){if(el._rv.cv.parentNode!==el)el.insertBefore(el._rv.cv,el.firstChild);rvSync(el._rv);return}
-  const o=el._rv={el,cv:document.createElement('canvas'),ins:{},r:null};
+  if(skin||typeof ResizeObserver==='undefined'){rvDrop(el);return}
+  if(el._rv){const o=el._rv;if(o.cv.parentNode!==el)el.insertBefore(o.cv,el.firstChild);rvLayout(o);rvSync(o);return}
+  const o=el._rv={el,cv:document.createElement('canvas'),ins:{},r:null,k:0};
   o.cv.className='rv-cv'; o.cv.setAttribute('aria-hidden','true'); el.insertBefore(o.cv,el.firstChild);
+  o.ro=new ResizeObserver(()=>{if(el._rv===o)rvLayout(o)}); o.ro.observe(el);
+  RV.all.add(o); rvTick();
   rvReady().then(()=>{ if(el._rv!==o)return;
     const r=o.r=new rive.Rive({buffer:RV.buf,canvas:o.cv,stateMachines:'Mimo',autoplay:true,
       layout:new rive.Layout({fit:rive.Fit.Contain,alignment:rive.Alignment.Center}),
-      onLoad:()=>{ if(el._rv!==o){r.cleanup();return}
-        r.resizeDrawingSurfaceToCanvas();
+      onLoad:()=>{ if(el._rv!==o){try{r.cleanup()}catch(e){}return}
+        rvLayout(o);
         for(const i of r.stateMachineInputs('Mimo'))o.ins[i.name]=i;
         try{const ab=r.artboard;o.rt=ab.node('root');o.h=ab.node('headG');o.hx=o.h.x;o.hy=o.h.y}catch(e){o.h=null}
         r.on(rive.EventType.Advance,()=>rvSync(o));
         requestAnimationFrame(()=>requestAnimationFrame(()=>{if(el._rv===o)el.classList.add('rv-on')}));
-        if(o.paused)r.pause()},
+        if(o.paused)r.pause();
+        if(o.queued){const q=o.queued;o.queued=null;setTimeout(()=>rvFire(el,q),60)}},
       onLoadError:()=>rvDrop(el)});
   },()=>rvDrop(el));
 }
-function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; el.classList.remove('rv-on'); o.cv.remove(); try{o.r&&o.r.cleanup()}catch(e){}
+function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; RV.all.delete(o); el.classList.remove('rv-on'); o.cv.remove(); try{o.ro.disconnect()}catch(e){} try{o.r&&o.r.cleanup()}catch(e){}
   for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=''}
-function rvFire(el,name){const o=el&&el._rv; if(!o||!o.ins[name]||!el.classList.contains('rv-on'))return false; o.ins[name].fire(); return true}
+// fire a move; a figure that is still loading plays it as soon as it is ready
+function rvFire(el,name){const o=el&&el._rv; if(!o)return false;
+  if(!o.ins[name]||!el.classList.contains('rv-on')){o.queued=name;return true}
+  if(o.paused)rvRun(el,true); o.ins[name].fire(); return true}
 function rvRun(el,on){const o=el&&el._rv; if(!o)return; o.paused=!on; if(o.r){try{on?o.r.play():o.r.pause()}catch(e){}}}
-let rvResizeT; addEventListener('resize',()=>{clearTimeout(rvResizeT);rvResizeT=setTimeout(()=>{for(const id of ['meFig','wdFig']){const o=$(id)&&$(id)._rv;o&&o.r&&o.r.resizeDrawingSurfaceToCanvas()}const m=document.querySelector('#mascot .mfig');m&&m._rv&&m._rv.r&&m._rv.r.resizeDrawingSurfaceToCanvas()},150)});
+// figures are made and thrown away by innerHTML all over the app: once a second, figures that left
+// the page are freed, and ones that are hidden (closed screens) stop drawing
+let rvT=0;
+function rvTick(){ if(rvT)return; rvT=setInterval(()=>{
+  for(const o of [...RV.all]){const el=o.el;
+    if(!el.isConnected){rvDrop(el);continue}
+    const vis=document.visibilityState==='visible'&&(el.checkVisibility?el.checkVisibility({visibilityProperty:true,opacityProperty:true}):!!el.offsetParent);
+    if(vis===!!o.paused)rvRun(el,vis)}
+  if(!RV.all.size){clearInterval(rvT);rvT=0}},700)}
+// game and shop figures are written as HTML strings: <span class="mfig" data-rv> marks the ones that move
+function rvScan(root){(root||document).querySelectorAll('.mfig[data-rv]').forEach(el=>{if(el._rv)return;rvAttach(el,'');
+  const w=el.closest('.won,.lost'); if(w&&el._rv)el._rv.queued=w.classList.contains('won')?'correct':'wrong'})}
 // ---- shop: try things on Meemo, then buy / wear
 const SHOP_CATS=[['head','ぼうし','hat'],['face','顔','face'],['neck','首もと','neck']];
 let shopCat='head', shopSel=null;
@@ -3398,7 +3426,7 @@ function renderShopTab(){
   const list=ITEMS.filter(x=>x.slot===slot).sort((a,b)=>a.price-b.price), c=cur(), worn=c[key], coins=S.coins||0;
   const it=list.find(x=>x.id===snSel)||null, own=it&&!!S.owned[it.id], on=it&&worn===it.id;
   const look=it?{...c,[key]:it.id}:c;
-  $('snFig').innerHTML=fig(look.skin,look.face,look.hat,look.neck);
+  $('snFig').innerHTML=fig(look.skin,look.face,look.hat,look.neck); rvAttach($('snFig'),look.skin);
   $('snName').textContent=it?it.name:''; $('snTag').textContent=!it?'':on?'着ている':own?'持っている':'試着中';
   $('snCatL').textContent=it?(cats.find(c=>c[0]===snCat)||[])[1]||'':'';
   $('snTag').classList.toggle('on',!!it&&!on);
@@ -5043,7 +5071,10 @@ $('ptsBtn').onclick=openBadges; $('bvClose').onclick=closeBadges;
  b.onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});b.classList.remove('on')};}
 $('snDim').onclick=closeSnSheet; document.addEventListener('keydown',e=>{if(e.key==='Escape'&&snSel){e.stopPropagation();closeSnSheet()}},true);
 $('mascot').onclick=openMe; $('meClose').onclick=closeMe;
-for(const id of ['meFig','wdFig'])$(id).addEventListener('click',()=>rvFire($(id),'tap'));
+for(const id of ['meFig','wdFig','snFig'])$(id).addEventListener('click',()=>rvFire($(id),'tap'));
+// game and shop figures come and go as HTML strings; attach the live Mimo to new ones
+{let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;rvScan()})}).observe(document.body,{childList:true,subtree:true})}
+document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('.gm-fig .mfig[data-rv],.gw-stage .mfig[data-rv]');if(f)rvFire(f,'tap')});
 $('meAsk').onclick=()=>{closeMe();openAsk(ASK_FREE)}; $('meShop').onclick=()=>{closeMe();$('navShop').click()};
 $('meWdBtn').onclick=openWd; $('wdClose').onclick=()=>closeWd(); $('wdDone').onclick=()=>closeWd(); $('meSet').onclick=openSet;
 $('meStk').onclick=openStreak; $('deckNameBtn').onclick=()=>$('navLib').click();
@@ -5135,7 +5166,7 @@ header(); setTab(tab); initSync(); initAcct();
       for(const o of others){if(opts.length>=4)break;if(!opts.includes(o.ja))opts.push(o.ja)}
       return {...q,opts:deal(opts,r)}});
   }
-  const figHTML=()=>{const c=cur();return `<span class="mfig">${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
+  const figHTML=()=>{const c=cur();return `<span class="mfig" data-rv>${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
   // ---- sounds (original synthesized tones) ----
@@ -5300,11 +5331,11 @@ header(); setTab(tab); initSync(); initAcct();
     bs.forEach((b,i)=>b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade')));
     reveal();
     if(ok){R.score++;R.streak++;R.times.push(performance.now()-R.qStart);$('gpScore').textContent=R.score;gS('ok');
-      const f=$('gpFig');f.classList.remove('happy');void f.offsetWidth;f.classList.add('happy');$('gpBub').textContent=bubble();
+      const f=$('gpFig');f.classList.remove('happy');if(!rvFire(f.querySelector('.mfig'),'correct')){void f.offsetWidth;f.classList.add('happy')}$('gpBub').textContent=bubble();
       later(next,380)}
     else{R.left-=2000;R.wrong++;R.streak=0;R.miss.push(x);gS('ng');buzz(false);
       const mm=$('gpMinus');mm.textContent='−2';mm.classList.remove('show');void mm.offsetWidth;mm.classList.add('show');
-      gp.classList.remove('hit');void gp.offsetWidth;gp.classList.add('hit');$('gpBub').textContent='おしい！';
+      gp.classList.remove('hit');void gp.offsetWidth;gp.classList.add('hit');$('gpBub').textContent='おしい！';rvFire($('gpFig').querySelector('.mfig'),'wrong');
       later(next,850)}}
   function pass(){if(!R||R.lock)return; R.lock=true; gp.classList.add('lock'); const x=q();
     R.left-=3000;R.pass++;R.streak=0;R.miss.push(x);gS('pass');reveal();$('gpBub').textContent='つぎ いこう！';
@@ -5356,7 +5387,7 @@ header(); setTab(tab); initSync(); initAcct();
 
   // ---- online (test build: the opponent is a CPU) ----
   const gOn=$('gOn'); let O=null;
-  const cpuFig=()=>`<span class="mfig">${fig('','','','')}</span>`;
+  const cpuFig=()=>`<span class="mfig" data-rv>${fig('','','','')}</span>`;
   const xSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   function onStop(){if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
   function oOpen(){stopAll();R=null;onStop();gp.classList.remove('last','lock','hit');gp.classList.add('open');document.body.classList.add('sv-lock')}
@@ -5445,7 +5476,8 @@ header(); setTab(tab); initSync(); initAcct();
       b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade'));
       if(i===k)b.insertAdjacentHTML('beforeend',`<span class="who${who==='me'?' me':''}">${who==='me'?'あなた':'相手'}</span>`)});
     dWord(x)}
-  const hop=id=>{const e=$(id);e.classList.remove('happy','sad');void e.offsetWidth;e.classList.add('happy')};
+  const hop=id=>{const e=$(id);e.classList.remove('happy','sad');if(rvFire(e.querySelector('.mfig'),'correct'))return;void e.offsetWidth;e.classList.add('happy')};
+  const sad=id=>{const e=$(id);e.classList.add('sad');rvFire(e.querySelector('.mfig'),'wrong')};
   const minus=(id,t)=>{const c=$(id),mm=c.querySelector('.minus');mm.textContent=t;mm.classList.remove('show');void mm.offsetWidth;mm.classList.add('show');c.classList.add('hit')};
   function dAnswer(k){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
     const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me'); const b=$('gdBub');
@@ -5453,7 +5485,7 @@ header(); setTab(tab); initSync(); initAcct();
       b.className='gd-bub me';b.textContent='正解！ 次は相手の番';
       later(()=>{if(!O)return;O.i++;dTurn('op');O.t=performance.now()},900)}
     else{O.me.left-=2000;O.me.ng++;O.miss.push(x);gS('ng');buzz(false);
-      gp.classList.add('dng');$('gdPanel').classList.add('ng');minus('gdCm','−2');$('gdMm').classList.add('sad');
+      gp.classList.add('dng');$('gdPanel').classList.add('ng');minus('gdCm','−2');sad('gdMm');
       b.className='gd-bub ng';b.textContent='おしい！ −2秒 つぎの問題へ';
       later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},950)}}
   function dPass(){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
@@ -5467,7 +5499,7 @@ header(); setTab(tab); initSync(); initAcct();
       $('gdLock').textContent='相手が正解しました';b.className='gd-bub';b.textContent='相手が正解… 次はあなたの番！';
       later(()=>{if(!O)return;O.i++;dTurn('me');O.t=performance.now()},1000)}
     else{O.op.left-=2000;O.op.ng++;gS('ng');
-      gp.classList.add('dng-op');$('gdPanel').classList.add('ng');minus('gdCo','−2');$('gdMo').classList.add('sad');
+      gp.classList.add('dng-op');$('gdPanel').classList.add('ng');minus('gdCo','−2');sad('gdMo');
       $('gdLock').textContent='相手がまちがえました';b.className='gd-bub ng';b.textContent='相手がミス！ −2秒';
       later(()=>{if(!O||O.op.left<=0)return;O.i++;dShow();O.t=performance.now()},1000)}}
   function dEnd(){const o=O; o.ended=true; o.paused=true; o.lock=true; gp.classList.add('lock'); o.me.left=Math.max(0,o.me.left); o.op.left=Math.max(0,o.op.left); dClock();
