@@ -1947,7 +1947,7 @@ header .kbar{display:none}
 .gw-lanes{position:relative;margin:20px -16px 0;display:flex;flex-direction:column;gap:12px;flex:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 .gw-lane{overflow:hidden;white-space:nowrap}
 .gw-trk{display:inline-block;animation:gwtick 22s linear infinite}
-.gw-lane.rev .gw-trk{animation-direction:reverse;animation-duration:26s}
+.gw-lane.rev .gw-trk{animation-direction:reverse}.gw-lane.slow .gw-trk{animation-duration:26s}
 .gw-w{display:inline-flex;align-items:baseline;gap:8px;height:52px;padding:0 18px;margin-right:10px;border-radius:999px;background:#17171a;border:1px solid #2e2e33;vertical-align:top}
 .gw-w b{font-family:var(--f-en);font-size:1.2rem;line-height:52px;color:#f2f2f3}
 .gw-w span{font-size:.85rem;color:#ffe680}
@@ -3140,15 +3140,17 @@ function rvLayout(o){
 }
 function rvSync(o,src){
   const el=o.el; src=src||o; if(!src.h||!o.k)return;
-  const rt=src.rt,h=src.h, sx=rt.scaleX, sy=rt.scaleY, th=h.rotation, cs=Math.cos(th), sn=Math.sin(th);
-  const k=o.k, tx=o.tx, ty=o.ty, R0=RV_ROOT, hx=src.hx, hy=src.hy;
-  // an artboard-space affine p -> L p + e, moved into the figure box's px (p_box = k p + t)
-  const mk=(a,b,c,d,e,f)=>`matrix(${a},${b},${c},${d},${k*e+tx-(a*tx+c*ty)},${k*f+ty-(b*tx+d*ty)})`;
-  // head: root( h + R(p - R0 - h) ) ; root: root(p - R0)
-  const a=sx*cs,c=-sx*sn,b=sy*sn,d=sy*cs;
-  const head=mk(a,b,c,d, rt.x+sx*hx-(a*(R0.x+hx)+c*(R0.y+hy)), rt.y+sy*hy-(b*(R0.x+hx)+d*(R0.y+hy)));
-  const root=mk(sx,0,0,sy, rt.x-sx*R0.x, rt.y-sy*R0.y);
-  for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=g.dataset.s==='neck'?root:head;
+  const rt=src.rt,h=src.h, k=o.k, tx=o.tx, ty=o.ty, R0=RV_ROOT, hx=src.hx, hy=src.hy;
+  // 2x3 affines [a,b,c,d,e,f]: x'=a x+c y+e, y'=b x+d y+f
+  const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  const rot=t=>{const c=Math.cos(t),s=Math.sin(t);return [c,s,-s,c,0,0]}, tr=(x,y)=>[1,0,0,1,x,y];
+  const rc=Math.cos(rt.rotation),rs=Math.sin(rt.rotation);
+  const root=mul([rc*rt.scaleX,rs*rt.scaleX,-rs*rt.scaleY,rc*rt.scaleY,rt.x,rt.y],tr(-R0.x,-R0.y));        // where the rest pose's points go
+  const head=mul(mul([rc*rt.scaleX,rs*rt.scaleX,-rs*rt.scaleY,rc*rt.scaleY,rt.x,rt.y],mul(tr(hx,hy),rot(h.rotation))),tr(-(R0.x+hx),-(R0.y+hy)));
+  // artboard -> the figure box's px: p_box = k p + t
+  const css=m=>`matrix(${m[0]},${m[1]},${m[2]},${m[3]},${k*m[4]+tx-(m[0]*tx+m[2]*ty)},${k*m[5]+ty-(m[1]*tx+m[3]*ty)})`;
+  const H=css(head), Rt=css(root);
+  for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=g.dataset.s==='neck'?Rt:H;
 }
 function rvAttach(el,skin){
   if(!el)return;
@@ -3164,6 +3166,7 @@ function rvAttach(el,skin){
       onLoad:()=>{ if(el._rv!==o){try{r.cleanup()}catch(e){}return}
         rvLayout(o);
         for(const i of r.stateMachineInputs('Mimo'))o.ins[i.name]=i;
+        if(el.hasAttribute('data-walk')&&o.ins.walk)o.ins.walk.value=true;
         try{const ab=r.artboard;o.rt=ab.node('root');o.h=ab.node('headG');o.hx=o.h.x;o.hy=o.h.y}catch(e){o.h=null}
         r.on(rive.EventType.Advance,()=>{rvSync(o);if(o.master)queueMicrotask(rvCopy)});
         requestAnimationFrame(()=>requestAnimationFrame(()=>{if(el._rv===o)el.classList.add('rv-on')}));
@@ -5222,7 +5225,7 @@ header(); setTab(tab); initSync(); initAcct();
       for(const o of others){if(opts.length>=4)break;if(!opts.includes(o.ja))opts.push(o.ja)}
       return {...q,opts:deal(opts,r)}});
   }
-  const figHTML=()=>{const c=cur();return `<span class="mfig" data-rv>${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
+  const figHTML=walk=>{const c=cur();return `<span class="mfig" data-rv${walk?' data-walk':''}>${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
   // ---- sounds (original synthesized tones) ----
@@ -5458,9 +5461,9 @@ header(); setTab(tab); initSync(); initAcct();
     const lane=(list,cls)=>{const s=list.map(pill).join('');return `<div class="gw-lane${cls}"><div class="gw-trk">${s}<span aria-hidden="true">${s}</span></div></div>`};
     gOn.innerHTML=`<div class="go-dots" aria-hidden="true"></div><div class="gw-cone" aria-hidden="true"></div>
       <div class="go-top"><span>${LV[lv]} ・ オンライン対戦（テスト）</span><button class="go-x" id="goX">やめる</button></div>
-      <div class="gw-stage"><div class="fig">${figHTML()}</div><div class="ring" aria-hidden="true"></div></div>
+      <div class="gw-stage"><div class="fig">${figHTML(true)}</div><div class="ring" aria-hidden="true"></div></div>
       <div class="gw-s"><div>対戦相手をさがしています</div><div class="t"><b id="goT" aria-live="off">0:00</b><small>めやす 約10秒</small></div><div class="go-ld" aria-hidden="true"><i></i><i></i><i></i></div></div>
-      <div class="gw-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' rev')}</div>
+      <div class="gw-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),' rev')}${lane(ws.slice(5),' rev slow')}</div>
       <div class="go-foot">今週の${LV[lv]}の単語です。見ているだけで大丈夫</div>
       <div class="go-foot sm">相手が見つかると、自動で対戦が始まります</div>`;
     $('goX').onclick=closePlay;
