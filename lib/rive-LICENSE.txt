@@ -1,0 +1,3 @@
+@rive-app/canvas 2.55.1 (rive.js, rive.wasm)
+Copyright (c) Rive
+Licensed under the MIT License: https://github.com/rive-app/rive-wasm/blob/master/LICENSE

@@ -341,6 +341,10 @@ body.sv-lock{overflow:hidden}
 .bnav #navShop.bump svg,.stat.bag.bump svg{animation:bagbump .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes bagbump{40%{transform:scale(1.35) rotate(-8deg)}}
 .mfig{position:relative;display:block}
+.mfig>.rv-cv{position:absolute;left:-21.653%;top:-19.605%;width:143.30%;height:122.53%;display:block;pointer-events:none}
+.mfig.rv-on>img{visibility:hidden}
+.mfig>svg[data-s]{transform-origin:0 0}
+.me-stage>.mfig.rv-on{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* reserve the figure's box before the picture loads, so the overlay drawings never render at full size */
 .mfig,.wthumb,.sitem .prev{aspect-ratio:221/320}
 .m-glass,.m-acc{max-width:100%;max-height:100%}
@@ -2985,7 +2989,8 @@ function mascotSay(kind){
   const list=SAY[kind]; let t; do{t=list[Math.random()*list.length|0]}while(list.length>1&&t===mLast); mLast=t;
   b.textContent=t; b.className='mbub '+(kind==='ok'?'ok':kind==='ng'?'ng':'');
   void b.offsetWidth; b.classList.add('show');
-  m.classList.remove('hop','ouch'); void m.offsetWidth; m.classList.add(kind==='ng'?'ouch':'hop');
+  m.classList.remove('hop','ouch');
+  if(!rvFire(m.querySelector('.mfig'),kind==='ng'?'wrong':'correct')){void m.offsetWidth; m.classList.add(kind==='ng'?'ouch':'hop')}
   clearTimeout(mbT); mbT=setTimeout(()=>b.classList.remove('show'),1800);
 }
 
@@ -3090,21 +3095,73 @@ const ACC_SVG={roundglass:`<svg class="m-acc" viewBox="0 0 221 320" aria-hidden=
 const itemOf=id=>ITEMS.find(x=>x.id===id)||{};
 // the accessories were drawn for the parrot; move/scale them onto Meemo the goat (same 221x320 frame)
 const GOAT_FIT={face:'rotate(4.5 80 131) translate(-10.2 52.6) scale(.93)',head:'rotate(-4 100 54) translate(11.8 45) scale(.9)',neck:'translate(35 110.5) scale(.75)'};
-function fitAcc(id,slot){const v=ACC_SVG[id];if(!v)return '';const i=v.indexOf('>')+1;return v.slice(0,i)+`<g transform="${GOAT_FIT[slot]}">`+v.slice(i,v.lastIndexOf('</svg>'))+'</g></svg>'}
+function fitAcc(id,slot){const v=ACC_SVG[id];if(!v)return '';const i=v.indexOf('>')+1;return v.slice(0,i-1)+` data-s="${slot}">`+`<g transform="${GOAT_FIT[slot]}">`+v.slice(i,v.lastIndexOf('</svg>'))+'</g></svg>'}
 function fig(skin,face,hat,neck){return `<img src="${skinImg(skin)}" style="${skinStyle(skin)}" alt="">${neck?fitAcc(neck,'neck'):''}${face?fitAcc(face,'face'):''}${hat?fitAcc(hat,'head'):''}`}
 const cur=()=>({skin:SKINS_READY&&S.skin&&S.owned[S.skin]?S.skin:'',face:S.wear&&S.owned[S.wear]?S.wear:'',hat:S.hat&&S.owned[S.hat]?S.hat:'',neck:S.neck&&S.owned[S.neck]?S.neck:''});
 function applyWear(){
   const m=$('mascot'); m.className=m.className.replace(/\b(w|s)-\S+/g,'').trim();
   const c=cur(); const sk=c.skin;
-  m.querySelector('.mfig').innerHTML=fig(sk,c.face,c.hat,c.neck);
+  m.querySelector('.mfig').innerHTML=fig(sk,c.face,c.hat,c.neck); rvAttach(m.querySelector('.mfig'),sk);
   if(sk)m.classList.add('s-'+sk);
   const ai=$('askImg'); if(ai){ai.src=skinImg(sk)}
   const bf=document.querySelector('#bigAsk .bigfig'); if(bf)bf.innerHTML=fig(sk,c.face,c.hat,c.neck);
-  const mf=$('meFig'); if(mf&&$('mev').classList.contains('open'))mf.innerHTML=fig(sk,c.face,c.hat,c.neck);
-  const wf=$('wdFig'); if(wf&&$('wdv').classList.contains('open'))wf.innerHTML=fig(sk,c.face,c.hat,c.neck);
+  const mf=$('meFig'); if(mf&&$('mev').classList.contains('open')){mf.innerHTML=fig(sk,c.face,c.hat,c.neck);rvAttach(mf,sk)}
+  const wf=$('wdFig'); if(wf&&$('wdv').classList.contains('open')){wf.innerHTML=fig(sk,c.face,c.hat,c.neck);rvAttach(wf,sk)}
   document.body.classList.toggle('has-hat',!!c.hat);
   $('hangerBtn').hidden=!Object.keys(S.owned).length;
 }
+// ---- live Mimo (Rive): a canvas over the still picture plays idle / correct / wrong / tap.
+// The still <img> stays underneath as the fallback (no skin support yet, no runtime, load error).
+// Hats, glasses and neckwear follow the rig: every frame the head and root transforms are read
+// from the artboard and copied onto the accessory SVGs.
+const RV={p:null,buf:null};
+const RV_O={x:63.46,y:83.2,w:293.08}, RV_ROOT={x:210,y:468}; // the picture's box inside the 420x520 artboard
+function rvReady(){
+  if(RV.p)return RV.p;
+  RV.p=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/rive.js';s.onerror=no;
+    s.onload=()=>{try{rive.RuntimeLoader.setWasmUrl('lib/rive.wasm')}catch(e){}
+      fetch('lib/mimo.riv').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>{RV.buf=b;ok()},no)};
+    document.head.appendChild(s)});
+  RV.p.catch(()=>{});
+  return RV.p;
+}
+function rvSync(o){
+  const el=o.el,W=el.clientWidth; if(!W||!o.h)return;
+  const rt=o.rt,h=o.h, sx=rt.scaleX, sy=rt.scaleY, th=h.rotation, cs=Math.cos(th), sn=Math.sin(th);
+  const k=W/RV_O.w, ox=RV_O.x, oy=RV_O.y, R0=RV_ROOT;
+  const mk=(a,b,c,d,e,f)=>{ // affine in artboard units -> CSS matrix in the figure box's px
+    const ex=a*ox+c*oy+e-ox, fy=b*ox+d*oy+f-oy; return `matrix(${a},${b},${c},${d},${k*ex},${k*fy})`};
+  const hx=o.hx, hy=o.hy;
+  // head: root( h + R(p - R0 - h) ) ; root: root(p - R0)
+  const a=sx*cs,c=-sx*sn,b=sy*sn,d=sy*cs;
+  const head=mk(a,b,c,d, rt.x+sx*hx-(a*(R0.x+hx)+c*(R0.y+hy)), rt.y+sy*hy-(b*(R0.x+hx)+d*(R0.y+hy)));
+  const root=mk(sx,0,0,sy, rt.x-sx*R0.x, rt.y-sy*R0.y);
+  for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=g.dataset.s==='neck'?root:head;
+}
+function rvAttach(el,skin){
+  if(!el)return;
+  if(skin||!window.Promise){rvDrop(el);return}
+  if(el._rv){if(el._rv.cv.parentNode!==el)el.insertBefore(el._rv.cv,el.firstChild);rvSync(el._rv);return}
+  const o=el._rv={el,cv:document.createElement('canvas'),ins:{},r:null};
+  o.cv.className='rv-cv'; o.cv.setAttribute('aria-hidden','true'); el.insertBefore(o.cv,el.firstChild);
+  rvReady().then(()=>{ if(el._rv!==o)return;
+    const r=o.r=new rive.Rive({buffer:RV.buf,canvas:o.cv,stateMachines:'Mimo',autoplay:true,
+      layout:new rive.Layout({fit:rive.Fit.Contain,alignment:rive.Alignment.Center}),
+      onLoad:()=>{ if(el._rv!==o){r.cleanup();return}
+        r.resizeDrawingSurfaceToCanvas();
+        for(const i of r.stateMachineInputs('Mimo'))o.ins[i.name]=i;
+        try{const ab=r.artboard;o.rt=ab.node('root');o.h=ab.node('headG');o.hx=o.h.x;o.hy=o.h.y}catch(e){o.h=null}
+        r.on(rive.EventType.Advance,()=>rvSync(o));
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{if(el._rv===o)el.classList.add('rv-on')}));
+        if(o.paused)r.pause()},
+      onLoadError:()=>rvDrop(el)});
+  },()=>rvDrop(el));
+}
+function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; el.classList.remove('rv-on'); o.cv.remove(); try{o.r&&o.r.cleanup()}catch(e){}
+  for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=''}
+function rvFire(el,name){const o=el&&el._rv; if(!o||!o.ins[name]||!el.classList.contains('rv-on'))return false; o.ins[name].fire(); return true}
+function rvRun(el,on){const o=el&&el._rv; if(!o)return; o.paused=!on; if(o.r){try{on?o.r.play():o.r.pause()}catch(e){}}}
+let rvResizeT; addEventListener('resize',()=>{clearTimeout(rvResizeT);rvResizeT=setTimeout(()=>{for(const id of ['meFig','wdFig']){const o=$(id)&&$(id)._rv;o&&o.r&&o.r.resizeDrawingSurfaceToCanvas()}const m=document.querySelector('#mascot .mfig');m&&m._rv&&m._rv.r&&m._rv.r.resizeDrawingSurfaceToCanvas()},150)});
 // ---- shop: try things on Meemo, then buy / wear
 const SHOP_CATS=[['head','ぼうし','hat'],['face','顔','face'],['neck','首もと','neck']];
 let shopCat='head', shopSel=null;
@@ -3590,7 +3647,7 @@ function celebrateBadge(p){const n=badgeReward(p);save();header();
   if(n){const b=$('navShop');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}}
 // ---- Mimo's page: big Mimo, wardrobe, achievements (opened from the avatar at the top left)
 function renderMe(){
-  const c=cur(); $('meFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck);
+  const c=cur(); $('meFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck); rvAttach($('meFig'),c.skin); rvRun($('meFig'),true);
   $('meStkN').textContent=curStreak(); $('meBest').textContent=bestStreak(); $('meKnown').textContent=Object.keys(S.known||{}).length;
   $('meCoins').textContent=S.coins||0; $('mePts').textContent=S.points||0;
   let gs={}; try{gs=JSON.parse(localStorage.getItem(KEY+'-game')||'{}')||{}}catch(e){} $('meWs').textContent=gs.wsMax||0;
@@ -3600,14 +3657,14 @@ function openMe(){
   const v=$('mev'); v.classList.add('open'); v.setAttribute('aria-hidden','false'); v.scrollTop=0; document.body.classList.add('sv-lock'); setTimeout(()=>$('meClose').focus({preventScroll:true}),50)}
 function closeMe(){
   if($('wdv').classList.contains('open'))closeWd(true);
-  const v=$('mev'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); document.body.classList.remove('sv-lock'); $('mascot').focus({preventScroll:true})}
+  const v=$('mev'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); document.body.classList.remove('sv-lock'); setTimeout(()=>{if(!v.classList.contains('open'))rvRun($('meFig'),false)},400); $('mascot').focus({preventScroll:true})}
 // the hanger: a dressing-up screen over Mimo's page (the shop's wardrobe list moves in while it is open)
 function openWd(){
-  const c=cur(); $('wdFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck); $('wdCoins').textContent='持っているコイン '+(S.coins||0);
+  const c=cur(); $('wdFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck); rvAttach($('wdFig'),c.skin); rvRun($('wdFig'),true); rvRun($('meFig'),false); $('wdCoins').textContent='持っているコイン '+(S.coins||0);
   const wd=$('wardrobe'); $('meWd').appendChild(wd); wd.classList.add('inme'); renderWardrobe(); wd.hidden=!Object.keys(S.owned).length; $('meNone').hidden=!wd.hidden;
   const v=$('wdv'); v.classList.add('open'); v.setAttribute('aria-hidden','false'); v.scrollTop=0; setTimeout(()=>$('wdClose').focus({preventScroll:true}),50)}
 function closeWd(quiet){
-  const v=$('wdv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true');
+  const v=$('wdv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); setTimeout(()=>{if(!v.classList.contains('open'))rvRun($('wdFig'),false)},400);
   const wd=$('wardrobe'); wd.classList.remove('inme'); wd.hidden=true; document.querySelector('.gzone').appendChild(wd);
   if(!quiet){renderMe(); $('meWdBtn').focus({preventScroll:true})}}
 function openBadges(){renderBadges();const v=$('bv');v.classList.add('open');v.setAttribute('aria-hidden','false');document.body.classList.add('sv-lock');setTimeout(()=>$('bvClose').focus({preventScroll:true}),50)}
@@ -5015,6 +5072,7 @@ $('ptsBtn').onclick=openBadges; $('bvClose').onclick=closeBadges;
  b.onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});b.classList.remove('on')};}
 $('snDim').onclick=closeSnSheet; document.addEventListener('keydown',e=>{if(e.key==='Escape'&&snSel){e.stopPropagation();closeSnSheet()}},true);
 $('mascot').onclick=openMe; $('meClose').onclick=closeMe;
+for(const id of ['meFig','wdFig'])$(id).addEventListener('click',()=>rvFire($(id),'tap'));
 $('meAsk').onclick=()=>{closeMe();openAsk(ASK_FREE)}; $('meShop').onclick=()=>{closeMe();$('navShop').click()};
 $('meWdBtn').onclick=openWd; $('wdClose').onclick=()=>closeWd(); $('wdDone').onclick=()=>closeWd(); $('meSet').onclick=openSet;
 $('meStk').onclick=openStreak; $('deckNameBtn').onclick=()=>$('navLib').click();
