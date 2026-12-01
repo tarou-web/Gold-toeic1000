@@ -6,7 +6,8 @@
 //   （なくても動く）KV バインディング KV … 答えの保存と、1日の回数の上限に使います
 //   （画像に必要）R2 バインディング IMG … カードの画像を保存します
 
-const ORIGIN = "https://tarou-web.github.io"; // このアプリ以外からは使えないようにする
+// このアプリ以外からは使えないようにする（ウェブ版と、Xcode で作った iPhone アプリ版）
+const ORIGINS = ["https://tarou-web.github.io", "capacitor://localhost"];
 // 1日に使える回数（同じネットにつながっている人ごと）。保存した答えを返したときは数えない
 const LIMIT_ASK = 15; // アプリは1人10回。家族などで同じネットを使う人がいるので少し多め
 const LIMIT_PHOTO = 5; // アプリは1人3回
@@ -16,8 +17,11 @@ const ANSWER_DAYS = 60; // 保存した答えを使う日数
 
 export default {
   async fetch(req, env) {
+    const origin = req.headers.get("Origin") || "";
+    const okOrigin = ORIGINS.includes(origin);
     const cors = {
-      "Access-Control-Allow-Origin": ORIGIN,
+      "Access-Control-Allow-Origin": okOrigin ? origin : ORIGINS[0],
+      "Vary": "Origin",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };
@@ -50,7 +54,7 @@ export default {
       }
       return json({ ok: true, message: "フレーズ1000 AI サーバーは動いています" });
     }
-    if (req.method !== "POST" || req.headers.get("Origin") !== ORIGIN) return json({ error: "forbidden" }, 403);
+    if (req.method !== "POST" || !okOrigin) return json({ error: "forbidden" }, 403);
 
     let body;
     try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
