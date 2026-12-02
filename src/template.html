@@ -5560,9 +5560,11 @@ header(); setTab(tab); initSync(); initAcct();
     // 3. the yellow disc swallows the screen while Mimo shrinks away inside it
     const W=innerWidth,H=innerHeight, need=Math.hypot(W,H)/75+.2;
     tw(380,t=>{m.style.transform=`scale(${1-t})`},easeIn);
+    tapPon();   // pon: the screen turns yellow
     await tw(520,t=>disc.style.transform=`scale(${t*need})`); if(me!==run)return;
     // 4. the app opens through a growing hole
     const R=Math.hypot(W,H);
+    tapPon();   // pon: the home screen starts to show through
     await tw(560,t=>s.style.setProperty('--r',(t*R)+'px'),easeIn); if(me!==run)return;
     s.hidden=true;
   }
