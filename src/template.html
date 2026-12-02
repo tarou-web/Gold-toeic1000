@@ -226,6 +226,7 @@ html.th-dark .splash{--sb:#18181a;--sw:#f2f2f3;--se:#f5c518;--sbar:rgba(255,255,
 .sv{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(100%);transition:transform .38s cubic-bezier(.3,1.1,.4,1);visibility:hidden}
 .sv.open{transform:none;visibility:visible}
 body.sv-lock{overflow:hidden}
+.sv-devanim{width:100%;min-height:48px;margin:4px 0 2px} /* DEV_STREAK_ANIM: temporary */
 .sv-hero{--hot:var(--streak);--hot-d:var(--streak-d);background:var(--hot);color:#fff;padding-top:env(safe-area-inset-top,0px)}
 .sv-in{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .sv-bar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding-block:12px}
@@ -2548,6 +2549,8 @@ header.qh{padding-bottom:6px}
     <div class="sv-top"><div><div class="sv-num" id="svNum">0</div><div class="sv-lbl">日連続！</div><div class="sv-sub" id="svSub"></div></div><svg viewBox="0 0 120 140" class="sv-flame" id="svFlame" aria-hidden="true"><path d="M60 6c10 22 46 34 46 76a46 46 0 0 1-92 0c0-20 9-34 20-44 2 12 8 20 16 23C46 41 46 22 60 6z" fill="#fff"/><path d="M60 20c9 19 37 30 37 62a37 37 0 0 1-74 0c0-15 7-26 15-34 3 11 9 17 17 19C51 50 50 35 60 20z" fill="#ff9a00"/><path d="M60 72c8 10 18 16 18 30a18 18 0 0 1-36 0c0-14 10-20 18-30z" fill="#ffd21f"/></svg></div>
   </div></div>
   <div class="sv-in sv-body">
+    <!-- TEMPORARY (testing on iPhone): replays the rock-climb celebration. Remove before release, with its CSS and handler (search DEV_STREAK_ANIM) -->
+    <button class="btn ok sv-devanim" id="svDevAnim" type="button">アニメーションを見る（テスト用）</button>
     <div class="sv-mon"><h3 id="svMonth"></h3><div class="sv-nav"><button id="svPrev" aria-label="前の月">‹</button><button id="svNext" aria-label="次の月">›</button></div></div>
     <div class="sv-cards">
       <div class="sv-card"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" style="fill:var(--streak)"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b id="svDays">0</b><small>この月に学習した日数</small></div></div>
@@ -3983,6 +3986,7 @@ function closeStreak(){const v=$('sv');v.classList.remove('open');v.setAttribute
 function renderStreak(){
   const cs=curStreak(), studiedToday=S.last===today();
   $('svNum').textContent=cs;
+  {const b=$('svDevAnim');if(b&&!b.onclick)b.onclick=()=>{try{streakShow()}catch(e){}}} // DEV_STREAK_ANIM: temporary
   $('svSub').textContent=cs===0?`今日${S.goal}問クリアして記録をスタートしよう`:studiedToday?'今日の目標は達成！明日も続けよう':`今日あと${Math.max(0,S.goal-doneCount())}問で記録が続きます`;
   $('svFlame').setAttribute('class','sv-flame '+(cs?'lit':'cold'));
   $('svMonth').textContent=`${svY}年${svM+1}月`;
