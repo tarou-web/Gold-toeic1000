@@ -2205,17 +2205,19 @@ html.th-light .stkv{background:#f3f2f7;color:#24222b}
 @media (prefers-color-scheme:dark){html:not(.th-light) .stkv{background:#18181a;color:#f2f2f3}}
 .stk-st{position:absolute;left:50%;top:50%;width:390px;height:844px;transform-origin:50% 50%}
 .stk-st>*{position:absolute}
-.stk-glow{left:172px;top:163px;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:radial-gradient(circle,#fff3c4 0,#ffc23a 30%,rgba(255,154,0,.5) 55%,rgba(255,154,0,0) 72%);opacity:0}
-.stk-spark{left:172px;top:163px;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffe9a0;box-shadow:0 0 18px 6px rgba(255,190,60,.8);opacity:0}
-.stk-p{left:172px;top:163px;width:10px;height:10px;margin:-5px 0 0 -5px;opacity:0}
+.stk-glow{left:195px;top:163px;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:radial-gradient(circle,#fff3c4 0,#ffc23a 30%,rgba(255,154,0,.5) 55%,rgba(255,154,0,0) 72%);opacity:0}
+.stk-spark{left:195px;top:163px;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffe9a0;box-shadow:0 0 18px 6px rgba(255,190,60,.8);opacity:0}
+.stk-p{left:195px;top:163px;width:10px;height:10px;margin:-5px 0 0 -5px;opacity:0}
 .stk-p.petal{width:26px;height:10px;margin:-5px 0 0 -13px;border-radius:50%;background:#ff9a00}
 .stk-p.dot{border-radius:3px;background:#ffb020}
 .stk-p.star{width:14px;height:14px;margin:-7px 0 0 -7px;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
 html.th-light .stk-p.star{background:#ffc23a}
 .stk-rock{left:100px;top:351px;width:190px;height:auto;opacity:0}
-.stk-flame{left:122px;top:104px;width:100px;height:118px;opacity:0;transform-origin:50% 100%}
-.stk-flame svg{width:100%;height:100%;display:block;transform-origin:50% 100%}
-.stk-fglow{left:87px;top:78px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,30,.35),rgba(255,170,30,0) 65%);opacity:0}
+.stk-flame{left:136.7px;top:84px;width:116.7px;height:146.7px;opacity:0;transform-origin:50% 88%}
+.stk-flame canvas{width:100%;height:100%;display:block}
+.stk-flame svg{position:absolute;left:8.57%;top:13.64%;width:85.71%;height:79.55%;display:none}
+.stk-flame.nofx svg{display:block}.stk-flame.nofx canvas{display:none}
+.stk-fglow{left:110px;top:78px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,30,.35),rgba(255,170,30,0) 65%);opacity:0}
 .stk-m{left:0;top:0;width:96px;opacity:0}
 .stk-m .mfig{width:96px}
 .stk-dust{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#cfcbd8}
@@ -2228,7 +2230,7 @@ html.th-light .stk-num{color:#c9c6d4}
 html.th-light .stk-slash{background:#24222b}
 .stk-lbl{left:0;right:0;top:636px;text-align:center;font-family:var(--f-jp);font-weight:800;font-size:24px;line-height:1;color:#ff9a00;opacity:0}
 .stk-bub{left:22px;right:22px;top:24px;min-height:80px;padding:14px 18px;border-radius:18px;background:#232327;border:2px solid #3a3a3f;font-family:var(--f-jp);font-size:16px;line-height:1.55;font-weight:700;opacity:0;transform-origin:50% 100%}
-.stk-bub::after{content:"";position:absolute;left:156px;bottom:-11px;width:18px;height:18px;background:inherit;border-right:2px solid #3a3a3f;border-bottom:2px solid #3a3a3f;transform:rotate(45deg)}
+.stk-bub::after{content:"";position:absolute;left:179px;bottom:-11px;width:18px;height:18px;background:inherit;border-right:2px solid #3a3a3f;border-bottom:2px solid #3a3a3f;transform:rotate(45deg)}
 html.th-light .stk-bub{background:#fff;border-color:#e1dee9;box-shadow:0 3px 0 #e1dee9}
 html.th-light .stk-bub::after{border-color:#e1dee9}
 .stk-week{left:46px;right:28px;top:676px;height:70px;opacity:0}
@@ -3803,8 +3805,9 @@ async function burst(name='goal'){
     const an=L.loadAnimation({container:d,renderer:'svg',loop:false,autoplay:true,path:'lib/'+name+'.json'});
     const done=()=>{try{an.destroy()}catch(e){} d.remove()}; an.addEventListener('complete',done); setTimeout(done,4000)}catch(e){}}
 function celebrateGoal(){fanfare();try{streakShow()}catch(e){burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`)}}
-// ---- streak celebration (today's goal met), Duolingo-style: a spark and a burst, a rock rises and a flame drops above it,
-// the count steps up, Mimo hops up the rock in a few jumps and leaps at the top, the bubble types itself, today's circle fills
+// ---- streak celebration (today's goal met): a rock rises with a grey, unlit flame above it; Mimo hops up the rock and each
+// landing feeds the flame energy; at the top he leaps, the flame lights from its centre with a burst, the count steps up,
+// the bubble types itself, today's circle fills. The flame is lib/flame.riv (inputs level 0-100, ignite, lit)
 const STK_FL='<svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 6c10 22 46 34 46 76a46 46 0 0 1-92 0c0-20 9-34 20-44 2 12 8 20 16 23C46 41 46 22 60 6z" fill="#fff"/><path d="M60 20c9 19 37 30 37 62a37 37 0 0 1-74 0c0-15 7-26 15-34 3 11 9 17 17 19C51 50 50 35 60 20z" fill="#ff9a00"/><path d="M60 72c8 10 18 16 18 30a18 18 0 0 1-36 0c0-14 10-20 18-30z" fill="#ffd21f"/></svg>';
 let STK=null;
 function streakShow(){
@@ -3815,7 +3818,7 @@ function streakShow(){
   v.innerHTML=`<div class="stk-st">
     <div class="stk-glow"></div><div class="stk-spark"></div>
     <img class="stk-rock" src="lib/rock.png" alt="">
-    <div class="stk-fglow"></div><div class="stk-flame">${STK_FL}</div>
+    <div class="stk-fglow"></div><div class="stk-flame"><canvas width="351" height="441"></canvas>${STK_FL}</div>
     <div class="stk-m"><span class="mfig" id="stkFig"></span></div>
     <div class="stk-num"><b>${n-1}</b></div><div class="stk-slash"></div>
     <div class="stk-lbl">日連続記録</div>
@@ -3827,7 +3830,16 @@ function streakShow(){
   const st=v.querySelector('.stk-st'), q=c=>v.querySelector(c), A=(el,k,o)=>el.animate(k,Object.assign({fill:'forwards'},o)), wait=ms=>new Promise(f=>setTimeout(f,ms));
   const fit=()=>{const sc=Math.min(innerWidth/390,(innerHeight-20)/844);st.style.transform=`translate(-50%,-50%) scale(${sc})`}; fit(); addEventListener('resize',fit);
   const run=STK={alive:true};
-  const close=()=>{if(!run.alive)return;run.alive=false;removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock')},280)};
+  // the flame (Rive): grey until charged; falls back to the still picture if Rive can't load
+  const fbox=q('.stk-flame'); let fr=null, fl={}, lvT=0;
+  const flP=rvReady().then(()=>fetch('lib/flame.riv')).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(buf=>new Promise((ok,no)=>{
+    if(!run.alive)return no(); fr=new rive.Rive({buffer:buf,canvas:fbox.querySelector('canvas'),stateMachines:'Flame',autoplay:true,
+      layout:new rive.Layout({fit:rive.Fit.Contain,alignment:rive.Alignment.Center}),
+      onLoad:()=>{try{fr.resizeDrawingSurfaceToCanvas()}catch(e){} for(const i of fr.stateMachineInputs('Flame'))fl[i.name]=i; ok()},onLoadError:no})}));
+  flP.catch(()=>fbox.classList.add('nofx'));
+  const charge=(to,ms)=>{if(!fl.level)return; const from=fl.level.value,t0=performance.now(),me=++lvT;
+    const step=now=>{if(me!==lvT||!run.alive)return; const u=Math.min(1,(now-t0)/ms); fl.level.value=from+(to-from)*(1-Math.pow(1-u,3)); if(u<1)requestAnimationFrame(step)}; requestAnimationFrame(step)};
+  const close=()=>{if(!run.alive)return;run.alive=false;try{fr&&fr.cleanup()}catch(e){}removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock')},280)};
   q('.stk-go').onclick=close;
   const sh=q('.stk-share'); if(sh)sh.onclick=()=>navigator.share({text:`Meemoryで${n}日連続で勉強中！`}).catch(()=>{});
   // Mimo: the live figure, placed by the bottom of its hooves (at the very bottom of the picture; picture is 96px wide)
@@ -3835,27 +3847,18 @@ function streakShow(){
   const FW=96, FH=FW*465/364, at=(x,y)=>`translate(${x-FW/2}px,${y-FH*.997}px)`;
   const fire=t=>rvFire(f,t);
   const done=()=>{q('.stk-num b').textContent=n;q('.stk-num').classList.add('on');q('.stk-bub span').textContent=msg;['.stk-rock','.stk-flame','.stk-fglow','.stk-lbl','.stk-bub','.stk-week','.stk-btns'].forEach(c=>q(c).style.opacity=1);
-    mw.style.opacity=1;mw.style.transform=at(172,360);q('.stk-week .fill').style.transform='scale(1)';q('.stk-week path').style.strokeDashoffset=0};
+    mw.style.opacity=1;mw.style.transform=at(195,366);q('.stk-week .fill').style.transform='scale(1)';q('.stk-week path').style.strokeDashoffset=0;
+    flP.then(()=>{fl.level.value=100;fl.lit.value=true},()=>{})};
   if(still){done();return}
   (async()=>{
-    A(q('.stk-spark'),[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'},{opacity:1,transform:'scaleX(.5) scaleY(4)'},{opacity:0,transform:'scaleX(.3) scaleY(6)'}],{duration:620,easing:'ease-out'});
-    await wait(380); if(!run.alive)return;
-    A(q('.stk-glow'),[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(22)',offset:.45},{opacity:0,transform:'scale(34)'}],{duration:760,easing:'ease-out'});
-    ['petal','petal','petal','petal','dot','dot','dot','star','star','star','dot','petal'].forEach((k,i,a)=>{const e=document.createElement('i');e.className='stk-p '+k;st.appendChild(e);const ang=i/a.length*Math.PI*2+Math.random()*.4,d=110+Math.random()*90,rot=ang*57+90;
-      A(e,[{opacity:1,transform:`rotate(${rot}deg) scale(.6)`},{opacity:1,transform:`translate(${Math.cos(ang)*d*.7}px,${Math.sin(ang)*d*.7}px) rotate(${rot+40}deg) scale(1.1)`,offset:.6},{opacity:0,transform:`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d+30}px) rotate(${rot+80}deg) scale(.7)`}],{duration:700+Math.random()*250,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>e.remove()});
-    A(q('.stk-rock'),[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:420,delay:180,easing:'cubic-bezier(.2,1.2,.4,1)'});
-    await wait(330); if(!run.alive)return;
-    A(q('.stk-flame'),[{opacity:1,transform:'translateY(-120px) scale(.55,.8)'},{opacity:1,transform:'translateY(0) scale(.62,1.05)',offset:.55},{opacity:1,transform:'scale(1.25,.6)',offset:.72},{opacity:1,transform:'scale(.9,1.12)',offset:.88},{opacity:1,transform:'none'}],{duration:620,easing:'ease-in'});
-    A(q('.stk-fglow'),[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1)'}],{duration:300,delay:330});
-    await wait(560); if(!run.alive)return;
-    q('.stk-flame svg').animate([{transform:'scale(1,1)'},{transform:'scale(1.04,.96)'},{transform:'scale(.97,1.04)'},{transform:'scale(1,1)'}],{duration:1600,iterations:Infinity,easing:'ease-in-out'});
-    A(q('.stk-slash'),[{opacity:1,transform:'rotate(22deg) scaleY(0)'},{opacity:1,transform:'rotate(22deg) scaleY(1)',offset:.5},{opacity:0,transform:'rotate(22deg) scaleY(1) translateY(30px)'}],{duration:300,easing:'ease-out'});
-    await wait(150); if(!run.alive)return;
-    const nb=q('.stk-num b'); nb.textContent=n; q('.stk-num').classList.add('on');
-    nb.animate([{transform:'scale(.4)'},{transform:'scale(1.22)'},{transform:'scale(.94)'},{transform:'none'}],{duration:460,easing:'ease-out'});
+    // the rock rises and the grey flame pops up on its top (waits briefly for the flame to load)
+    await Promise.race([flP.catch(()=>{}),wait(700)]); if(!run.alive)return;
+    A(q('.stk-rock'),[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.2,1.2,.4,1)'});
+    A(fbox,[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.1)',offset:.6},{opacity:1,transform:'none'}],{duration:420,delay:200,easing:'ease-out'});
+    await wait(620); if(!run.alive)return;
     // Mimo hops in from the right and climbs in three jumps
     // the last stop is where both hooves rest level on the top of the rock
-    const pts=[[460,542],[300,542],[265,466],[236,430],[172,360]];
+    const pts=[[460,542],[300,542],[265,466],[236,430],[195,366]];
     const dust=(x,y)=>{const e=document.createElement('i');e.className='stk-dust';e.style.left=x+'px';e.style.top=y+'px';st.appendChild(e);
       e.animate([{opacity:.8,transform:'scale(.4)'},{opacity:0,transform:`translate(${14+Math.random()*10}px,${-6-Math.random()*8}px) scale(1.5)`}],{duration:480,easing:'ease-out'}).onfinish=()=>e.remove()};
     mw.style.transform=at(...pts[0]); mw.style.opacity=1;
@@ -3865,8 +3868,24 @@ function streakShow(){
         const u=Math.min(1,(t-T0)/(T1-T0)); mw.style.transform=at(a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u-H*4*u*(1-u));
         if(u<1)requestAnimationFrame(step); else{dust(b[0]+10,b[1]-2);dust(b[0]-8,b[1]-2);setTimeout(ok,20)}};
       requestAnimationFrame(step)});
-    for(let i=0;i<pts.length-1;i++){if(!run.alive)return; await hop(pts[i],pts[i+1])}
+    // every landing feeds the flame a little more energy
+    for(let i=0;i<pts.length-1;i++){if(!run.alive)return; await hop(pts[i],pts[i+1]); charge((i+1)*20,320)}
+    // at the top Mimo leaps, the core fills, and the flame lights from its centre with a burst
     setTimeout(()=>fire('correct'),80);
+    await wait(220); if(!run.alive)return;
+    charge(100,380);
+    await wait(420); if(!run.alive)return;
+    if(fl.ignite){fl.ignite.fire(); fl.lit.value=true} else fbox.classList.add('nofx');
+    A(q('.stk-glow'),[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(22)',offset:.45},{opacity:0,transform:'scale(34)'}],{duration:760,easing:'ease-out'});
+    ['petal','petal','petal','petal','dot','dot','dot','star','star','star','dot','petal'].forEach((k,i,a)=>{const e=document.createElement('i');e.className='stk-p '+k;st.appendChild(e);const ang=i/a.length*Math.PI*2+Math.random()*.4,d=110+Math.random()*90,rot=ang*57+90;
+      A(e,[{opacity:1,transform:`rotate(${rot}deg) scale(.6)`},{opacity:1,transform:`translate(${Math.cos(ang)*d*.7}px,${Math.sin(ang)*d*.7}px) rotate(${rot+40}deg) scale(1.1)`,offset:.6},{opacity:0,transform:`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d+30}px) rotate(${rot+80}deg) scale(.7)`}],{duration:700+Math.random()*250,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>e.remove()});
+    A(q('.stk-fglow'),[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1)'}],{duration:400,delay:80});
+    await wait(180); if(!run.alive)return;
+    A(q('.stk-slash'),[{opacity:1,transform:'rotate(22deg) scaleY(0)'},{opacity:1,transform:'rotate(22deg) scaleY(1)',offset:.5},{opacity:0,transform:'rotate(22deg) scaleY(1) translateY(30px)'}],{duration:300,easing:'ease-out'});
+    await wait(150); if(!run.alive)return;
+    const nb=q('.stk-num b'); nb.textContent=n; q('.stk-num').classList.add('on');
+    nb.animate([{transform:'scale(.4)'},{transform:'scale(1.22)'},{transform:'scale(.94)'},{transform:'none'}],{duration:460,easing:'ease-out'});
+    await wait(300); if(!run.alive)return;
     A(q('.stk-bub'),[{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,1.3,.4,1)'});
     A(q('.stk-lbl'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:150});
     const bt=q('.stk-bub span'); for(let i=1;i<=msg.length;i++){if(!run.alive)return; bt.textContent=msg.slice(0,i); await wait(42)}
