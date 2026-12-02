@@ -3986,7 +3986,7 @@ function streakShow(){
     // every landing feeds the flame a little more energy
     for(let i=0;i<pts.length-1;i++){if(!run.alive)return; await hop(pts[i],pts[i+1]); charge((i+1)*20,320)}
     // at the top Mimo leaps, the core fills, and the flame lights from its centre with a burst
-    fire('correct');   // the jump at the top, right after landing like the hops (arms float up as he leaps)
+    fire('leap')||fire('correct');   // the jump at the top (shorter hang than correct), right after landing like the hops
     await wait(140); if(!run.alive)return;   // (the flame keeps the same timing against the jump)
     charge(100,380);
     await wait(420); if(!run.alive)return;
