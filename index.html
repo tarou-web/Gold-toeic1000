@@ -5238,6 +5238,8 @@ function qmodeSync(){
 }
 // the カード / 4択 / 復習 / テスト / 一覧 bar: one soft pon as the finger lands on a button
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('pointerdown',tapPon));
+// while a test is being taken, every button in it (choices, ○×, word tiles, keys, 前へ / 次へ / 採点, ×) gives the same pon
+$('v-test').addEventListener('pointerdown',e=>{if(!document.body.classList.contains('testing'))return;const b=e.target.closest('button');if(b&&!b.disabled)tapPon()});
 function setTab(t){
   if(tab==='quiz'&&t!=='quiz'&&LR)LR.started=false;
   if(t!=='card'&&bigCard){bigCard=false;document.body.classList.remove('cardbig');document.documentElement.classList.remove('noscroll')}
