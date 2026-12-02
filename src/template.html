@@ -3985,8 +3985,8 @@ function streakShow(){
       requestAnimationFrame(step)});
     // every landing feeds the flame a little more energy
     for(let i=0;i<pts.length-1;i++){if(!run.alive)return; await hop(pts[i],pts[i+1]); charge((i+1)*20,320)}
-    // at the top Mimo leaps and waves (once; the arm comes down after three waves), the core fills, and the flame lights from its centre with a burst
-    setTimeout(()=>fire('hello')||fire('correct'),80);
+    // at the top Mimo leaps, the core fills, and the flame lights from its centre with a burst
+    setTimeout(()=>fire('correct'),80);
     await wait(220); if(!run.alive)return;
     charge(100,380);
     await wait(420); if(!run.alive)return;
@@ -4003,6 +4003,7 @@ function streakShow(){
     nb.animate([{transform:'scale(.4)'},{transform:'scale(1.22)'},{transform:'scale(.94)'},{transform:'none'}],{duration:460,easing:'ease-out'});
     await wait(300); if(!run.alive)return;
     A(q('.stk-bub'),[{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,1.3,.4,1)'});
+    fire('wave');   // Mimo waves (standing still) as his bubble appears
     A(q('.stk-lbl'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:150});
     const bt=q('.stk-bub span'); for(let i=1;i<=msg.length;i++){if(!run.alive)return; bt.textContent=msg.slice(0,i); await wait(42)}
     A(q('.stk-week'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
