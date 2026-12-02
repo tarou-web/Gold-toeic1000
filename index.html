@@ -1330,7 +1330,12 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 :root{--ysel:#fff4c7;--ysel-line:#ecd27a;--ysel-ink:#9a7a00;--yink:#a37f00}
 .tq2 .opt.sel{border-color:#f5c518;background:var(--ysel)}.tq2 .opt.sel .k{background:#f5c518;color:#18181a}
 .tfoot2{position:sticky;bottom:0;margin-top:auto;flex:0 0 auto;z-index:5;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
-.tfoot2.kbon{padding-bottom:0}
+.tfoot2.kbon{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+/* 穴埋め in the test types with the phone's own keyboard: a hidden field takes the letters; in the app the 前へ / 次へ row rides on top of it */
+.t-in{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
+html.kbn body.testing .tfoot2{transition:padding-bottom .3s cubic-bezier(.38,.7,.125,1)}
+html.kbn body.testing .tfoot2.kbon{padding-bottom:max(calc(var(--kb,0px) + 10px),14px,env(safe-area-inset-bottom,0px))}
+body.testing .czs [data-bx]{cursor:text}
 .tnav2{display:grid;grid-template-columns:52px 1fr;gap:10px}
 .tnav2 .btn{min-height:52px;padding:0;display:grid;place-items:center}.tnav2 .btn[disabled]{opacity:.35}
 .tfoot2 .tkb{position:static;margin:0;max-width:none;width:auto;left:auto;right:auto;border-radius:20px 20px 0 0;padding-left:4px;padding-right:4px}
@@ -3395,7 +3400,7 @@ function openDeckEdit(id){
   closePhoto(); setDm('one'); renderPhotoLeft(); $('dkName').value=dk.name||'';$('dkName').readOnly=id==='gold'; $('dkBulk').value=''; $('dkBulkMsg').textContent='';
   renderDeckEdit();
   const v=$('deckv'); v.classList.add('open'); v.setAttribute('aria-hidden','false'); document.body.classList.add('sv-lock');
-  if(!window.__swNav)setTimeout(()=>{(dk.name?$('dkEn'):$('dkName')).focus({preventScroll:true})},350);
+  // no field is focused on open: the keyboard comes up only when a field is tapped
 }
 function closeDeckEdit(){
   commitDraft();
@@ -3528,7 +3533,6 @@ function renderPhoto(){
     if(phTitle&&!$('dkName').value.trim())$('dkName').value=phTitle;
     const n=addCards(pick); closePhoto();
     toast(`<div><strong>${n}枚追加しました</strong>${!$('dkName').value.trim()?'<span>単語帳の名前を入れると保存されます</span>':''}</div>`);
-    if(!$('dkName').value.trim())setTimeout(()=>$('dkName').focus(),300);
   };
 }
 function closePhoto(){phCards=[];phTitle='';phNote='';const b=$('dkPhoto');b.hidden=true;b.innerHTML='';$('dkPhotoIn').value=''}
@@ -3766,12 +3770,12 @@ function kbChanged(){const h=kbH(),de=document.documentElement;de.style.setPrope
   try{fitAsk()}catch(e){} try{ceFit()}catch(e){} if(KBN!==null)kbReveal(h)}
 // other fields (deck editor, settings, search): give the page room under it and bring the field above the keyboard
 function kbReveal(h){const a=document.activeElement,b=document.body;
-  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit')){b.style.paddingBottom='';return}
+  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit,#v-test')){b.style.paddingBottom='';return}
   b.style.paddingBottom=h+'px';
   const r=a.getBoundingClientRect(),room=innerHeight-h-16;
   if(r.bottom>room){const box=a.closest('.sv,.bv,[class*="view"]');const sc=box&&box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY!=='visible'?box:null;
     (sc||window).scrollBy({top:r.bottom-room,behavior:'smooth'})}}
-addEventListener('keyboardWillShow',e=>{KBN=Math.round(e.keyboardHeight||0);kbChanged()});
+addEventListener('keyboardWillShow',e=>{KBN=Math.round(e.keyboardHeight||0);document.documentElement.classList.add('kbn');kbChanged()});
 addEventListener('keyboardWillHide',()=>{KBN=0;kbChanged()});
 document.addEventListener('focusin',()=>{if(KBN)setTimeout(()=>kbReveal(KBN),30)});
 // keep the chat header still and lift only the input bar above the keyboard (iOS pans the page otherwise)
@@ -4194,8 +4198,8 @@ function sPage(fwd){if($('sound').value!=='on')return;const c=ac();if(!c)return;
   const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(fwd?520:700,t);o.frequency.exponentialRampToValueAtTime(fwd?700:520,t+0.08);
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.11);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12)}
 const SOUNDS=[['#tNext',()=>sPage(true)],['#tPrev',()=>sPage(false)],['.ordans .tile',()=>sTick(false)],['.tile,.tq .opt',()=>sTick(true)],
-  ['.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.bnav button,.pill.gear',uiClick]];
-document.addEventListener('click',e=>{if(!e.target.closest)return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
+  ['.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.pill.gear',uiClick]];
+document.addEventListener('click',e=>{if(!e.target.closest)return;if(document.body.classList.contains('testing')&&e.target.closest('#v-test'))return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
 // opening the parrot chat: a cheerful two-note chirp
 function sAsk(){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.01;
   [[1400,1900,0],[1700,2400,0.09]].forEach(([f1,f2,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';
@@ -5007,7 +5011,7 @@ function renderTest(){
       if(q.k==='write'){const cl=q.cl;body=`<p class="tjp">${esc(d.jp)}</p><p class="cloze czs">${esc(cl.pre)}${cl.pre?' ':''}${esc(cl.lead)}${boxes(i)}${esc(cl.trail)}${cl.post?' ':''}${esc(cl.post)}</p>`}
       return `<div class="tq2" id="tq${i}" ${i!==TT.cur?'hidden':''}><div class="tcard"><div class="tqh"><span><b>問${i+1}</b>${TKIND[q.k]}</span><span>${TASK[q.k]}</span></div>${body}</div>${ans}</div>`}).join('')}</div>
     <div class="tfoot2"><div class="tnav2"><button class="btn" id="tPrev" aria-label="前の問題"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="btn ok" id="tNext">次の問題へ</button></div>
-      <div class="czkb tkb" role="group" aria-label="キーボード" hidden><div class="czr">${keys('qwertyuiop')}</div><div class="czr r2">${keys('asdfghjkl')}</div><div class="czr r3">${keys('zxcvbnm')}<button class="czk del no-press" id="tDel" aria-label="1文字消す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div></div></div></div>`;
+      <input class="t-in" id="tIn" type="text" inputmode="email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="答えの英語を入力"></div></div>`;
   const has=i=>{const a=TT.ans[i];return a!=null&&a!==''&&!(Array.isArray(a)&&!a.length)};
   const count=()=>{const c=$('tCount');if(c)c.textContent=`答えた数 ${TT.qs.filter((q,i)=>has(i)).length} / ${n}`;
     const dots=$('tDots');if(dots)[...dots.children].forEach((x,i)=>x.className=i===TT.cur?'c':has(i)?'a':'')};
@@ -5023,9 +5027,10 @@ function renderTest(){
   const drawWr=i=>{const w=TT.qs[i].cl.word,t=wrOf(i),bx=[...v.querySelectorAll(`[data-bx="${i}"] i`)],nx=t.findIndex(x=>!x);
     bx.forEach((b,j)=>{if(!fx(w,j))b.textContent=t[j];b.classList.toggle('cur',j===nx)});
     TT.ans[i]=t.some((x,j)=>!fx(w,j)&&x)?t.map(x=>x||'').join(''):''};
+  const tinOn=()=>{const ti=$('tIn');if(ti&&TT&&!TT.graded&&TT.qs[TT.cur].k==='write'){ti.value=' ';ti.focus({preventScroll:true});try{ti.setSelectionRange(1,1)}catch(e){}}};
   const go=k=>{TT.cur=Math.max(0,Math.min(n-1,k));v.querySelectorAll('.tq2').forEach((x,i)=>x.hidden=i!==TT.cur);
     $('tPrev').disabled=TT.cur===0;$('tNext').textContent=TT.cur===n-1?'採点する':'次の問題へ';
-    const w=TT.qs[TT.cur].k==='write';v.querySelector('.tkb').hidden=!w;v.querySelector('.tfoot2').classList.toggle('kbon',w);if(w)drawWr(TT.cur);
+    const w=TT.qs[TT.cur].k==='write';v.querySelector('.tfoot2').classList.toggle('kbon',w);if(w){drawWr(TT.cur);tinOn()}else{const ti=$('tIn');if(document.activeElement===ti)ti.blur()}
     const sc=v.querySelector('.ttest');if(sc)sc.scrollTop=0;count()};
   const grade=()=>{
     const left=TT.qs.filter((q,i)=>!has(i)).length;
@@ -5042,11 +5047,15 @@ function renderTest(){
   const press=c=>{const i=TT.cur,q=TT.qs[i];if(q.k!=='write')return;const t=wrOf(i),j=t.findIndex(x=>!x);if(j<0)return;t[j]=c;drawWr(i);count();
     const b=v.querySelectorAll(`[data-bx="${i}"] i`)[j];if(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}};
   const del=()=>{const i=TT.cur,q=TT.qs[i];if(q.k!=='write')return;const w=q.cl.word,t=wrOf(i);for(let j=w.length-1;j>=0;j--)if(!fx(w,j)&&t[j]){t[j]='';break}drawWr(i);count()};
-  v.querySelectorAll('.tkb [data-key]').forEach(b=>b.onclick=()=>press(b.dataset.key)); $('tDel').onclick=del;
-  v.querySelectorAll('.tkb .czk').forEach(b=>{let t=0;const up=()=>{clearTimeout(t);t=setTimeout(()=>b.classList.remove('pr'),90)};
-    b.addEventListener('pointerdown',()=>{clearTimeout(t);v.querySelectorAll('.czk.pr').forEach(x=>x!==b&&x.classList.remove('pr'));b.classList.add('pr')});
-    ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,up))});
-  testKey=e=>{if(tab!=='test'||!TT||TT.graded||TT.qs[TT.cur].k!=='write'||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
+  // the hidden field always holds one space: a shorter value means ⌫, anything after the space is typed letters
+  const tin=$('tIn'), resetIn=()=>{tin.value=' ';try{tin.setSelectionRange(1,1)}catch(e){}};
+  tin.addEventListener('focus',resetIn);
+  tin.addEventListener('input',e=>{if(e.isComposing)return;const val=tin.value;if(val.length<1)del();else for(const ch of val.slice(1).toLowerCase())if(/[a-z]/.test(ch))press(ch);resetIn()});
+  tin.addEventListener('compositionend',()=>{const val=tin.value;for(const ch of val.slice(1).toLowerCase())if(/[a-z]/.test(ch))press(ch);resetIn()});
+  tin.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tNext').click()}});
+  // tapping the answer boxes (or the sentence) brings the keyboard back
+  v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>tinOn()));
+  testKey=e=>{if(e.target&&e.target.id==='tIn')return;if(tab!=='test'||!TT||TT.graded||TT.qs[TT.cur].k!=='write'||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
   $('tQuit').onclick=()=>{TT=null;renderTest();scrollTo(0,0)};
   $('tGrade').onclick=grade;
   // swipe sideways: the question follows the finger and the next / previous one slides in beside it (like the home screens)
@@ -5223,7 +5232,8 @@ segInd(document.querySelector('.tabs')); segInd(document.querySelector('#deckv .
 slideBar(document.querySelector('.tabs'),b=>{const t=b.id.slice(2);if(t!==tab)setTab(t);else b.setAttribute('aria-selected','true')},()=>setTab(tab),null,()=>tapPon());
 slideBar(document.querySelector('#deckv .dk-seg'),b=>setDm(b.dataset.dm),()=>setDm(dkMode));
 {const nb=document.querySelector('.bnav');let was=null;nb&&nb.addEventListener('pointerdown',()=>{was=nb.querySelector('button.on')},true);
- slideBar(nb,b=>{if(!b.classList.contains('on')||b!==was)b.onclick&&b.onclick();else b.classList.add('on')},()=>{nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===was))},b=>nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)))}
+ slideBar(nb,b=>{if(!b.classList.contains('on')||b!==was)b.onclick&&b.onclick();else b.classList.add('on')},()=>{nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===was))},b=>nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)),()=>tapPon());
+ nb&&nb.querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',tapPon))}
 var czOn=false, czKey=null;
 document.addEventListener('keydown',e=>{if(czOn&&czKey&&!e.target.closest('input,textarea,select'))czKey(e)});
 function czSync(on){if(on===czOn)return;czOn=on;document.body.classList.toggle('czmode',on);
