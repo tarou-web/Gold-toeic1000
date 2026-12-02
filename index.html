@@ -1332,7 +1332,8 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .tfoot2{position:sticky;bottom:0;margin-top:auto;flex:0 0 auto;z-index:5;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .tfoot2.kbon{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
 /* 穴埋め in the test types with the phone's own keyboard: a hidden field takes the letters; in the app the 前へ / 次へ row rides on top of it */
-.t-in{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
+/* fixed near the top, well above the keyboard, so iOS never scrolls the page to show the (invisible) caret */
+.t-in{position:fixed;left:0;top:120px;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none;caret-color:transparent}
 html.kbn body.testing .tfoot2{transition:padding-bottom .3s cubic-bezier(.38,.7,.125,1)}
 html.kbn body.testing .tfoot2.kbon{padding-bottom:max(calc(var(--kb,0px) + 10px),14px,env(safe-area-inset-bottom,0px))}
 body.testing .czs [data-bx]{cursor:text;border-radius:10px}
@@ -5051,19 +5052,21 @@ function renderTest(){
   // typed letters. Anything but a–z (Japanese, numbers, symbols) is thrown away at once with a shake, a red flash and an
   // error buzz. Japanese input keeps an unfinished word inside the field that can't be cleared, so on a Japanese key
   // the focus jumps to the other field (the keyboard stays up); that ends the word and nothing is left to delete.
+  // the page under the test never moves while typing (iOS may try to scroll to the caret)
+  const sc=()=>v.querySelector('.ttest'), keep=()=>requestAnimationFrame(()=>{if(scrollY)scrollTo(0,0);const x=sc();if(x&&x.scrollTop)x.scrollTop=0});
   const fields=[$('tIn'),$('tIn2')], seed=t=>{t.value=' ';try{t.setSelectionRange(1,1)}catch(e){}};
   let rejAt=0;
   const nudge=()=>{const now=Date.now();if(now-rejAt<250)return;rejAt=now;
     const row=v.querySelector(`[data-bx="${TT.cur}"]`);if(row)ordFull(row,null);buzz(false)};
   const swap=t=>{const o=fields[0]===t?fields[1]:fields[0];o.value=' ';o.focus({preventScroll:true});try{o.setSelectionRange(1,1)}catch(e){}setTimeout(()=>seed(t),0)};
   fields.forEach(t=>{
-    t.addEventListener('focus',()=>seed(t));
+    t.addEventListener('focus',()=>{seed(t);keep()});
     t.addEventListener('compositionstart',()=>{nudge();swap(t)});
     t.addEventListener('input',e=>{if(document.activeElement!==t)return;if(e.isComposing){nudge();swap(t);return}
-      const val=t.value;if(val.length<1){del();seed(t);return}
+      const val=t.value;keep();if(val.length<1){del();tapPon();seed(t);return}
       const add=val.slice(1).toLowerCase();if(!add){seed(t);return}
       if(/[^a-z]/.test(add)){nudge();seed(t);return}
-      for(const ch of add)press(ch);seed(t)});
+      for(const ch of add)press(ch);tapPon();seed(t)});
     t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tNext').click()}})});
   // tapping the answer boxes (or the sentence) brings the keyboard back
   v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>tinOn()));
