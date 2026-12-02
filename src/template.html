@@ -3814,6 +3814,7 @@ async function askSend(q){
   askBusy=false; askCache[askCard.id]=askMsgs; renderAsk();
 }
 function openAsk(d){
+  tapPon();
   if(!d)return; sAsk(); askCard=d; askMsgs=askCache[d.id]||[];
   {const c=cur(); $('askFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck);}
   if(d.free){$('askEn').textContent='ミーモ';$('askJp').textContent='英語のこと、なんでも聞いてね';}
@@ -4242,6 +4243,8 @@ function noiseSwish(c,st,dur,f0,f1,q,vol,type){
 function sShuffle(){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.005;
   for(let i=0;i<7;i++)noiseSwish(c,t+i*0.035,0.045,2600+i*180,1800,1.6,0.11-i*0.008,'bandpass');
   noiseSwish(c,t+0.27,0.09,1400,900,1.2,0.1,'bandpass')}
+// the shuffle buzz follows the sound: seven light taps 35 ms apart, then a firmer one as the deck settles
+function hShuffle(){if($('vib').value!=='on')return;const h=hapN();if(!h)return;for(let i=0;i<7;i++)setTimeout(()=>h('impact',{style:'LIGHT'}),i*35);setTimeout(()=>h('impact',{style:'MEDIUM'}),270)}
 // card grows / shrinks: a soft rising (or falling) "フワッ" with a light tick
 function sZoom(up){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.005;
   noiseSwish(c,t,0.22,up?500:1600,up?1600:500,0.9,0.09,'bandpass');
@@ -4415,7 +4418,7 @@ function buildCard(){
    <div class="rend" id="rend" hidden></div>
    </div>`;
   swipeCard($('scene'));
-  $('scene').onclick=e=>{if(swiped){swiped=false;return}const fb=e.target.closest('[data-fav]');if(fb){e.stopPropagation();favFx(fb,toggleFav(P[ci].id));return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();reshuffle();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
+  $('scene').onclick=e=>{if(swiped){swiped=false;return}const fb=e.target.closest('[data-fav]');if(fb){e.stopPropagation();favFx(fb,toggleFav(P[ci].id));return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();tapPon();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();hShuffle();reshuffle();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
   $('bigAsk').onclick=()=>$('mascot').click(); renderBigTop();
   $('yes').onclick=()=>fly(true); $('no').onclick=()=>fly(false);
   fillCard();
