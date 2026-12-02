@@ -858,6 +858,10 @@ header{gap:6px}
 .favb[aria-pressed=true],.lfav[aria-pressed=true]{color:#ff5a76!important}
 .favb[aria-pressed=true] svg,.lfav[aria-pressed=true] svg{fill:currentColor}
 .favb:active svg{transform:scale(1.25)}
+/* the favourite pop (lib/heart.riv): a canvas laid over the button only while it plays; the outline stays the SVG */
+.favb,.lfav{position:relative}
+.favb.hfx svg,.lfav.hfx svg{fill:none!important;transform:none}
+.hfx-cv{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;pointer-events:none;z-index:2}
 .chip.new{background:var(--chipbg);color:var(--fg);border:0}
 .chip.ok{background:var(--green-s);color:var(--green)}
 .chip.bad{background:var(--red-s);color:var(--red-ink)}
@@ -4196,6 +4200,23 @@ function saveCardEdit(){
   d.en=en;d.jp=jp;d.memo=memo; save(); const from=ceFrom; closeCardEdit(); refreshData(); if(from==='gold')renderDeckEdit(); if(from==='card'){const f=$('flip'); if(!f.classList.contains('turned'))flip()}
   toast('<div><strong>カードを保存しました</strong></div>');
 }
+// the heart pop when a card is favourited (and the shrink when it is taken off); Rive is loaded only on the first tap
+let HFX=null;
+function favFx(btn,on){
+  if(!btn||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(btn._hfx){try{btn._hfx.r.cleanup()}catch(e){} btn._hfx.cv.remove(); clearTimeout(btn._hfx.t); btn._hfx=null}
+  const cv=document.createElement('canvas'); cv.className='hfx-cv'; cv.width=216; cv.height=216; cv.setAttribute('aria-hidden','true');
+  const o=btn._hfx={cv,r:null,t:0}; btn.appendChild(cv); if(on)btn.classList.add('hfx');
+  const end=()=>{if(btn._hfx!==o)return; btn._hfx=null; btn.classList.remove('hfx'); try{o.r&&o.r.cleanup()}catch(e){} cv.remove()};
+  o.t=setTimeout(end,on?760:300);
+  (HFX||(HFX=rvReady().then(()=>fetch('lib/heart.riv')).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)))).then(buf=>{
+    if(btn._hfx!==o)return;
+    const r=o.r=new rive.Rive({buffer:buf,canvas:cv,stateMachines:'Heart',autoplay:true,layout:new rive.Layout({fit:rive.Fit.Contain,alignment:rive.Alignment.Center}),
+      onLoad:()=>{if(btn._hfx!==o)return; try{r.resizeDrawingSurfaceToCanvas()}catch(e){} const ins={}; for(const i of r.stateMachineInputs('Heart'))ins[i.name]=i;
+        if(on){ins.like.fire();ins.on.value=true}else{ins.on.value=true;setTimeout(()=>{ins.unlike.fire();ins.on.value=false},0)}
+        clearTimeout(o.t); o.t=setTimeout(end,on?760:300)}});
+  }).catch(()=>{HFX=null; end()});
+}
 function toggleFav(id){S.fav=S.fav||{};const on=!S.fav[id];if(on)S.fav[id]=1;else delete S.fav[id];save();
   document.querySelectorAll(`[data-fav="${id}"],#scene [data-fav]`).forEach(b=>{if(b.closest('#scene')&&P[ci]&&P[ci].id!==id)return;b.setAttribute('aria-pressed',on)});
   typeof sTick==='function'&&sTick(true); return on}
@@ -4231,7 +4252,7 @@ function buildCard(){
    <div class="rend" id="rend" hidden></div>
    </div>`;
   swipeCard($('scene'));
-  $('scene').onclick=e=>{if(swiped){swiped=false;return}if(e.target.closest('[data-fav]')){e.stopPropagation();toggleFav(P[ci].id);return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();reshuffle();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
+  $('scene').onclick=e=>{if(swiped){swiped=false;return}const fb=e.target.closest('[data-fav]');if(fb){e.stopPropagation();favFx(fb,toggleFav(P[ci].id));return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();reshuffle();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
   $('bigAsk').onclick=()=>$('mascot').click(); renderBigTop();
   $('yes').onclick=()=>fly(true); $('no').onclick=()=>fly(false);
   fillCard();
@@ -5000,7 +5021,7 @@ function renderList(){
   $('listbox').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
     if(!b.classList.contains('arm')){$('listbox').querySelectorAll('.ldel.arm').forEach(x=>{x.classList.remove('arm');x.innerHTML=x._svg});b._svg=b.innerHTML;b.classList.add('arm');b.textContent='消す？';clearTimeout(b._t);b._t=setTimeout(()=>{if(b.isConnected&&b.classList.contains('arm')){b.classList.remove('arm');b.innerHTML=b._svg}},3000);return}
     const id=+b.dataset.del,d=DATA.find(x=>x.id===id); if(d)removeCard(d)});
-  $('listbox').querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const on=toggleFav(+b.dataset.fav);if(!on&&lsort==='fav')renderList()});
+  $('listbox').querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const on=toggleFav(+b.dataset.fav);if(!on&&lsort==='fav')renderList();else favFx(b,on)});
   $('listbox').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const id=+b.dataset.ed;openCardEdit(DATA.find(x=>x.id===id),'list')});
   const m=$('more'); if(m) m.onclick=()=>{LIM+=300;renderList()};
 }
