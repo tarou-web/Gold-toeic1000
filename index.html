@@ -3269,6 +3269,7 @@ function rvDrop(el){const o=el&&el._rv; if(!o)return; el._rv=null; RV.all.delete
   for(const g of el.querySelectorAll('svg[data-s]'))g.style.transform=''}
 // fire a move; a figure that is still loading plays it as soon as it is ready
 function rvFire(el,name){const o=el&&el._rv; if(!o)return false;
+  if(el.classList.contains('rv-on')&&!o.ins[name])return false;   // loaded, but this file has no such move (an old cached copy)
   if(!o.ins[name]||!el.classList.contains('rv-on')){o.queued=name;return true}
   if(o.paused)rvRun(el,true); o.ins[name].fire(); return true}
 function rvRun(el,on){const o=el&&el._rv; if(!o)return; o.paused=!on; if(o.r){try{on?o.r.play():o.r.pause()}catch(e){}}}
@@ -5469,13 +5470,14 @@ header(); setTab(tab); initSync(); initAcct();
     const f=document.getElementById('spFig');
     try{const c=cur(); f.innerHTML=fig(c.skin,c.face,c.hat,c.neck); rvAttach(f,c.skin)}catch(e){}
     if(rm){timer=setTimeout(()=>{s.classList.add('hide');timer=setTimeout(()=>{s.hidden=true},450)},600);return}
-    // 1. loading: Mimo idles while the bar fills; go on once the moving Mimo is up (or after a short wait without it)
-    const t0=performance.now(), live=()=>f.classList.contains('rv-on');
-    let p=0; const fill=()=>{if(me!==run)return; const t=performance.now()-t0; p=Math.max(p,Math.min(1,t/(live()?1100:2600))); bi.style.width=(out(p)*100)+'%'; if(p<1)requestAnimationFrame(fill)}; fill();
-    while(me===run&&!(performance.now()-t0>=1100&&(live()||performance.now()-t0>=2600)))await wait(60);
+    // 1. loading: Mimo idles while the bar fills; go on once the moving Mimo is up. The very first launch after an install
+    // compiles Rive and can be slow on a phone, so wait for it a while (up to 6 s) unless it has failed
+    const t0=performance.now(), live=()=>f.classList.contains('rv-on'); let dead=false; rvReady().catch(()=>{dead=true});
+    let p=0; const fill=()=>{if(me!==run)return; const t=performance.now()-t0; p=Math.max(p,Math.min(1,t/(live()?1100:dead?2600:6000))); bi.style.width=(out(p)*100)+'%'; if(p<1)requestAnimationFrame(fill)}; fill();
+    while(me===run&&!(performance.now()-t0>=1100&&(live()||performance.now()-t0>=(dead?2600:6000))))await wait(60);
     p=1; bi.style.width='100%'; await wait(120); if(me!==run)return;
     // 2. ready: the big jump while Mimo waves three times; the swallow starts as the last wave ends
-    let hi=rvFire(f,'hello'); if(!hi){void m.offsetWidth; m.classList.add('hop')}
+    let hi=live()&&rvFire(f,'hello'); if(!hi){void m.offsetWidth; m.classList.add('hop')}
     tw(250,t=>{nm.style.opacity=1-t;bar.style.opacity=1-t});
     await wait(hi?880:760); if(me!==run)return;
     // 3. the yellow disc swallows the screen while Mimo shrinks away inside it
