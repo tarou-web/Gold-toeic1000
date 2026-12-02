@@ -1334,7 +1334,7 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .rvg-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:12px;background:var(--bg)}
 .rvg-seg button{min-height:34px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
 .rvg-seg button[aria-selected=true]{background:#46464c;color:var(--fg)}
-.rvg-body{margin-top:8px;height:76px;display:flex;gap:12px}
+.rvg-body{margin-top:8px;min-height:76px;display:flex;gap:12px}
 .rvg-num{width:104px;flex:none;display:flex;flex-direction:column;justify-content:center;min-width:0}
 .rvg-num span{font-size:.66rem;font-weight:800;color:var(--muted);white-space:nowrap}
 .rvg-num b{font-size:1.9rem;font-weight:900;line-height:1.1}.rvg-num b small{font-size:.75rem;color:var(--muted);margin-left:2px}.rvg-num b.y{color:#f5c518}
@@ -1351,6 +1351,9 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .rvg-top{display:flex;justify-content:space-between;align-items:baseline;font-size:.78rem;font-weight:800;color:var(--muted)}
 .rvg-top b{font-size:1.4rem;font-weight:900;color:var(--fg)}
 .rvg svg.chart{display:block;width:100%;height:76px;margin:0}
+.rvg svg.chart.mem{height:auto;aspect-ratio:240/96;overflow:visible}
+.rvg .gl{stroke:var(--line);opacity:.7}.rvg .gv{font-size:9px;font-weight:800;fill:var(--muted)}
+.rvg .pd{fill:#f5c518}.rvg .fd{fill:var(--surface);stroke:#8a8a92;stroke-width:1.6}
 .rvg-eye svg{flex:none}
 .rvg .ax{stroke:var(--line)}.rvg .today{stroke:#5a5a60}
 .rvg .past{fill:none;stroke:#f5c518;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
@@ -4474,15 +4477,23 @@ function rvgMem(){
   const h=memHist(),pts=[];
   for(let k=-14;k<=0;k++)if(h[t+k]!=null)pts.push([k,h[t+k]]);
   const fut=[[0,now.sum]];for(let k=1;k<=7;k++)fut.push([k,memNow(t+k).sum]);
+  // scale: round gridlines (2 to 4) inside the data's range
   const all=[...pts,...fut].map(p=>p[1]);let lo=Math.min(...all),hi=Math.max(...all);
-  const pad=Math.max(2,Math.round((hi-lo)*.15));lo=Math.max(0,lo-pad);hi=hi+pad;if(hi-lo<4)hi=lo+4;
-  const X=k=>(k<=0?(k+14)/14*140:140+k/7*76).toFixed(1),Y=v=>(60-(v-lo)/(hi-lo)*54).toFixed(1);
+  const span=Math.max(4,hi-lo), step=[1,2,5,10,20,25,50,100,200,250,500,1000].find(x=>span/x<=3.2)||Math.ceil(span/3);
+  const grid=[];for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)grid.push(v);
+  lo=Math.max(0,lo-step*.25); hi=hi+step*.2;
+  const L=0,R=214,T=6,B=72, X=k=>(k<=0?L+(k+14)/14*(150-L):150+k/7*(R-150)).toFixed(1), Y=v=>(B-(v-lo)/(hi-lo)*(B-T)).toFixed(1);
   const line=a=>a.map(([k,v])=>`${X(k)},${Y(v)}`).join(' ');
-  const svg=`<svg class="chart" viewBox="0 0 220 76" role="img" aria-label="いま覚えているのは約${now.sum}枚。復習しないと1週間後は約${fut[7][1]}枚">
-    <line x1="0" y1="60" x2="218" y2="60" class="ax"/><line x1="140" y1="2" x2="140" y2="60" class="today"/>
+  let ticks='';for(let k=-14;k<=7;k++)ticks+=`<line x1="${X(k)}" y1="${B}" x2="${X(k)}" y2="${B+(k%7===0?5:2.5)}" class="ax"/>`;
+  const svg=`<svg class="chart mem" viewBox="0 0 240 96" role="img" aria-label="いま覚えているのは約${now.sum}枚。復習しないと1週間後は約${fut[7][1]}枚">
+    ${grid.map(v=>`<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" class="gl"/><text x="${R+4}" y="${(+Y(v)+3.5).toFixed(1)}" class="gv">${v}</text>`).join('')}
+    ${ticks}<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" class="ax"/><line x1="${X(0)}" y1="${T-4}" x2="${X(0)}" y2="${B}" class="today"/>
     ${pts.length>1?`<polyline points="${line(pts)}" class="past"/>`:`<text x="2" y="34" class="lb">今日から記録</text>`}
-    <polyline points="${line(fut)}" class="fut"/><circle cx="140" cy="${Y(now.sum)}" r="4.5" class="dot"/>
-    <text x="0" y="74" class="lb">2週間前</text><text x="130" y="74" class="lb now">今日</text><text x="176" y="74" class="lb">1週間後</text></svg>`;
+    <polyline points="${line(fut)}" class="fut"/>
+    ${pts.filter(p=>p[0]<0).map(([k,v])=>`<circle cx="${X(k)}" cy="${Y(v)}" r="2" class="pd"/>`).join('')}
+    ${fut.slice(1).map(([k,v])=>`<circle cx="${X(k)}" cy="${Y(v)}" r="2" class="fd"/>`).join('')}
+    <circle cx="${X(0)}" cy="${Y(now.sum)}" r="4.5" class="dot"/>
+    <text x="${X(-14)}" y="92" class="lb">2週間前</text><text x="${X(-7)}" y="92" class="lb" text-anchor="middle">1週間前</text><text x="${X(0)}" y="92" class="lb now" text-anchor="middle">今日</text><text x="${X(7)}" y="92" class="lb" text-anchor="end">1週間後</text></svg>`;
   return rvgNum('いま覚えている',now.sum,'枚',`1週間後は${fut[7][1]}枚に`)+`<div class="rvg-g">${svg}</div>`;
 }
 // the forgetting list stays under the graph whichever tab is open
