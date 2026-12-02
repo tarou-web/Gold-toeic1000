@@ -3981,26 +3981,26 @@ function streakShow(){
       setTimeout(()=>{dust(a[0]+8,a[1]-2);dust(a[0]-6,a[1]-2)},T0);
       const step=now=>{if(!run.alive)return ok(); const t=now-t0; if(t<T0){requestAnimationFrame(step);return}
         const u=Math.min(1,(t-T0)/(T1-T0)); mw.style.transform=at(a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u-H*4*u*(1-u));
-        if(u<1)requestAnimationFrame(step); else{dust(b[0]+10,b[1]-2);dust(b[0]-8,b[1]-2);setTimeout(ok,20)}};
+        if(u<1)requestAnimationFrame(step); else{dust(b[0]+10,b[1]-2);dust(b[0]-8,b[1]-2);setTimeout(ok,70)}};   // a little longer on the rock between jumps
       requestAnimationFrame(step)});
     // every landing feeds the flame a little more energy
     // the last jump, onto the top, is the happy one: both arms float up as he leaps (no extra jump once he is up)
     for(let i=0;i<pts.length-1;i++){if(!run.alive)return; await hop(pts[i],pts[i+1],i===pts.length-2?'hopUp':'hop'); if(i<pts.length-2)charge((i+1)*20,320)}
     // landing on the top fills the core, and the flame lights from its centre with a burst
     charge(100,320);
-    await wait(360); if(!run.alive)return;
+    await wait(280); if(!run.alive)return;
     humOff(); {const h=hapN(); if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
     if(fl.ignite){fl.ignite.fire(); fl.lit.value=true} else fbox.classList.add('nofx');
     A(q('.stk-glow'),[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(22)',offset:.45},{opacity:0,transform:'scale(34)'}],{duration:760,easing:'ease-out'});
     ['petal','petal','petal','petal','dot','dot','dot','star','star','star','dot','petal'].forEach((k,i,a)=>{const e=document.createElement('i');e.className='stk-p '+k;st.appendChild(e);const ang=i/a.length*Math.PI*2+Math.random()*.4,d=110+Math.random()*90,rot=ang*57+90;
       A(e,[{opacity:1,transform:`rotate(${rot}deg) scale(.6)`},{opacity:1,transform:`translate(${Math.cos(ang)*d*.7}px,${Math.sin(ang)*d*.7}px) rotate(${rot+40}deg) scale(1.1)`,offset:.6},{opacity:0,transform:`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d+30}px) rotate(${rot+80}deg) scale(.7)`}],{duration:700+Math.random()*250,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>e.remove()});
     A(q('.stk-fglow'),[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1)'}],{duration:400,delay:80});
-    await wait(180); if(!run.alive)return;
+    await wait(150); if(!run.alive)return;
     A(q('.stk-slash'),[{opacity:1,transform:'rotate(22deg) scaleY(0)'},{opacity:1,transform:'rotate(22deg) scaleY(1)',offset:.5},{opacity:0,transform:'rotate(22deg) scaleY(1) translateY(30px)'}],{duration:300,easing:'ease-out'});
     await wait(150); if(!run.alive)return;
     const nb=q('.stk-num b'); nb.textContent=n; q('.stk-num').classList.add('on');
     nb.animate([{transform:'scale(.4)'},{transform:'scale(1.22)'},{transform:'scale(.94)'},{transform:'none'}],{duration:460,easing:'ease-out'});
-    await wait(300); if(!run.alive)return;
+    await wait(200); if(!run.alive)return;
     A(q('.stk-bub'),[{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,1.3,.4,1)'});
     fire('wave');   // Mimo waves (standing still) as his bubble appears
     A(q('.stk-lbl'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,delay:150});
