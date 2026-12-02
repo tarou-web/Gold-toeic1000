@@ -1594,7 +1594,7 @@ body.testing .czs [data-bx]{cursor:text;border-radius:10px}
 #v-mc .opts{gap:calc(8px*var(--mcf,1))}
 #v-mc .opt{font-size:calc(.95rem*var(--mcf,1));padding:calc(11px*var(--mcf,1)) 12px;line-height:1.3}
 #v-mc .opt .k{width:calc(26px*var(--mcf,1));height:calc(26px*var(--mcf,1))}
-.tabs,.dk-seg,.bnav{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tabs,.dk-seg,.bnav,.rvg-pills,.tseg,.cs-seg,.gm-seg2{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tabs button{transition:background .15s,color .15s}
 .scene{touch-action:pan-y}
 .swlab{position:absolute;top:22px;left:50%;z-index:8;transform:translateX(-50%) rotate(-6deg);padding:6px 18px;border-radius:14px;border:3px solid;font-family:var(--f-jp);font-weight:900;font-size:1.4rem;letter-spacing:.06em;opacity:0;pointer-events:none;background:var(--bg)}
@@ -5325,7 +5325,8 @@ function segInd(bar,sel='[aria-selected=true]',attr='aria-selected'){
 }
 segInd(document.querySelector('.tabs')); segInd(document.querySelector('#deckv .dk-seg')); segInd(document.querySelector('.bnav'),'button.on','class');
 slideBar(document.querySelector('.tabs'),b=>{const t=b.id.slice(2);if(t!==tab)setTab(t);else b.setAttribute('aria-selected','true')},()=>setTab(tab),null,()=>tapPon());
-slideBar(document.querySelector('#deckv .dk-seg'),b=>setDm(b.dataset.dm),()=>setDm(dkMode));
+slideBar(document.querySelector('#deckv .dk-seg'),b=>setDm(b.dataset.dm),()=>setDm(dkMode),null,()=>tapPon());
+document.querySelectorAll('#deckv .dk-seg button').forEach(b=>b.addEventListener('pointerdown',tapPon));
 {const nb=document.querySelector('.bnav');let was=null;nb&&nb.addEventListener('pointerdown',()=>{was=nb.querySelector('button.on')},true);
  slideBar(nb,b=>{if(!b.classList.contains('on')||b!==was)b.onclick&&b.onclick();else b.classList.add('on')},()=>{nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===was))},b=>nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)),()=>tapPon());
  nb&&nb.querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',tapPon))}
@@ -5345,7 +5346,25 @@ function qmodeSync(){
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('pointerdown',tapPon));
 // more buttons that answer with the same pon: favourite hearts, edit buttons, また明日, the test's start / 問題数 / 形 buttons,
 // the list's sort menu and すべて・苦手・覚えた chips, and the 復習 start button (one listener for buttons drawn at any time)
-const PON_SEL='[data-fav],.favb,.lfav,[data-edit-card],.item .led,.stk-go,#tStart,.tseg button,.tnum button,.tkind button,#lsortBtn,#lsMenu button,.lchips button,#lsGo';
+// ---- the other bars work like the カード bar: slide a finger across to choose, a pon for each button it passes,
+// and the button under the finger when it lifts is the one chosen (pressed as if tapped)
+const SLIDE_BARS='.rvg-pills,.tseg,.cs-seg,.gm-seg2';
+(function(){let bar=null,cur=null,start=null,moved=false,attr=null,orig=null;
+  const btnAt=x=>{const r=bar.getBoundingClientRect();const el=document.elementFromPoint(Math.max(r.left+2,Math.min(r.right-2,x)),r.top+r.height/2);return el&&bar.contains(el)?el.closest('button'):null};
+  const show=b=>{if(attr)bar.querySelectorAll('button').forEach(x=>x.setAttribute(attr,String(x===b)))};
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');const g=b&&b.closest(SLIDE_BARS);if(!g||b.disabled)return;
+    bar=g;cur=start=b;moved=false;const bs=[...bar.querySelectorAll('button')];
+    attr=['aria-selected','aria-checked','aria-pressed'].find(a=>bs.some(x=>x.getAttribute(a)==='true'))||null;orig=attr?bs.map(x=>x.getAttribute(attr)):null;tapPon()},true);
+  document.addEventListener('pointermove',e=>{if(!bar)return;const b=btnAt(e.clientX);if(!b||b===cur)return;
+    if(!moved){moved=true;try{bar.setPointerCapture(e.pointerId)}catch(_){}}cur=b;show(b);tapPon()},true);
+  const end=e=>{if(!bar)return;const g=bar,b=cur,was=moved;bar=null;if(!was)return;
+    // put the bar back as it was, then press the chosen button so its own handler runs (and redraws if it likes)
+    if(attr)[...g.querySelectorAll('button')].forEach((x,i)=>x.setAttribute(attr,orig[i]));
+    g._slid=true;setTimeout(()=>{g._slid=false},60);if(b&&b!==start)b.click();else if(b===start&&e.type==='pointerup')b.click()};
+  document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',e=>{if(!bar)return;const g=bar;bar=null;if(moved&&attr)[...g.querySelectorAll('button')].forEach((x,i)=>x.setAttribute(attr,orig[i]))},true);
+  // the tap that ends a slide is swallowed (the chosen button was already pressed above)
+  document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest(SLIDE_BARS);if(g&&g._slid&&e.isTrusted){e.stopPropagation();e.preventDefault()}},true)})();
+const PON_SEL='[data-fav],.favb,.lfav,[data-edit-card],.item .led,.stk-go,#tStart,.tnum button,.tkind button,#lsortBtn,#lsMenu button,.lchips button,#lsGo';
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(PON_SEL);if(b&&!b.disabled&&!document.body.classList.contains('testing'))tapPon()},true);
 // while a test is being taken, every button in it (choices, ○×, word tiles, keys, 前へ / 次へ / 採点, ×) gives the same pon
 $('v-test').addEventListener('pointerdown',e=>{if(!document.body.classList.contains('testing'))return;const b=e.target.closest('button');if(b&&!b.disabled)tapPon()});
@@ -5436,7 +5455,7 @@ for(const [id,k] of [['csA','a'],['csB','b']]){const el=$(id);
   const commit=()=>{const N=csN();let n=parseInt(el.value,10);el.placeholder='';if(!n){el.value=k==='a'?csV.a:csV.b;csRangeDraw(false);return}
     n=Math.max(1,Math.min(N,n));if(k==='a'){csV.a=n;if(csV.b<n)csV.b=n}else{csV.b=n;if(csV.a>n)csV.a=n}csRangeDraw(false);el.value=k==='a'?csV.a:csV.b;csApply(true)};
   el.addEventListener('blur',commit);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}})}
-$('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;tapPon();const el=$(g.dataset.k);if(el.value!==b.dataset.v){el.value=b.dataset.v;el.onchange()}csDraw()});
+$('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const el=$(g.dataset.k);if(el.value!==b.dataset.v){el.value=b.dataset.v;el.onchange()}csDraw()});
 // pull the sheet down to close it
 (function(){const sh=$('csSheet'),dim=$('csDim');let y0=0,t0=0,dy=0,armed=false,drag=false;
   const set=(y,anim)=>{sh.style.transition=anim==='back'?'transform .45s var(--spring)':anim?'transform .24s cubic-bezier(.2,.8,.2,1)':'none';sh.style.transform=y?`translateY(${y}px)`:'';
@@ -5502,7 +5521,7 @@ $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')}
   const viewOf=id=>({navHome:document.querySelector('.wrap'),navLib:$('libv'),navNew:$('deckv'),navShop:$('shopnv'),navGame:$('gamev'),navSet:$('setv')})[id];
   const curNav=()=>{const b=document.querySelector('.bnav button.on');return b?b.id:'navHome'};
   const overlayOpen=()=>['askv','shopv','premv','bv','gplay'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
-  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet,#csSheet,#csDim,#cedit';
+  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,.rvg-pills,.tseg,.gm-seg2,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet,#csSheet,#csDim,#cedit';
   const scrollsX=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+2)return true}return false};
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W=()=>innerWidth;
