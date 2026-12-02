@@ -1252,6 +1252,23 @@ html.th-light .thseg button[aria-checked=true]{box-shadow:0 3px 0 #cfa400}
 .tabs.has-ind button[aria-selected=true],.dk-seg.has-ind button[aria-selected=true]{background:transparent!important}
 .tabs.has-ind button,.dk-seg.has-ind button{transition:color .25s}
 @media (prefers-reduced-motion:reduce){.seg-ind{transition:none}}
+.rvg-pills,.tseg,.cs-seg,.gm-seg2{position:relative}
+.tseg.has-ind button,.cs-seg.has-ind button,.gm-seg2.has-ind button{position:relative;z-index:1;transition:color .25s}
+.tseg.has-ind button[aria-checked=true],.cs-seg.has-ind button[aria-pressed=true],.gm-seg2.has-ind button[aria-checked=true]{background:transparent!important;box-shadow:none!important}
+.cs-seg .seg-ind{border-radius:10px;background:var(--surface);box-shadow:0 1px 0 var(--line),0 2px 6px rgba(0,0,0,.08)}
+html.th-dark .cs-seg .seg-ind{background:#3a3a3f}
+@media (prefers-color-scheme:dark){html:not(.th-light) .cs-seg .seg-ind{background:#3a3a3f}}
+.tseg .seg-ind{border-radius:9px;background:#46464c}
+html.th-light .tseg .seg-ind{background:#fff;box-shadow:0 2px 0 #d9d5e3}
+.gm-seg2 .seg-ind{border-radius:14px;background:var(--gt-sel)}
+html.th-light .gm-seg2 .seg-ind{box-shadow:0 2px 0 #d9d5e3}
+/* review pills are separate chips: the chips sit under the gliding pill, the words above it */
+.rvg-pills.has-ind{isolation:isolate}
+.rvg-pills.has-ind button{position:relative;background:transparent!important;transition:color .25s}
+.rvg-pills.has-ind button::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#323236;z-index:-1}
+html.th-light .rvg-pills.has-ind button::before{background:#ebe9f2}
+.rvg-pills .seg-ind{border-radius:999px;background:var(--fg)}
+html.th-light .rvg-pills .seg-ind{background:#fff;box-shadow:0 2px 0 #d9d5e3}
 /* bottom-nav screens: switch instantly from the nav; a sideways swipe slides to the neighbouring screen */
 .bv.navv,.bv.deckv{transition:none}
 @keyframes swInR{from{transform:translateX(100%)}to{transform:none}}
@@ -5349,6 +5366,21 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('pointer
 // ---- the other bars work like the カード bar: slide a finger across to choose, a pon for each button it passes,
 // and the button under the finger when it lifts is the one chosen (pressed as if tapped)
 const SLIDE_BARS='.rvg-pills,.tseg,.cs-seg,.gm-seg2';
+(function(){const MEM={},ATTR={'rvg-pills':'aria-selected','tseg':'aria-checked','cs-seg':'aria-pressed','gm-seg2':'aria-checked'};
+  const add=bar=>{if(bar._ind)return;const cls=Object.keys(ATTR).find(c=>bar.classList.contains(c));if(!cls)return;const attr=ATTR[cls];
+    const host=bar.id||(bar.closest('[id]')||{}).id||'';const key=cls+'|'+host+'|'+(bar.dataset.k||'');
+    const ind=document.createElement('span');ind.className='seg-ind noanim';ind.setAttribute('aria-hidden','true');bar.prepend(ind);bar.classList.add('has-ind');bar._ind=ind;
+    const place=()=>{const b=bar.querySelector(`button[${attr}=true]:not([hidden])`);if(!b||!b.offsetWidth){ind.style.opacity=0;return}
+      const m={w:b.offsetWidth,h:b.offsetHeight,x:b.offsetLeft,y:b.offsetTop};MEM[key]=m;
+      ind.style.opacity=1;ind.style.width=m.w+'px';ind.style.height=m.h+'px';ind.style.transform=`translate(${m.x}px,${m.y}px)`};
+    const old=MEM[key];
+    if(old){ind.style.width=old.w+'px';ind.style.height=old.h+'px';ind.style.transform=`translate(${old.x}px,${old.y}px)`;
+      requestAnimationFrame(()=>{ind.classList.remove('noanim');place()})}
+    else{place();requestAnimationFrame(()=>requestAnimationFrame(()=>ind.classList.remove('noanim')))}
+    new MutationObserver(place).observe(bar,{subtree:true,attributes:true,attributeFilter:[attr,'hidden']});
+    if(window.ResizeObserver)new ResizeObserver(()=>{ind.classList.add('noanim');place();requestAnimationFrame(()=>ind.classList.remove('noanim'))}).observe(bar)};
+  let q=false;const scan=()=>{q=false;document.querySelectorAll(SLIDE_BARS).forEach(add)};
+  scan();new MutationObserver(()=>{if(!q){q=true;Promise.resolve().then(scan)}}).observe(document.body,{childList:true,subtree:true})})();
 (function(){let bar=null,cur=null,start=null,moved=false,attr=null,orig=null;
   const btnAt=x=>{const r=bar.getBoundingClientRect();const el=document.elementFromPoint(Math.max(r.left+2,Math.min(r.right-2,x)),r.top+r.height/2);return el&&bar.contains(el)?el.closest('button'):null};
   const show=b=>{if(attr)bar.querySelectorAll('button').forEach(x=>x.setAttribute(attr,String(x===b)))};
@@ -5412,16 +5444,19 @@ function ctlSync(){const f=$('filter').value,d=$('dir').value,o=$('order').value
 const ctlFlip=(id,vals)=>{const el=$(id),i=vals.indexOf(el.value);el.value=vals[(i+1)%vals.length];el.onchange()};
 
 ctlSync();
-// ---- 出題の設定 sheet: the four settings with words; a change applies at once and the sheet stays open
-function csDraw(){const sh=$('csSheet');if(!sh)return;
-  csRangeDraw();
-  sh.querySelectorAll('.cs-seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===$(g.dataset.k).value))))}
-function csOpen(){csDraw();const sh=$('csSheet');clearTimeout(csT);sh.classList.remove('closing');sh.style.transform='';$('csDim').style.opacity='';sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('csDim').classList.add('on');
+// ---- 出題の設定 sheet: the choices are a draft while it is open; 完了 applies them, closing any other way drops them
+let csD=null;
+function csDraw(){const sh=$('csSheet');if(!sh)return;if(!csD)return;
+  csRangeDraw(false);
+  sh.querySelectorAll('.cs-seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===csD[g.dataset.k]))))}
+function csOpen(){csFromRange();csD={filter:$('filter').value,dir:$('dir').value,order:$('order').value};csDraw();const sh=$('csSheet');clearTimeout(csT);sh.classList.remove('closing');sh.style.transform='';$('csDim').style.opacity='';sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('csDim').classList.add('on');
 }
 let csT=0;
 function csClose(){const sh=$('csSheet');if(!sh.classList.contains('on'))return;sh.classList.add('closing');sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('csDim').classList.remove('on');
   csT=setTimeout(()=>{sh.classList.remove('closing');sh.style.transform='';sh.style.transition='';$('csDim').style.opacity='';$('csDim').style.transition=''},280)}
-$('cSet').onclick=()=>{tapPon();csOpen()};$('csDone').onclick=csClose;$('csDim').onclick=csClose;
+function csCommit(){if(!csD||!csV)return;let ch=false;for(const k of ['filter','dir','order'])if($(k).value!==csD[k]){$(k).value=csD[k];ch=true}
+  const before=rangeVal()+'|'+rs.value;setRange(csV.a,csV.b);if(rangeVal()+'|'+rs.value===before&&ch)$('filter').onchange()}
+$('cSet').onclick=()=>{tapPon();csOpen()};$('csDone').onclick=()=>{csCommit();csClose()};$('csDim').onclick=csClose;
 $('csDim').addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 // 範囲: two knobs on a bar (snap to tens, a tick buzz every 10), − / ＋ for one card, and the numbers can be typed
 let csV=null;   // the knobs' numbers while the sheet is open (1-based, inclusive)
@@ -5432,7 +5467,7 @@ function csRangeDraw(read=true){if(read||!csV)csFromRange();const N=csN(),pc=n=>
   ta.setAttribute('aria-valuenow',csV.a);tb.setAttribute('aria-valuenow',csV.b);
   $('csRl').textContent=csV.a===1&&csV.b===N?'全部':`${csV.a} 〜 ${csV.b}`;$('csRn').textContent=`${csV.b-csV.a+1}枚`;
   if(document.activeElement!==$('csA'))$('csA').value=csV.a;if(document.activeElement!==$('csB'))$('csB').value=csV.b}
-let csApT=0;const csApply=(now)=>{clearTimeout(csApT);const go=()=>setRange(csV.a,csV.b);if(now)go();else csApT=setTimeout(go,350)};
+const csApply=()=>{};   // the range is applied by 完了 (csCommit), not while it is being set
 (function(){const sl=$('csSl');let drag=null,lastTen=null;
   const val=x=>{const r=sl.getBoundingClientRect(),N=csN();let n=Math.round(1+Math.max(0,Math.min(1,(x-r.left)/r.width))*(N-1));
     if(N>40){const s=Math.round(n/10)*10;if(Math.abs(s-n)<=5)n=Math.max(1,Math.min(N,s||1))}return n};
@@ -5455,7 +5490,7 @@ for(const [id,k] of [['csA','a'],['csB','b']]){const el=$(id);
   const commit=()=>{const N=csN();let n=parseInt(el.value,10);el.placeholder='';if(!n){el.value=k==='a'?csV.a:csV.b;csRangeDraw(false);return}
     n=Math.max(1,Math.min(N,n));if(k==='a'){csV.a=n;if(csV.b<n)csV.b=n}else{csV.b=n;if(csV.a>n)csV.a=n}csRangeDraw(false);el.value=k==='a'?csV.a:csV.b;csApply(true)};
   el.addEventListener('blur',commit);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}})}
-$('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;const el=$(g.dataset.k);if(el.value!==b.dataset.v){el.value=b.dataset.v;el.onchange()}csDraw()});
+$('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b||!csD)return;csD[g.dataset.k]=b.dataset.v;csDraw()});
 // pull the sheet down to close it
 (function(){const sh=$('csSheet'),dim=$('csDim');let y0=0,t0=0,dy=0,armed=false,drag=false;
   const set=(y,anim)=>{sh.style.transition=anim==='back'?'transform .45s var(--spring)':anim?'transform .24s cubic-bezier(.2,.8,.2,1)':'none';sh.style.transform=y?`translateY(${y}px)`:'';
