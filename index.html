@@ -230,7 +230,7 @@ input[type=search],select{font:inherit;font-weight:700;font-size:.92rem;color:va
 .ctl2 .crange{position:relative;display:block}
 .ctl2 .crange select{appearance:none;-webkit-appearance:none;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aa1' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/12px;padding:0 24px 0 10px;text-align:center;text-align-last:center;font-family:var(--f);font-weight:900;font-size:.85rem;color:var(--fg);text-overflow:ellipsis}
 .cpill{height:44px;min-width:0;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--fg);font:inherit;font-family:var(--f-jp);font-weight:800;font-size:.82rem;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;white-space:nowrap;cursor:pointer}
-.cpill.on{border-color:transparent;background:#2b2a20;color:#f5c518}
+.cpill.on{border-color:transparent;background:var(--ysel);color:var(--yink)}
 @media (max-width:560px){.controls.ctl2{grid-template-columns:1.3fr 1fr 1fr 1fr}}
 label.ctl{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:var(--muted);font-weight:800}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -759,7 +759,7 @@ body.czmode .wrap{padding-bottom:300px!important}
 .czs{line-height:2}
 .czbx{display:inline-flex;gap:3px;vertical-align:middle;margin:0 2px}
 .czbx i{font-style:normal;width:var(--bw,28px);height:calc(var(--bw,28px) * 1.35);box-sizing:border-box;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:calc(var(--bw,28px) * .66);font-weight:900;line-height:1}
-.czbx i.fx{border-color:#5a5326;background:#2b2a20;color:#bfa53a}
+.czbx i.fx{border-color:var(--ysel-line);background:var(--ysel);color:var(--ysel-ink)}
 .czbx i.cur{border-color:var(--muted)}
 .czbx i:not(.fx):not(:empty){border-color:var(--green)}
 .czbx i.ok{border-color:var(--green);background:var(--green-s);color:var(--green-ink)}
@@ -836,9 +836,9 @@ header{gap:6px}
 .pill{padding:4px 12px}
 /* ===== 案A（夜のノート）: flat surfaces, quiet borders, yellow only for what matters ===== */
 :root{--surface:#f3f3f1;--surface2:#f8f8f6;--chipbg:#e4e4e1;--cardback:#e9e9e6;--seg:#e7e7e4;--on-card-back:#1a1a1a}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not(.th-light){--bg:#18181a;--bg2:#1f1f22;--surface:#232326;--surface2:#1f1f22;--fg:#f4f4f2;--muted:#a1a1a6;--line:#34343a;--line2:#2c2c30;--chipbg:#2f2f34;--seg:#232326;
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not(.th-light){--ysel:#2b2a20;--ysel-line:#5a5326;--ysel-ink:#bfa53a;--yink:#f5c518;--bg:#18181a;--bg2:#1f1f22;--surface:#232326;--surface2:#1f1f22;--fg:#f4f4f2;--muted:#a1a1a6;--line:#34343a;--line2:#2c2c30;--chipbg:#2f2f34;--seg:#232326;
   --green:#f5c518;--green-d:#f5c518;--green-s:#2b2714;--green-ink:#f5c518;--on-green:#1a1a1a;--red:#ff8a8a;--red-s:#2a1a1c;--red-ink:#ff9b9b}}
-:root[data-theme="dark"],html.th-dark{--bg:#18181a;--bg2:#1f1f22;--surface:#232326;--surface2:#1f1f22;--fg:#f4f4f2;--muted:#a1a1a6;--line:#34343a;--line2:#2c2c30;--chipbg:#2f2f34;--seg:#232326;
+:root[data-theme="dark"],html.th-dark{--ysel:#2b2a20;--ysel-line:#5a5326;--ysel-ink:#bfa53a;--yink:#f5c518;--bg:#18181a;--bg2:#1f1f22;--surface:#232326;--surface2:#1f1f22;--fg:#f4f4f2;--muted:#a1a1a6;--line:#34343a;--line2:#2c2c30;--chipbg:#2f2f34;--seg:#232326;
   --green:#f5c518;--green-d:#f5c518;--green-s:#2b2714;--green-ink:#f5c518;--on-green:#1a1a1a;--red:#ff8a8a;--red-s:#2a1a1c;--red-ink:#ff9b9b}
 .wrap{gap:16px}
 /* buttons */
@@ -1264,7 +1264,7 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .rd-h small{font-size:.8rem;color:var(--muted);font-weight:700}
 .rd-c{display:flex;gap:6px;flex:none}
 .rd-c span{height:26px;padding:0 9px;border-radius:999px;display:flex;align-items:center;font-size:.75rem;font-weight:800}
-.rd-c .y{background:#2b2a20;color:#f5c518}.rd-c .o{background:#3a2a14;color:#ff9f0a}
+.rd-c .y{background:var(--ysel);color:var(--yink)}.rd-c .o{background:#3a2a14;color:#ff9f0a}
 .rd-box{background:var(--surface);border-radius:20px;overflow:hidden}
 .rd-bh{display:flex;justify-content:space-between;padding:9px 14px 7px;font-size:.75rem;font-weight:800;color:var(--muted);border-bottom:1px solid var(--line)}
 /* fixed-height box: the cards scroll inside it */
@@ -1290,7 +1290,7 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .tkind{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tkind button{min-height:46px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-weight:900;font-size:.9rem;display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer}
 .tkind button i{width:20px;height:20px;border-radius:999px;background:var(--line);color:transparent;display:grid;place-items:center;flex:none}
-.tkind button[aria-pressed=true]{border-color:#f5c518;background:#2b2a20;color:var(--fg)}.tkind button[aria-pressed=true] i{background:#f5c518;color:#18181a}
+.tkind button[aria-pressed=true]{border-color:#f5c518;background:var(--ysel);color:var(--fg)}.tkind button[aria-pressed=true] i{background:#f5c518;color:#18181a}
 .tnote2{margin:4px 0 0;font-size:.72rem;color:var(--muted)}
 .tmeta{margin-top:10px;display:flex;justify-content:space-between;font-size:.75rem;font-weight:800;color:var(--muted)}.tmeta b{color:#f5c518}
 .tset #tStart{margin-top:6px;min-height:54px;font-size:1.05rem}
@@ -1316,8 +1316,10 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .tf2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tf2 button{height:96px;border-radius:18px;border:2px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-weight:800;font-size:.82rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .tf2 button b{font-size:2.1rem;line-height:1;font-weight:900}
-.tf2 button.sel{border-color:#f5c518;background:#2b2a20}
-.tq2 .opt.sel{border-color:#f5c518;background:#2b2a20}.tq2 .opt.sel .k{background:#f5c518;color:#18181a}
+.tf2 button.sel{border-color:#f5c518;background:var(--ysel)}
+/* the yellow "chosen" tint: pale in the light theme, dark olive in the dark theme (set with the dark colours) */
+:root{--ysel:#fff4c7;--ysel-line:#ecd27a;--ysel-ink:#9a7a00;--yink:#a37f00}
+.tq2 .opt.sel{border-color:#f5c518;background:var(--ysel)}.tq2 .opt.sel .k{background:#f5c518;color:#18181a}
 .tfoot2{position:sticky;bottom:0;margin-top:auto;flex:0 0 auto;z-index:5;background:var(--bg);padding:10px 0 max(14px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .tfoot2.kbon{padding-bottom:0}
 .tnav2{display:grid;grid-template-columns:52px 1fr;gap:10px}
@@ -4579,6 +4581,14 @@ function ordFly(from,to,key,done){
     if(cur){cur.style.visibility='';cur.animate([{transform:'scale(1.1,.88)'},{transform:'scale(.97,1.04)'},{transform:'none'}],{duration:220,easing:'ease-out'})}done&&done()}};
 // redraw the answer line: picked words (data-t) then one empty slot per word still missing (data-p; need = words in the answer,
 // not tiles, which include decoys); whatever stayed glides from where it was
+// the answer line is full: the tapped word and the line give a short shake, the empty-looking line flashes red
+function ordFull(box,tile){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const sh=[{transform:'none'},{transform:'translateX(-7px)'},{transform:'translateX(6px)'},{transform:'translateX(-4px)'},{transform:'translateX(3px)'},{transform:'none'}];
+  if(tile)tile.animate(sh,{duration:320,easing:'ease-out'});
+  if(box){box.animate(sh,{duration:320,easing:'ease-out'});box.animate([{boxShadow:'0 0 0 2px var(--red)'},{boxShadow:'0 0 0 2px transparent'}],{duration:520,easing:'ease-out'})}
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+}
 function ordLayout(box,tiles,picked,ns,need){
   const key=el=>el.dataset.t!=null?'t'+el.dataset.t:'s'+el.dataset.p, live=!ordStill()&&box.offsetParent, before=new Map(), h0=box.offsetHeight;
   if(live)box.querySelectorAll('.tile,.oslot').forEach(el=>before.set(key(el),el.getBoundingClientRect()));
@@ -4699,7 +4709,7 @@ function renderQuiz0(){
         ordFly(g,v.querySelector(`#ordPool .tile[data-t="${t}"]`),`rp-${t}`,()=>g.remove())});
       if(picked.length===words.length&&!answered)setTimeout(()=>{if(!answered&&picked.length===words.length)fin(normAns(picked.map(t=>tiles[t]).join(' '))===normAns(d.en))},ordStill()?250:420);
     };
-    v.querySelectorAll('#ordPool .tile').forEach(b=>b.onclick=()=>{if(answered||picked.length>=words.length)return;const t=+b.dataset.t;if(picked.includes(t))return;picked.push(t);draw();
+    v.querySelectorAll('#ordPool .tile').forEach(b=>b.onclick=()=>{if(answered)return;if(picked.length>=words.length){ordFull($('ordAns'),b);return}const t=+b.dataset.t;if(picked.includes(t))return;picked.push(t);draw();
       ordFly(b,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`)});
     draw();
     const fin=ok=>{if(answered)return;v.querySelectorAll('.tile,#qskip').forEach(x=>x.disabled=true);$('ordAns').classList.add(ok?'ok':'ng');lrJudge(d,ok,ok?'':`正解：${esc(d.en)}`,true,true)};
@@ -4957,7 +4967,7 @@ function renderTest(){
     box.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{const t=+b.dataset.t,g=ordGhost(b);
       a.splice(+b.dataset.k,1);TT.ans[i]=a;drawOrd(i);count();
       ordFly(g,v.querySelector(`[data-pool="${i}"] .tile[data-t="${t}"]`),`qp${i}-${t}`,()=>g.remove())})};
-  const placeOrd=(i,t,fromBtn)=>{const a=TT.ans[i]||[];if(a.includes(t))return;a.push(t);TT.ans[i]=a;
+  const placeOrd=(i,t,fromBtn)=>{const a=TT.ans[i]||[];if(a.includes(t))return;if(a.length>=enTiles(TT.qs[i].d.en).length){ordFull(v.querySelector(`[data-ans="${i}"]`),fromBtn);return}a.push(t);TT.ans[i]=a;
     drawOrd(i);count();ordFly(fromBtn,v.querySelector(`[data-ans="${i}"] .tile[data-t="${t}"]`),`q${i}-${t}`)};
   TT.qs.forEach((q,i)=>{if(q.k==='order')drawOrd(i)});
   const drawWr=i=>{const w=TT.qs[i].cl.word,t=wrOf(i),bx=[...v.querySelectorAll(`[data-bx="${i}"] i`)],nx=t.findIndex(x=>!x);
