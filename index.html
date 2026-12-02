@@ -5011,7 +5011,7 @@ function renderTest(){
       if(q.k==='write'){const cl=q.cl;body=`<p class="tjp">${esc(d.jp)}</p><p class="cloze czs">${esc(cl.pre)}${cl.pre?' ':''}${esc(cl.lead)}${boxes(i)}${esc(cl.trail)}${cl.post?' ':''}${esc(cl.post)}</p>`}
       return `<div class="tq2" id="tq${i}" ${i!==TT.cur?'hidden':''}><div class="tcard"><div class="tqh"><span><b>問${i+1}</b>${TKIND[q.k]}</span><span>${TASK[q.k]}</span></div>${body}</div>${ans}</div>`}).join('')}</div>
     <div class="tfoot2"><div class="tnav2"><button class="btn" id="tPrev" aria-label="前の問題"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="btn ok" id="tNext">次の問題へ</button></div>
-      <input class="t-in" id="tIn" type="text" inputmode="email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="答えの英語を入力"></div></div>`;
+      <input class="t-in" id="tIn" type="text" inputmode="email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="答えの英語を入力"><input class="t-in" id="tIn2" type="text" inputmode="email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-hidden="true" tabindex="-1"></div></div>`;
   const has=i=>{const a=TT.ans[i];return a!=null&&a!==''&&!(Array.isArray(a)&&!a.length)};
   const count=()=>{const c=$('tCount');if(c)c.textContent=`答えた数 ${TT.qs.filter((q,i)=>has(i)).length} / ${n}`;
     const dots=$('tDots');if(dots)[...dots.children].forEach((x,i)=>x.className=i===TT.cur?'c':has(i)?'a':'')};
@@ -5027,10 +5027,10 @@ function renderTest(){
   const drawWr=i=>{const w=TT.qs[i].cl.word,t=wrOf(i),bx=[...v.querySelectorAll(`[data-bx="${i}"] i`)],nx=t.findIndex(x=>!x);
     bx.forEach((b,j)=>{if(!fx(w,j))b.textContent=t[j];b.classList.toggle('cur',j===nx)});
     TT.ans[i]=t.some((x,j)=>!fx(w,j)&&x)?t.map(x=>x||'').join(''):''};
-  const tinOn=()=>{const ti=$('tIn');if(ti&&TT&&!TT.graded&&TT.qs[TT.cur].k==='write'){ti.value=' ';ti.focus({preventScroll:true});try{ti.setSelectionRange(1,1)}catch(e){}}};
+  const tinOn=()=>{const ti=document.activeElement&&document.activeElement.id==='tIn2'?$('tIn2'):$('tIn');if(ti&&TT&&!TT.graded&&TT.qs[TT.cur].k==='write'){ti.value=' ';ti.focus({preventScroll:true});try{ti.setSelectionRange(1,1)}catch(e){}}};
   const go=k=>{TT.cur=Math.max(0,Math.min(n-1,k));v.querySelectorAll('.tq2').forEach((x,i)=>x.hidden=i!==TT.cur);
     $('tPrev').disabled=TT.cur===0;$('tNext').textContent=TT.cur===n-1?'採点する':'次の問題へ';
-    const w=TT.qs[TT.cur].k==='write';v.querySelector('.tfoot2').classList.toggle('kbon',w);if(w){drawWr(TT.cur);tinOn()}else{const ti=$('tIn');if(document.activeElement===ti)ti.blur()}
+    const w=TT.qs[TT.cur].k==='write';v.querySelector('.tfoot2').classList.toggle('kbon',w);if(w){drawWr(TT.cur);tinOn()}else{const ae=document.activeElement;if(ae&&/^tIn2?$/.test(ae.id))ae.blur()}
     const sc=v.querySelector('.ttest');if(sc)sc.scrollTop=0;count()};
   const grade=()=>{
     const left=TT.qs.filter((q,i)=>!has(i)).length;
@@ -5047,24 +5047,27 @@ function renderTest(){
   const press=c=>{const i=TT.cur,q=TT.qs[i];if(q.k!=='write')return;const t=wrOf(i),j=t.findIndex(x=>!x);if(j<0)return;t[j]=c;drawWr(i);count();
     const b=v.querySelectorAll(`[data-bx="${i}"] i`)[j];if(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}};
   const del=()=>{const i=TT.cur,q=TT.qs[i];if(q.k!=='write')return;const w=q.cl.word,t=wrOf(i);for(let j=w.length-1;j>=0;j--)if(!fx(w,j)&&t[j]){t[j]='';break}drawWr(i);count()};
-  // the hidden field always holds one space: a shorter value means ⌫, anything after the space is typed letters
-  const tin=$('tIn'), resetIn=()=>{tin.value=' ';try{tin.setSelectionRange(1,1)}catch(e){}};
-  tin.addEventListener('focus',resetIn);
-  // anything but a–z (Japanese, numbers, symbols) is thrown away at once, so there is nothing left to delete,
-  // and the boxes shake and flash red with an error buzz
+  // Two hidden fields take the typing. Each always holds one space: a shorter value means ⌫, anything after the space is
+  // typed letters. Anything but a–z (Japanese, numbers, symbols) is thrown away at once with a shake, a red flash and an
+  // error buzz. Japanese input keeps an unfinished word inside the field that can't be cleared, so on a Japanese key
+  // the focus jumps to the other field (the keyboard stays up); that ends the word and nothing is left to delete.
+  const fields=[$('tIn'),$('tIn2')], seed=t=>{t.value=' ';try{t.setSelectionRange(1,1)}catch(e){}};
   let rejAt=0;
-  const reject=()=>{resetIn();const now=Date.now();if(now-rejAt<400)return;rejAt=now;
+  const nudge=()=>{const now=Date.now();if(now-rejAt<250)return;rejAt=now;
     const row=v.querySelector(`[data-bx="${TT.cur}"]`);if(row)ordFull(row,null);buzz(false)};
-  tin.addEventListener('compositionstart',()=>setTimeout(reject,0));
-  tin.addEventListener('compositionupdate',()=>setTimeout(()=>{if(tin.value!==' ')resetIn()},0));
-  tin.addEventListener('input',e=>{if(e.isComposing){setTimeout(reject,0);return}const val=tin.value;if(val.length<1){del();resetIn();return}
-    const add=val.slice(1).toLowerCase();if(!add){resetIn();return}
-    if(/[^a-z]/.test(add)){reject();return}
-    for(const ch of add)press(ch);resetIn()});
-  tin.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tNext').click()}});
+  const swap=t=>{const o=fields[0]===t?fields[1]:fields[0];o.value=' ';o.focus({preventScroll:true});try{o.setSelectionRange(1,1)}catch(e){}setTimeout(()=>seed(t),0)};
+  fields.forEach(t=>{
+    t.addEventListener('focus',()=>seed(t));
+    t.addEventListener('compositionstart',()=>{nudge();swap(t)});
+    t.addEventListener('input',e=>{if(document.activeElement!==t)return;if(e.isComposing){nudge();swap(t);return}
+      const val=t.value;if(val.length<1){del();seed(t);return}
+      const add=val.slice(1).toLowerCase();if(!add){seed(t);return}
+      if(/[^a-z]/.test(add)){nudge();seed(t);return}
+      for(const ch of add)press(ch);seed(t)});
+    t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tNext').click()}})});
   // tapping the answer boxes (or the sentence) brings the keyboard back
   v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>tinOn()));
-  testKey=e=>{if(e.target&&e.target.id==='tIn')return;if(tab!=='test'||!TT||TT.graded||TT.qs[TT.cur].k!=='write'||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
+  testKey=e=>{if(e.target&&/^tIn2?$/.test(e.target.id||''))return;if(tab!=='test'||!TT||TT.graded||TT.qs[TT.cur].k!=='write'||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
   $('tQuit').onclick=()=>{TT=null;renderTest();scrollTo(0,0)};
   $('tGrade').onclick=grade;
   // swipe sideways: the question follows the finger and the next / previous one slides in beside it (like the home screens)
