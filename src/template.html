@@ -4178,8 +4178,15 @@ function fanfare(){
   if($('sound').value!=='on')return;const c=ac();if(!c)return;const t0=c.currentTime+0.02;
   [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(c,'triangle',f,t0+i*0.12,i===3?0.6:0.2,0.3));
 }
+// the iPhone app's own vibration (Capacitor Haptics); null in a browser
+function hapN(){const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return null;
+  return (m,o)=>{try{const H=C.Plugins&&C.Plugins.Haptics;if(H&&H[m])return H[m](o).catch(()=>{});if(C.nativePromise)return C.nativePromise('Haptics',m,o).catch(()=>{})}catch(e){}}}
+// one soft "pon" for a button press (the 振動 setting turns it off)
+function tapPon(){if($('vib').value!=='on')return;const h=hapN();if(h){h('impact',{style:'MEDIUM'});return}
+  try{if(navigator.vibrate&&navigator.vibrate(12))return}catch(e){} try{$('hapt').click()}catch(e){}}
 function buzz(ok){
   if($('vib').value!=='on')return;
+  {const h=hapN();if(h){h('notification',{type:ok?'SUCCESS':'ERROR'});return}}
   let done=false;
   try{if(navigator.vibrate)done=navigator.vibrate(ok?[35]:[70,60,70])}catch(e){}
   if(!done){ // iPhone Safari: toggling a switch control gives a light haptic tick
@@ -5199,6 +5206,8 @@ function qmodeSync(){
   czSync(on&&!!v&&!!v.querySelector('.czq'));
   setBnavH&&setBnavH();
 }
+// the カード / 4択 / 復習 / テスト / 一覧 bar: one soft pon as the finger lands on a button
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('pointerdown',tapPon));
 function setTab(t){
   if(tab==='quiz'&&t!=='quiz'&&LR)LR.started=false;
   if(t!=='card'&&bigCard){bigCard=false;document.body.classList.remove('cardbig');document.documentElement.classList.remove('noscroll')}
