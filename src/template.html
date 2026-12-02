@@ -2314,18 +2314,21 @@ html.th-light .stk-share{border-color:#d9d5e3;background:#fff}
 .qstk{flex:none;position:relative;width:62px;height:70px;border:0;background:none;padding:0;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;--sr-track:#e1dee9;--sr-cold:#c9c6d4}
 html.th-dark .qstk{--sr-track:#333338;--sr-cold:#55555c}
 @media (prefers-color-scheme:dark){html:not(.th-light) .qstk{--sr-track:#333338;--sr-cold:#55555c}}
-.qstk .sring{position:absolute;left:4px;top:0;width:54px;height:54px;overflow:visible}
-.qstk .sring circle{fill:none;stroke-width:5}
+.qstk .sring{position:absolute;left:4px;top:-6px;width:54px;height:62px;overflow:visible}
+.qstk .sring path{fill:none;stroke-width:5;stroke-linejoin:round}
 .qstk .sring .tr{stroke:var(--sr-track)}
 .qstk .sring .pr{stroke:#f5c518;stroke-linecap:round;transition:stroke-dashoffset .55s cubic-bezier(.3,1.1,.4,1),stroke .3s}
-.qstk .sring .tip{fill:#f5c518;stroke:none;transform-origin:27px 27px;transition:transform .55s cubic-bezier(.3,1.1,.4,1),opacity .2s;filter:drop-shadow(0 0 3px rgba(245,197,24,.9))}
+.qstk .sring .tip{fill:#f5c518;stroke:none;transition:opacity .2s;filter:drop-shadow(0 0 3px rgba(245,197,24,.9))}
 .qstk.done .sring .pr{stroke:#ffb21e}
-.qstk .sin{position:absolute;left:4px;top:0;width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.qstk .sin{position:absolute;left:4px;top:10px;width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .qstk .sfl{width:15px;height:15px;margin-top:-2px}
 .qstk .sfl path{fill:#ff9a00;transition:fill .3s}
 .qstk.cold .sfl path{fill:var(--sr-cold)}
-.qstk .sin b{font-family:var(--f);font-weight:900;font-size:19px;line-height:1;margin-top:-1px;display:block}
-.qstk small{position:absolute;left:0;right:0;top:57px;text-align:center;font-family:var(--f-jp);font-size:.62rem;font-weight:700;color:var(--muted);line-height:1.2;white-space:nowrap}
+.qstk .sin b{font-family:var(--f);font-weight:900;font-size:19px;line-height:1;margin-top:-1px;display:block;transition:color .3s}
+.qstk.cold .sin b{color:var(--muted)}
+.qstk .sring .pr.zero{opacity:0}
+.qstk small{position:absolute;left:0;right:0;top:59px;text-align:center;font-family:var(--f-jp);font-size:.62rem;font-weight:700;color:var(--muted);line-height:1.2;white-space:nowrap}
+.qstk .sring{transform-origin:50% 60%}
 .qstk.tick .sring{animation:srtick .35s ease-out}
 @keyframes srtick{45%{transform:scale(1.08)}}
 .qstk .sin b.pop{animation:srpop .5s cubic-bezier(.3,1.6,.5,1)}
@@ -2566,7 +2569,7 @@ header.qh{padding-bottom:6px}
     <button class="mascot qav" id="mascot" aria-label="ミーモのページを開く"><span class="qav-bg" aria-hidden="true"></span><svg class="qring" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33"/></svg><svg class="qring qarc" viewBox="0 0 70 70" aria-hidden="true"><circle id="goalArc" cx="35" cy="35" r="33" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span class="qbadge" id="goalBadge" aria-hidden="true">0/5</span><span class="msparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="mfig"><img src="mascot.png" alt=""></span></button>
     <div class="qdeck"><small>今の単語帳</small><button class="qdname" id="deckNameBtn" aria-label="単語帳を切り替える"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 16h13"/></svg><span id="deckName">金のフレーズ</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
     <div class="mbub" id="mbub" aria-live="polite"></div>
-    <button class="qstk cold" id="fireBtn" aria-label="連続記録を見る"><svg class="sring" viewBox="0 0 54 54" aria-hidden="true"><g transform="rotate(-90 27 27)"><circle class="tr" cx="27" cy="27" r="23"/><circle class="pr" id="sRing" cx="27" cy="27" r="23" stroke-dasharray="144.51 999" stroke-dashoffset="144.51"/><circle class="tip" id="sTip" cx="50" cy="27" r="2.1"/></g></svg><span class="sin"><svg class="sfl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.4 1.1-4 2.3-5.2.2 1.7 1 2.7 2 3.1C11 8 10.6 5 12 2z"/></svg><b id="streak">0</b></span><small>日連続</small></button>
+    <button class="qstk cold" id="fireBtn" aria-label="連続記録を見る"><svg class="sring" viewBox="0 0 54 62" aria-hidden="true"><path class="tr" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z"/><path class="pr" id="sRing" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z" pathLength="100" stroke-dasharray="100 999" stroke-dashoffset="100"/><circle class="tip" id="sTip" cx="0" cy="0" r="2.1"/></svg><span class="sin"><b id="streak">0</b></span><small>日連続</small></button>
   </header>
   <div class="gzone">
   <button class="hanger" id="hangerBtn" aria-label="着せ替え" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button>
@@ -4143,13 +4146,18 @@ function renderStreak(){
 }
 // the header streak ring: the yellow line shows today's goal; when the goal is met the line closes, sparks fly,
 // the grey flame lights and the day count steps up with a pop. First paint (and a hidden page) just sets it.
-let SR=null;
+let SR=null,srT=0;
+// move the dot along the flame outline in step with the line's own .55s ease
+function srTip(tip,pr,a,b,quiet){cancelAnimationFrame(srT);let L;try{L=pr.getTotalLength()}catch(e){return}
+  const put=v=>{const q=pr.getPointAtLength(L*v);tip.setAttribute('cx',q.x);tip.setAttribute('cy',q.y)};
+  if(quiet||a===b){put(b);return}const t0=performance.now(),D=550,ez=t=>1-Math.pow(1-t,3);
+  const st=n=>{const t=Math.min(1,(n-t0)/D);put(a+(b-a)*ez(t));if(t<1)srT=requestAnimationFrame(st)};srT=requestAnimationFrame(st)}
 function streakRing(f,ok,days){
   const btn=$('fireBtn'), pr=$('sRing'), tip=$('sTip'), num=$('streak'); if(!btn||!pr)return;
-  const L=parseFloat(pr.getAttribute('stroke-dasharray')), fr=ok?1:Math.max(0,Math.min(1,f));
+  const fr=ok?1:Math.max(0,Math.min(1,f));
   const quiet=!SR||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
   const was=SR; SR={fr,ok,days};
-  pr.style.strokeDashoffset=L*(1-fr); tip.style.transform=`rotate(${360*fr}deg)`; tip.style.opacity=fr>0&&fr<1?1:0;
+  pr.style.strokeDashoffset=100*(1-fr); pr.classList.toggle('zero',fr<=0); srTip(tip,pr,was?was.fr:fr,fr,quiet); tip.style.opacity=fr>0&&fr<1?1:0;
   btn.setAttribute('aria-label',`連続記録を見る（${days}日連続、今日の目標 ${ok?'クリア':Math.round(fr*100)+'%'}）`);
   if(quiet||(was&&was.ok===ok&&was.fr===fr)){btn.classList.toggle('done',ok);btn.classList.toggle('cold',!ok);num.textContent=days;return}
   if(!ok){btn.classList.remove('done');btn.classList.add('cold');num.textContent=days;
@@ -4157,7 +4165,7 @@ function streakRing(f,ok,days){
   // just met the goal: let the line finish, then light up
   btn.classList.add('done'); num.textContent=was.days;
   setTimeout(()=>{if(!SR||!SR.ok)return; btn.classList.remove('cold'); num.textContent=SR.days; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop');
-    for(let i=0;i<10;i++){const s=document.createElement('i');s.className='spk';s.style.left='31px';s.style.top='27px';btn.appendChild(s);
+    for(let i=0;i<10;i++){const s=document.createElement('i');s.className='spk';s.style.left='31px';s.style.top='36px';btn.appendChild(s);
       const a=i/10*Math.PI*2, d=30+Math.random()*12;
       s.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) scale(.3)`,opacity:0}],{duration:520,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>s.remove()}
     btn.animate([{filter:'drop-shadow(0 0 0 rgba(245,197,24,0))'},{filter:'drop-shadow(0 0 10px rgba(245,197,24,.9))'},{filter:'drop-shadow(0 0 0 rgba(245,197,24,0))'}],{duration:700})},500);
