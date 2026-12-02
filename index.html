@@ -5474,10 +5474,10 @@ header(); setTab(tab); initSync(); initAcct();
     let p=0; const fill=()=>{if(me!==run)return; const t=performance.now()-t0; p=Math.max(p,Math.min(1,t/(live()?1100:2600))); bi.style.width=(out(p)*100)+'%'; if(p<1)requestAnimationFrame(fill)}; fill();
     while(me===run&&!(performance.now()-t0>=1100&&(live()||performance.now()-t0>=2600)))await wait(60);
     p=1; bi.style.width='100%'; await wait(120); if(me!==run)return;
-    // 2. ready: the big jump
-    if(!rvFire(f,'correct')){void m.offsetWidth; m.classList.add('hop')}
+    // 2. ready: the big jump while Mimo waves three times; the swallow starts as the last wave ends
+    let hi=rvFire(f,'hello'); if(!hi){void m.offsetWidth; m.classList.add('hop')}
     tw(250,t=>{nm.style.opacity=1-t;bar.style.opacity=1-t});
-    await wait(760); if(me!==run)return;
+    await wait(hi?880:760); if(me!==run)return;
     // 3. the yellow disc swallows the screen while Mimo shrinks away inside it
     const W=innerWidth,H=innerHeight, need=Math.hypot(W,H)/75+.2;
     tw(380,t=>{m.style.transform=`scale(${1-t})`},easeIn);
