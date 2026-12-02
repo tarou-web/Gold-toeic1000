@@ -3845,7 +3845,8 @@ async function burst(name='goal'){
   try{const L=await loadLottie(); const d=document.createElement('div'); d.className='lt-burst'; d.setAttribute('aria-hidden','true'); document.body.appendChild(d);
     const an=L.loadAnimation({container:d,renderer:'svg',loop:false,autoplay:true,path:'lib/'+name+'.json'});
     const done=()=>{try{an.destroy()}catch(e){} d.remove()}; an.addEventListener('complete',done); setTimeout(done,4000)}catch(e){}}
-function celebrateGoal(){fanfare();try{streakShow()}catch(e){burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`)}}
+// the rock-climb celebration plays without sound (it buzzes instead); the old toast keeps the fanfare
+function celebrateGoal(){try{streakShow()}catch(e){fanfare();burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`)}}
 // ---- streak celebration (today's goal met): a rock rises with a grey, unlit flame above it; Mimo hops up the rock and each
 // landing feeds the flame energy; at the top he leaps, the flame lights from its centre with a burst, the count steps up,
 // the bubble types itself, today's circle fills. The flame is lib/flame.riv (inputs level 0-100, ignite, lit)
@@ -3880,7 +3881,12 @@ function streakShow(){
   flP.catch(()=>fbox.classList.add('nofx'));
   const charge=(to,ms)=>{if(!fl.level)return; const from=fl.level.value,t0=performance.now(),me=++lvT;
     const step=now=>{if(me!==lvT||!run.alive)return; const u=Math.min(1,(now-t0)/ms); fl.level.value=from+(to-from)*(1-Math.pow(1-u,3)); if(u<1)requestAnimationFrame(step)}; requestAnimationFrame(step)};
-  const close=()=>{if(!run.alive)return;run.alive=false;try{fr&&fr.cleanup()}catch(e){}removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock')},280)};
+  // while sparks gather into the grey flame the phone hums: quick taps that grow stronger as the flame charges
+  let humT=0;
+  const humOn=()=>{if($('vib').value!=='on'||humT)return;const h=hapN();if(!h)return;
+    humT=setInterval(()=>{if(!run.alive){humOff();return}const lv=fl.level?fl.level.value:0;h('impact',{style:lv<45?'LIGHT':lv<85?'MEDIUM':'HEAVY'})},85)};
+  const humOff=()=>{clearInterval(humT);humT=0};
+  const close=()=>{if(!run.alive)return;run.alive=false;humOff();try{fr&&fr.cleanup()}catch(e){}removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock')},280)};
   q('.stk-go').onclick=close;
   const sh=q('.stk-share'); if(sh)sh.onclick=()=>navigator.share({text:`Meemoryで${n}日連続で勉強中！`}).catch(()=>{});
   // Mimo: the live figure, placed by the bottom of its hooves (at the very bottom of the picture; picture is 96px wide)
@@ -3897,6 +3903,7 @@ function streakShow(){
     A(q('.stk-rock'),[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.2,1.2,.4,1)'});
     A(fbox,[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.1)',offset:.6},{opacity:1,transform:'none'}],{duration:420,delay:200,easing:'ease-out'});
     await wait(620); if(!run.alive)return;
+    humOn();
     // Mimo hops in from the right and climbs in three jumps
     // the last stop is where both hooves rest level on the top of the rock
     const pts=[[460,542],[300,542],[265,466],[236,430],[195,366]];
@@ -3916,6 +3923,7 @@ function streakShow(){
     await wait(220); if(!run.alive)return;
     charge(100,380);
     await wait(420); if(!run.alive)return;
+    humOff(); {const h=hapN(); if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
     if(fl.ignite){fl.ignite.fire(); fl.lit.value=true} else fbox.classList.add('nofx');
     A(q('.stk-glow'),[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(22)',offset:.45},{opacity:0,transform:'scale(34)'}],{duration:760,easing:'ease-out'});
     ['petal','petal','petal','petal','dot','dot','dot','star','star','star','dot','petal'].forEach((k,i,a)=>{const e=document.createElement('i');e.className='stk-p '+k;st.appendChild(e);const ang=i/a.length*Math.PI*2+Math.random()*.4,d=110+Math.random()*90,rot=ang*57+90;
