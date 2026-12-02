@@ -1276,15 +1276,10 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .tbig{margin:4px 0;font-size:1.8rem;font-weight:900;line-height:1.25;overflow-wrap:anywhere}.tbig.jp{font-family:var(--f-jp);font-size:1.4rem}
 .tjp{margin:0;font-family:var(--f-jp);font-size:1.05rem;font-weight:800}
 .tpair{display:flex;flex-direction:column;align-items:center;gap:6px}.tpair b{font-size:1.6rem;font-weight:900}.tpair i{width:40px;height:2px;background:var(--line)}.tpair span{font-family:var(--f-jp);font-size:1.15rem;font-weight:800;color:#c9c9ce}
-.tq2 .ordans{align-self:stretch;min-height:52px;align-items:center}
+.tq2 .ordans{align-self:stretch;min-height:52px;align-items:center;overflow:hidden;box-sizing:border-box}
 /* 並べ替え in the test: empty slots wait in the answer line; a used word leaves its hole behind in the pool */
 .tq2 .oslot{display:inline-block;width:46px;height:40px;border-radius:12px;background:var(--line);opacity:.55}
 .tq2 .ordpool .tile.used{visibility:visible;color:transparent;background:var(--line);border-color:transparent;box-shadow:none;opacity:.55;pointer-events:none}
-.tq2 .ordans.full{border-style:solid;border-color:#f5c518}
-.tq2 .ordans .tile{position:relative;overflow:hidden}
-.tq2 .ordans.full .tile{box-shadow:0 0 0 2px #f5c518}
-.tq2 .ordans .tile.shine::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:45%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:tshine .5s ease-out forwards;pointer-events:none}
-@keyframes tshine{to{left:130%}}
 .tile.tfly{position:fixed;margin:0;z-index:90;pointer-events:none;box-sizing:border-box;box-shadow:0 8px 18px rgba(0,0,0,.25)}
 .tf2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tf2 button{height:96px;border-radius:18px;border:2px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-weight:800;font-size:.82rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
@@ -4686,11 +4681,8 @@ function renderTest(){
   const count=()=>{const c=$('tCount');if(c)c.textContent=`答えた数 ${TT.qs.filter((q,i)=>has(i)).length} / ${n}`;
     const dots=$('tDots');if(dots)[...dots.children].forEach((x,i)=>x.className=i===TT.cur?'c':has(i)?'a':'')};
   // 並べ替え, Sideme-style: a tapped word flies along a small arc into its place (or back to its hole in the pool),
-  // the others slide to make room, empty slots wait in the answer line, and a full answer gets a wave and a shine
+  // the words and empty slots glide to their new places, and the answer box grows or shrinks smoothly when a line is added or removed
   const fly=new Set(), still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rects=els=>new Map([...els].map(b=>[b.dataset.t,b.getBoundingClientRect()]));
-  const slideRest=(box,before,skip)=>{if(still)return;box.querySelectorAll('.tile').forEach(b=>{if(b.dataset.t===skip)return;const r0=before.get(b.dataset.t);if(!r0)return;
-    const r1=b.getBoundingClientRect(),dx=r0.left-r1.left,dy=r0.top-r1.top;if(dx||dy)b.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.3,1.25,.5,1)'})})};
   const flyTile=(from,to,t,done)=>{
     if(still||!from||!to){done&&done();return}
     const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),g=to.cloneNode(true);
@@ -4700,26 +4692,28 @@ function renderTest(){
     const an=g.animate([{transform:'translate(0,0) scale(1)'},{transform:`translate(${dx*.5}px,${dy*.5-lift}px) scale(1.08)`,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(1)`}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)'});
     an.onfinish=an.oncancel=()=>{g.remove();fly.delete(t);const cur=to.isConnected?to:document.querySelector(`.tq2 [data-ft="${t}"]`);
       if(cur){cur.style.visibility='';cur.animate([{transform:'scale(1.1,.88)'},{transform:'scale(.97,1.04)'},{transform:'none'}],{duration:220,easing:'ease-out'})}done&&done()}};
-  const wave=box=>{const ts=[...box.querySelectorAll('.tile')];box.classList.add('full');if(still)return;
-    ts.forEach((b,k)=>{b.animate([{transform:'none'},{transform:'translateY(-9px) scale(1.06)'},{transform:'translateY(1px) scale(.98)'},{transform:'none'}],{duration:380,delay:k*70,easing:'ease-out'});
-      setTimeout(()=>{b.classList.remove('shine');void b.offsetWidth;b.classList.add('shine')},k*70+120)})};
-  const drawOrd=(i,opts={})=>{const q=TT.qs[i],a=TT.ans[i]||[],box=v.querySelector(`[data-ans="${i}"]`);
-    const left=q.tiles.length-a.length;
-    box.innerHTML=a.map((t,k)=>`<button class="tile" data-k="${k}" data-t="${t}" data-ft="${i}-${t}">${esc(q.tiles[t])}</button>`).join('')+'<span class="oslot"></span>'.repeat(left);
-    box.classList.toggle('full',!left&&a.length>0);
+  const keyOf=el=>el.dataset.t!=null?'t'+el.dataset.t:'s'+el.dataset.p;
+  const drawOrd=i=>{const q=TT.qs[i],a=TT.ans[i]||[],box=v.querySelector(`[data-ans="${i}"]`);
+    const live=!still&&box.offsetParent, before=new Map(), h0=box.offsetHeight;
+    if(live)box.querySelectorAll('.tile,.oslot').forEach(el=>before.set(keyOf(el),el.getBoundingClientRect()));
+    box.innerHTML=a.map((t,k)=>`<button class="tile" data-k="${k}" data-t="${t}" data-ft="${i}-${t}">${esc(q.tiles[t])}</button>`).join('')
+      +q.tiles.slice(a.length).map((_,m)=>`<span class="oslot" data-p="${a.length+m}"></span>`).join('');
     box.querySelectorAll('.tile').forEach(b=>{if(fly.has(`${i}-${b.dataset.t}`))b.style.visibility='hidden'});
+    if(live){
+      // everything that stayed glides from where it was; the box eases to its new height
+      box.querySelectorAll('.tile,.oslot').forEach(el=>{const r0=before.get(keyOf(el));if(!r0)return;const r1=el.getBoundingClientRect(),dx=r0.left-r1.left,dy=r0.top-r1.top;
+        if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.25,1,.5,1)'})});
+      const h1=box.offsetHeight; if(Math.abs(h1-h0)>.5)box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(.25,1,.5,1)'})}
     v.querySelectorAll(`[data-pool="${i}"] .tile`).forEach(b=>{b.classList.toggle('used',a.includes(+b.dataset.t));b.dataset.ft=`p${i}-${b.dataset.t}`});
     box.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{
-      const before=rects(box.querySelectorAll('.tile')),t=+b.dataset.t,from=b;
-      const ghost=from.cloneNode(true);ghost.style.cssText=`position:fixed;left:${from.getBoundingClientRect().left}px;top:${from.getBoundingClientRect().top}px;margin:0;pointer-events:none;visibility:hidden`;document.body.appendChild(ghost);
+      const t=+b.dataset.t,r=b.getBoundingClientRect();
+      const ghost=b.cloneNode(true);ghost.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;margin:0;pointer-events:none;visibility:hidden`;document.body.appendChild(ghost);
       a.splice(+b.dataset.k,1);TT.ans[i]=a;drawOrd(i);count();
-      slideRest(box,before,String(t));
       const back=v.querySelector(`[data-pool="${i}"] .tile[data-t="${t}"]`);
       flyTile(ghost,back,`p${i}-${t}`,()=>ghost.remove())})};
   const placeOrd=(i,t,fromBtn)=>{const a=TT.ans[i]||[];if(a.includes(t))return;a.push(t);TT.ans[i]=a;
     drawOrd(i);count();const box=v.querySelector(`[data-ans="${i}"]`),to=box.querySelector(`.tile[data-t="${t}"]`);
-    const full=a.length===TT.qs[i].tiles.length;
-    flyTile(fromBtn,to,`${i}-${t}`,()=>{if(full&&TT.ans[i]&&TT.ans[i].length===TT.qs[i].tiles.length)wave(box)})};
+    flyTile(fromBtn,to,`${i}-${t}`)};
   TT.qs.forEach((q,i)=>{if(q.k==='order')drawOrd(i)});
   const drawWr=i=>{const w=TT.qs[i].cl.word,t=wrOf(i),bx=[...v.querySelectorAll(`[data-bx="${i}"] i`)],nx=t.findIndex(x=>!x);
     bx.forEach((b,j)=>{if(!fx(w,j))b.textContent=t[j];b.classList.toggle('cur',j===nx)});
