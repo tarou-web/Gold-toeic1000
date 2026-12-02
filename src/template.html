@@ -246,6 +246,8 @@ html.th-dark .cs-seg button[aria-pressed=true]{background:#3a3a3f}
 .cs-nb button:active{background:var(--bg2)}
 .cs-nb input{width:100%;min-width:0;height:34px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;font-size:16px;font-weight:900;text-align:center;padding:0;-webkit-user-select:text;user-select:text}
 .cs-nb input:focus{outline:0;background:var(--ysel);color:var(--yink)}
+.cs-nb input::placeholder{color:var(--yink);opacity:.45}
+.cs-sl,.cs-sl .th{touch-action:none}
 html.kbn .cssheet{transition:transform .45s var(--spring),bottom .3s cubic-bezier(.38,.7,.125,1)}
 html.kbn .cssheet.on{bottom:var(--kb,0px)}
 @media (max-width:560px){.controls.ctl2{grid-template-columns:1.3fr 1fr 1fr 1fr}}
@@ -5417,9 +5419,10 @@ $('csSheet').querySelectorAll('.cs-nb button').forEach(b=>{const k=b.dataset.d[0
   const stop=()=>{clearTimeout(t);clearInterval(iv)};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop))});
 // typing a number: tap it, type, and it's applied when the keyboard closes (or ↵)
 for(const [id,k] of [['csA','a'],['csB','b']]){const el=$(id);
-  el.addEventListener('focus',()=>{if(!csV)csFromRange();setTimeout(()=>{try{el.select()}catch(e){}},0)});
+  // on tap the box empties (the current number stays as a faint hint) so you just type; no selection handles
+  el.addEventListener('focus',()=>{if(!csV)csFromRange();el.placeholder=String(k==='a'?csV.a:csV.b);el.value=''});
   el.addEventListener('input',()=>{const d=el.value.replace(/[^0-9]/g,'');if(d!==el.value)el.value=d});
-  const commit=()=>{const N=csN();let n=parseInt(el.value,10);if(!n){csRangeDraw(false);return}
+  const commit=()=>{const N=csN();let n=parseInt(el.value,10);el.placeholder='';if(!n){el.value=k==='a'?csV.a:csV.b;csRangeDraw(false);return}
     n=Math.max(1,Math.min(N,n));if(k==='a'){csV.a=n;if(csV.b<n)csV.b=n}else{csV.b=n;if(csV.a>n)csV.a=n}csRangeDraw(false);el.value=k==='a'?csV.a:csV.b;csApply(true)};
   el.addEventListener('blur',commit);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}})}
 $('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;tapPon();const el=$(g.dataset.k);if(el.value!==b.dataset.v){el.value=b.dataset.v;el.onchange()}csDraw()});
@@ -5488,7 +5491,7 @@ $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')}
   const viewOf=id=>({navHome:document.querySelector('.wrap'),navLib:$('libv'),navNew:$('deckv'),navShop:$('shopnv'),navGame:$('gamev'),navSet:$('setv')})[id];
   const curNav=()=>{const b=document.querySelector('.bnav button.on');return b?b.id:'navHome'};
   const overlayOpen=()=>['askv','shopv','premv','bv','gplay'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
-  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet';
+  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet,#csSheet,#csDim,#cedit';
   const scrollsX=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+2)return true}return false};
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W=()=>innerWidth;
