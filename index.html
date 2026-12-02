@@ -778,6 +778,12 @@ body.czmode .wrap{padding-bottom:300px!important}
 .czbx i.pop{animation:czpop .22s ease-out}
 @keyframes czpop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
 .czk.del{background:#2c2c30}
+/* light screen: a light keyboard like the iPhone's own — white keys with dark letters on a soft grey board */
+html.th-light .czkb{background:#dddae6;border-top-color:#cfcbdb}
+html.th-light .czk{background:#fff;color:#24222b;box-shadow:0 3px 0 #b9b4c9}
+html.th-light .czk.del{background:#bdb8cc;color:#24222b;box-shadow:0 3px 0 #9d97b0}
+html.th-light .czk.pr{background:#ebe9f2;box-shadow:0 0 0 #b9b4c9}
+html.th-light .czk.pr[data-k]::after{background:#fff;color:#24222b;box-shadow:0 6px 18px rgba(36,34,43,.28)}
 .czskip{min-height:48px;margin:2px 4px 0}
 .czq.czdone .czkb{display:none}
 .qacts.one{grid-template-columns:1fr}
