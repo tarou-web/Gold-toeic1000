@@ -2170,10 +2170,28 @@ header.qh{display:flex;flex-direction:row;align-items:center;gap:12px;padding-to
 .qdname{align-self:flex-start;max-width:100%;display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:2px 0;font:inherit;font-family:var(--f-jp);font-size:1.08rem;font-weight:800;color:var(--fg);cursor:pointer}
 .qdname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qdname svg{flex:none;color:var(--muted)}
-.qstk{flex:none;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:3px;align-items:center;border:0;background:none;padding:6px 0;font:inherit;color:var(--fg);cursor:pointer}
-.qstk svg{color:var(--green)}
-.qstk svg{grid-row:1}.qstk b{grid-row:1;font-family:var(--f);font-weight:900;font-size:1.45rem;line-height:1}
-.qstk small{grid-column:1/-1;grid-row:2;text-align:center;font-family:var(--f-jp);font-size:.68rem;font-weight:700;color:var(--muted);line-height:1.2}
+/* streak in the header: a ring around flame + days; the yellow line follows today's goal, the flame lights when it is met */
+.qstk{flex:none;position:relative;width:62px;height:70px;border:0;background:none;padding:0;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;--sr-track:#e1dee9;--sr-cold:#c9c6d4}
+html.th-dark .qstk{--sr-track:#333338;--sr-cold:#55555c}
+@media (prefers-color-scheme:dark){html:not(.th-light) .qstk{--sr-track:#333338;--sr-cold:#55555c}}
+.qstk .sring{position:absolute;left:4px;top:0;width:54px;height:54px;overflow:visible}
+.qstk .sring circle{fill:none;stroke-width:5}
+.qstk .sring .tr{stroke:var(--sr-track)}
+.qstk .sring .pr{stroke:#f5c518;stroke-linecap:round;transition:stroke-dashoffset .55s cubic-bezier(.3,1.1,.4,1),stroke .3s}
+.qstk .sring .tip{fill:#f5c518;stroke:none;transform-origin:27px 27px;transition:transform .55s cubic-bezier(.3,1.1,.4,1),opacity .2s;filter:drop-shadow(0 0 3px rgba(245,197,24,.9))}
+.qstk.done .sring .pr{stroke:#ffb21e}
+.qstk .sin{position:absolute;left:4px;top:0;width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.qstk .sfl{width:15px;height:15px;margin-top:-2px}
+.qstk .sfl path{fill:#ff9a00;transition:fill .3s}
+.qstk.cold .sfl path{fill:var(--sr-cold)}
+.qstk .sin b{font-family:var(--f);font-weight:900;font-size:19px;line-height:1;margin-top:-1px;display:block}
+.qstk small{position:absolute;left:0;right:0;top:57px;text-align:center;font-family:var(--f-jp);font-size:.62rem;font-weight:700;color:var(--muted);line-height:1.2;white-space:nowrap}
+.qstk.tick .sring{animation:srtick .35s ease-out}
+@keyframes srtick{45%{transform:scale(1.08)}}
+.qstk .sin b.pop{animation:srpop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes srpop{40%{transform:scale(1.3)}}
+.qstk .spk{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#f5c518;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.qstk .sring .pr,.qstk .sring .tip{transition:none}.qstk.tick .sring,.qstk .sin b.pop{animation:none}}
 #goalbox.qgoal{display:flex;flex-direction:column;align-items:stretch;gap:6px;height:auto;min-height:0;margin:0!important;padding:0!important;border:0;border-radius:0;background:none}
 #goalbox.qgoal::after{display:none}
 .qgl{display:flex;justify-content:space-between;font-family:var(--f-jp);font-size:.78rem;font-weight:700;color:var(--muted)}
@@ -2408,7 +2426,7 @@ header.qh{padding-bottom:6px}
     <button class="mascot qav" id="mascot" aria-label="ミーモのページを開く"><span class="qav-bg" aria-hidden="true"></span><svg class="qring" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33"/></svg><svg class="qring qarc" viewBox="0 0 70 70" aria-hidden="true"><circle id="goalArc" cx="35" cy="35" r="33" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span class="qbadge" id="goalBadge" aria-hidden="true">0/5</span><span class="msparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="mfig"><img src="mascot.png" alt=""></span></button>
     <div class="qdeck"><small>今の単語帳</small><button class="qdname" id="deckNameBtn" aria-label="単語帳を切り替える"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 16h13"/></svg><span id="deckName">金のフレーズ</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
     <div class="mbub" id="mbub" aria-live="polite"></div>
-    <button class="qstk" id="fireBtn" aria-label="連続記録を見る"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.4 1.1-4 2.3-5.2.2 1.7 1 2.7 2 3.1C11 8 10.6 5 12 2z"/></svg><b id="streak">0</b><small>日連続</small></button>
+    <button class="qstk cold" id="fireBtn" aria-label="連続記録を見る"><svg class="sring" viewBox="0 0 54 54" aria-hidden="true"><g transform="rotate(-90 27 27)"><circle class="tr" cx="27" cy="27" r="23"/><circle class="pr" id="sRing" cx="27" cy="27" r="23" stroke-dasharray="144.51 999" stroke-dashoffset="144.51"/><circle class="tip" id="sTip" cx="50" cy="27" r="2.1"/></g></svg><span class="sin"><svg class="sfl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.4 1.1-4 2.3-5.2.2 1.7 1 2.7 2 3.1C11 8 10.6 5 12 2z"/></svg><b id="streak">0</b></span><small>日連続</small></button>
   </header>
   <div class="gzone">
   <button class="hanger" id="hangerBtn" aria-label="着せ替え" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button>
@@ -3802,11 +3820,31 @@ function renderStreak(){
   $('svGoalBar').style.width=Math.max(cs?4:0,(cs-prevG)/(goal-prevG)*100)+'%';
   $('svSteps').innerHTML=`<span class="done">${prevG}日</span><span>${goal}日</span>`;
 }
+// the header streak ring: the yellow line shows today's goal; when the goal is met the line closes, sparks fly,
+// the grey flame lights and the day count steps up with a pop. First paint (and a hidden page) just sets it.
+let SR=null;
+function streakRing(f,ok,days){
+  const btn=$('fireBtn'), pr=$('sRing'), tip=$('sTip'), num=$('streak'); if(!btn||!pr)return;
+  const L=parseFloat(pr.getAttribute('stroke-dasharray')), fr=ok?1:Math.max(0,Math.min(1,f));
+  const quiet=!SR||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const was=SR; SR={fr,ok,days};
+  pr.style.strokeDashoffset=L*(1-fr); tip.style.transform=`rotate(${360*fr}deg)`; tip.style.opacity=fr>0&&fr<1?1:0;
+  btn.setAttribute('aria-label',`連続記録を見る（${days}日連続、今日の目標 ${ok?'クリア':Math.round(fr*100)+'%'}）`);
+  if(quiet||(was&&was.ok===ok&&was.fr===fr)){btn.classList.toggle('done',ok);btn.classList.toggle('cold',!ok);num.textContent=days;return}
+  if(!ok){btn.classList.remove('done');btn.classList.add('cold');num.textContent=days;
+    if(fr>was.fr){btn.classList.remove('tick');void btn.offsetWidth;btn.classList.add('tick')}return}
+  // just met the goal: let the line finish, then light up
+  btn.classList.add('done'); num.textContent=was.days;
+  setTimeout(()=>{if(!SR||!SR.ok)return; btn.classList.remove('cold'); num.textContent=SR.days; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop');
+    for(let i=0;i<10;i++){const s=document.createElement('i');s.className='spk';s.style.left='31px';s.style.top='27px';btn.appendChild(s);
+      const a=i/10*Math.PI*2, d=30+Math.random()*12;
+      s.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) scale(.3)`,opacity:0}],{duration:520,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>s.remove()}
+    btn.animate([{filter:'drop-shadow(0 0 0 rgba(245,197,24,0))'},{filter:'drop-shadow(0 0 10px rgba(245,197,24,.9))'},{filter:'drop-shadow(0 0 0 rgba(245,197,24,0))'}],{duration:700})},500);
+}
 function header(){
   const k=DATA.reduce((n,d)=>n+(S.known[d.id]?1:0),0);
   // a streak only counts if the last study day was today or yesterday
   const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();
-  $('streak').textContent=curStreak();
   {const cur=BADGES.filter(b=>b<=S.points).pop()||0;const im=$('curBadge');const src=`badges/badge-${cur}.png`;if(im.getAttribute('src')!==src)im.setAttribute('src',src);im.alt=`${cur}ポイントのバッジ（いま${S.points}ポイント）`;$('ptsBtn').title=`${S.points}ポイント`}
   $('known').textContent=k; $('coins').textContent=S.coins||0;
   const dc=doneCount(), g=S.goal, ok=S.last===today();
@@ -3820,6 +3858,7 @@ function header(){
   $('goalStk').textContent=ok?`${st}日連続 達成中`:st?`達成で${st+1}日連続`:'達成で記録スタート';
   $('goalbox').setAttribute('aria-label',`今日の目標 ${d}/${g}問`);}
   $('goalbox').classList.toggle('done',ok);
+  streakRing(Math.min(dc,g)/g,ok,curStreak());
   const N=Math.max(1,DATA.length);
   $('bar').style.width=Math.max(k?2:0,k/N*100)+'%';
   $('knownOf').textContent=DATA.length; $('bar').parentNode.title=`全体の進み具合 ${Math.round(k/N*100)}%`;
