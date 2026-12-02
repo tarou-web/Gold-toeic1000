@@ -2223,7 +2223,7 @@ header.qh{display:flex;flex-direction:row;align-items:center;gap:12px;padding-to
 .qdname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qdname svg{flex:none;color:var(--muted)}
 /* streak celebration overlay (stage 390x844, scaled to fit) */
-.stkv{position:fixed;inset:0;z-index:95;background:#18181a;color:#f2f2f3;animation:stkin .2s ease-out}
+.stkv{position:fixed;inset:0;z-index:95;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box;background:#18181a;color:#f2f2f3;animation:stkin .2s ease-out}
 .stkv.out{opacity:0;transition:opacity .26s ease}
 @keyframes stkin{from{opacity:0}}
 html.th-light .stkv{background:#f3f2f7;color:#24222b}
@@ -3873,7 +3873,9 @@ function streakShow(){
   </div>`;
   document.body.appendChild(v); document.body.classList.add('sv-lock');
   const st=v.querySelector('.stk-st'), q=c=>v.querySelector(c), A=(el,k,o)=>el.animate(k,Object.assign({fill:'forwards'},o)), wait=ms=>new Promise(f=>setTimeout(f,ms));
-  const fit=()=>{const sc=Math.min(innerWidth/390,(innerHeight-20)/844);st.style.transform=`translate(-50%,-50%) scale(${sc})`}; fit(); addEventListener('resize',fit);
+  // fit the 390x844 stage between the status bar and the home bar (safe areas), centred in what is left
+  const fit=()=>{const cs=getComputedStyle(v),pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0,H=innerHeight-pt-pb-16;
+    const sc=Math.min(innerWidth/390,H/844);st.style.top=(pt+8+H/2)+'px';st.style.transform=`translate(-50%,-50%) scale(${sc})`}; fit(); addEventListener('resize',fit);
   const run=STK={alive:true};
   // the flame (Rive): grey until charged; falls back to the still picture if Rive can't load
   const fbox=q('.stk-flame'); let fr=null, fl={}, lvT=0;
@@ -3945,6 +3947,8 @@ function streakShow(){
     await wait(380); if(!run.alive)return;
     A(q('.stk-week .fill'),[{transform:'scale(0)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});
     A(q('.stk-week path'),[{strokeDashoffset:24},{strokeDashoffset:0}],{duration:300,delay:220,easing:'ease-out'});
+    // one pon as the check mark finishes drawing
+    setTimeout(()=>{if(run.alive)tapPon()},500);
     await wait(500); if(!run.alive)return;
     A(q('.stk-btns'),[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
   })();
