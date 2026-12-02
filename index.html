@@ -2217,10 +2217,14 @@ html.th-light #shopnv .sn-box2 .sn-cats button[aria-selected=false]{box-shadow:0
 html.th-light #shopnv .sn-box2 .sn-cats button[aria-selected=true]{background:#24222b;color:#fff;box-shadow:none}
 #shopnv .sn-box2 .sn-shelf{margin:0 -16px;padding:2px 16px 8px;gap:10px;scroll-padding-inline:16px}
 /* the bar under the cards: shows where you are, and can be dragged to scroll */
-.sn-bar{position:relative;height:24px;margin:2px 22px 0;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.sn-bar::before{content:"";position:absolute;left:0;right:0;top:9px;height:6px;border-radius:3px;background:var(--line,#e1dee9)}
-.sn-bar>i{position:absolute;top:9px;left:0;height:6px;border-radius:3px;background:var(--mut,#625f6c);transition:height .15s,top .15s}
-.sn-bar.drag>i,.sn-bar:active>i{top:7px;height:10px;border-radius:5px;background:var(--fg,#24222b)}
+.sn-bar{position:relative;height:30px;margin:4px 22px 0;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.sn-bar::before{content:"";position:absolute;left:0;right:0;top:11px;height:8px;border-radius:4px;background:var(--line,#e5e5e5);box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+/* the thumb: a chunky yellow pill like the 覚えた button, with grip lines; it sinks a little while held */
+.sn-bar>i{position:absolute;top:7px;left:0;height:14px;border-radius:7px;background:#f5c518;box-shadow:0 3px 0 #cfa400;transition:transform .12s cubic-bezier(.3,1.5,.5,1),box-shadow .12s}
+.sn-bar>i::after{content:"";position:absolute;left:50%;top:4px;width:12px;height:6px;margin-left:-6px;
+  background:linear-gradient(90deg,rgba(36,34,43,.4) 0 2px,transparent 2px 5px,rgba(36,34,43,.4) 5px 7px,transparent 7px 10px,rgba(36,34,43,.4) 10px 12px);border-radius:1px}
+.sn-bar.drag{cursor:grabbing}
+.sn-bar.drag>i{box-shadow:0 1px 0 #cfa400;translate:0 2px}
 .sn-bar[hidden]{display:none}
 #shopnv .sn-box2 .sn-shelf .sn-it{width:164px;padding:14px 6px 12px;border-radius:20px;background:var(--surface);gap:4px}
 #shopnv .sn-box2 .sn-shelf .sn-it .sh-pv{width:100px}
@@ -3497,6 +3501,8 @@ function snBarUpd(){
     drag={id:e.pointerId,off:(e.clientX>=tr.left&&e.clientX<=tr.right)?e.clientX-tr.left:tr.width/2};
     bar.classList.add('drag'); sh().style.scrollSnapType='none'; bar.setPointerCapture(e.pointerId); at(e); e.preventDefault()});
   document.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id)at(e)});
+  // iPhone: a drag on the bar must not scroll or swipe the page underneath
+  document.addEventListener('touchmove',e=>{if(e.target.closest&&e.target.closest('#snBar')&&e.cancelable)e.preventDefault()},{passive:false});
   const end=e=>{if(!drag||e.pointerId!==drag.id)return; drag=null; const bar=$('snBar'); bar.classList.remove('drag'); sh().style.scrollSnapType=''};
   document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
   addEventListener('resize',snBarUpd);
@@ -5011,7 +5017,7 @@ $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')}
   const viewOf=id=>({navHome:document.querySelector('.wrap'),navLib:$('libv'),navNew:$('deckv'),navShop:$('shopnv'),navGame:$('gamev'),navSet:$('setv')})[id];
   const curNav=()=>{const b=document.querySelector('.bnav button.on');return b?b.id:'navHome'};
   const overlayOpen=()=>['askv','shopv','premv','bv','gplay'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
-  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,input,textarea,select,[contenteditable],.sn-shelf,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet';
+  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet';
   const scrollsX=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+2)return true}return false};
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W=()=>innerWidth;
