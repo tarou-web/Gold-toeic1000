@@ -4194,7 +4194,7 @@ function sPage(fwd){if($('sound').value!=='on')return;const c=ac();if(!c)return;
   const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(fwd?520:700,t);o.frequency.exponentialRampToValueAtTime(fwd?700:520,t+0.08);
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.11);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12)}
 const SOUNDS=[['#tNext',()=>sPage(true)],['#tPrev',()=>sPage(false)],['.ordans .tile',()=>sTick(false)],['.tile,.tq .opt',()=>sTick(true)],
-  ['.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.tabs button,.sv-x,.bnav button,.pill.gear',uiClick]];
+  ['.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.bnav button,.pill.gear',uiClick]];
 document.addEventListener('click',e=>{if(!e.target.closest)return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
 // opening the parrot chat: a cheerful two-note chirp
 function sAsk(){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.01;
@@ -5198,13 +5198,14 @@ function swipeCard(sc){
   sc.addEventListener('pointerup',end); sc.addEventListener('pointercancel',e=>{if(e.pointerId===id){id=null;if(drag){drag=false;reset(true)}}});
 }
 // ---- slide a finger along a segmented bar to switch (tabs, the add-screen methods)
-function slideBar(bar,pick,restore,showFn){
+// step: what to do each time the finger slides onto another button (default: the tick sound)
+function slideBar(bar,pick,restore,showFn,step){
   if(!bar)return;
   let on=false,moved=false,cur=null;
   const at=x=>{const r=bar.getBoundingClientRect();const el=document.elementFromPoint(Math.max(r.left+2,Math.min(r.right-2,x)),r.top+r.height/2);return el&&bar.contains(el)&&el.closest('button')};
   const show=showFn||(b=>bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b)));
   bar.addEventListener('pointerdown',e=>{on=true;moved=false;cur=at(e.clientX)});
-  bar.addEventListener('pointermove',e=>{if(!on)return;const b=at(e.clientX);if(b&&b!==cur){if(!moved){try{bar.setPointerCapture(e.pointerId)}catch(_){}}moved=true;cur=b;show(b);typeof sTick==='function'&&sTick(true)}});
+  bar.addEventListener('pointermove',e=>{if(!on)return;const b=at(e.clientX);if(b&&b!==cur){if(!moved){try{bar.setPointerCapture(e.pointerId)}catch(_){}}moved=true;cur=b;show(b);if(step)step(b);else typeof sTick==='function'&&sTick(true)}});
   const end=()=>{if(!on)return;on=false;if(moved&&cur){bar._skip=true;setTimeout(()=>bar._skip=false,50);pick(cur)}};
   bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',()=>{on=false;if(moved)restore()});
   bar.addEventListener('click',e=>{if(bar._skip){e.stopPropagation();e.preventDefault()}},true);
@@ -5219,7 +5220,7 @@ function segInd(bar,sel='[aria-selected=true]',attr='aria-selected'){
   if(window.ResizeObserver)new ResizeObserver(()=>{ind.classList.add('noanim');place();requestAnimationFrame(()=>ind.classList.remove('noanim'))}).observe(bar);
 }
 segInd(document.querySelector('.tabs')); segInd(document.querySelector('#deckv .dk-seg')); segInd(document.querySelector('.bnav'),'button.on','class');
-slideBar(document.querySelector('.tabs'),b=>{const t=b.id.slice(2);if(t!==tab)setTab(t);else b.setAttribute('aria-selected','true')},()=>setTab(tab));
+slideBar(document.querySelector('.tabs'),b=>{const t=b.id.slice(2);if(t!==tab)setTab(t);else b.setAttribute('aria-selected','true')},()=>setTab(tab),null,()=>tapPon());
 slideBar(document.querySelector('#deckv .dk-seg'),b=>setDm(b.dataset.dm),()=>setDm(dkMode));
 {const nb=document.querySelector('.bnav');let was=null;nb&&nb.addEventListener('pointerdown',()=>{was=nb.querySelector('button.on')},true);
  slideBar(nb,b=>{if(!b.classList.contains('on')||b!==was)b.onclick&&b.onclick();else b.classList.add('on')},()=>{nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===was))},b=>nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)))}
