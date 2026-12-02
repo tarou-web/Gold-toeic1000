@@ -926,7 +926,11 @@ header{gap:6px}
 .back .askb{border-color:rgba(40,45,50,.2);color:#7a5c00}
 .face .tap{bottom:28px;font-size:.72rem}
 /* keep the hint between the left button and the ask/expand buttons on the right */
-.face .tap{left:66px;right:118px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.face .tap{left:118px;right:118px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.face .shufb.cfgb{left:66px}
+html.tap-ok .face .tap{display:none}
+.controls.ctl2 .cset{display:none}
+.controls.ctl2{border-top:0;padding-top:0;margin-top:0}
 .front .say{border:1px solid var(--line);border-bottom-width:1px;background:transparent;color:var(--muted)}
 .back .say{border:1px solid rgba(40,45,50,.2);border-bottom-width:1px;background:transparent;color:#3a3a3e}
 .face .memo{display:flex;align-items:center;gap:6px;background:rgba(40,45,50,.08);color:#3a3a3e}
@@ -1512,6 +1516,8 @@ body.testing .czs [data-bx]{cursor:text;border-radius:10px}
 .cpos .cp-r,.cpos .cp-n{flex:none;color:var(--muted)}
 .cpos .cp-n b{color:var(--fg,#f4f4f2);font-size:1.05em}
 .cpos .cp-bar{flex:1;min-width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+html.th-light .cpos .cp-bar{background:#e1dee9}
+.cpos .cp-r:empty{display:none}
 .cpos .cp-bar i{display:block;height:100%;width:0;border-radius:2px;background:#f5c518;transition:width .3s var(--ease-ios,ease-out)}
 @media (prefers-reduced-motion:reduce){.cpos .cp-bar i{transition:none}}
 /* iPhone-like motion: a smooth no-bounce curve for screens, a slight spring for things that snap back (JS swaps in real spring curves) */
@@ -2311,7 +2317,7 @@ html.th-light .stk-share{border-color:#d9d5e3;background:#fff}
 .stk-go{flex:1;border:0;border-radius:16px;background:#f5c518;color:#24222b;font:inherit;font-weight:900;font-size:18px;box-shadow:0 4px 0 #cfa400;cursor:pointer}
 .stk-go:active{transform:translateY(3px);box-shadow:0 1px 0 #cfa400}
 /* streak in the header: a ring around flame + days; the yellow line follows today's goal, the flame lights when it is met */
-.qstk{flex:none;position:relative;width:62px;height:70px;border:0;background:none;padding:0;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;--sr-track:#e1dee9;--sr-cold:#c9c6d4}
+.qstk{flex:none;position:relative;width:62px;height:60px;border:0;background:none;padding:0;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;--sr-track:#e1dee9;--sr-cold:#c9c6d4}
 html.th-dark .qstk{--sr-track:#333338;--sr-cold:#55555c}
 @media (prefers-color-scheme:dark){html:not(.th-light) .qstk{--sr-track:#333338;--sr-cold:#55555c}}
 .qstk .sring{position:absolute;left:8px;top:3px;width:46px;height:53px;overflow:visible}
@@ -2567,9 +2573,9 @@ header.qh{padding-bottom:6px}
   <header class="qh">
     <h1 class="vh">Meemory</h1>
     <button class="mascot qav" id="mascot" aria-label="ミーモのページを開く"><span class="qav-bg" aria-hidden="true"></span><svg class="qring" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33"/></svg><svg class="qring qarc" viewBox="0 0 70 70" aria-hidden="true"><circle id="goalArc" cx="35" cy="35" r="33" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span class="qbadge" id="goalBadge" aria-hidden="true">0/5</span><span class="msparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="mfig"><img src="mascot.png" alt=""></span></button>
-    <div class="qdeck"><small>今の単語帳</small><button class="qdname" id="deckNameBtn" aria-label="単語帳を切り替える"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 16h13"/></svg><span id="deckName">金のフレーズ</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div class="qdeck"><button class="qdname" id="deckNameBtn" aria-label="単語帳を切り替える"><span id="deckName">金のフレーズ</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
     <div class="mbub" id="mbub" aria-live="polite"></div>
-    <button class="qstk cold" id="fireBtn" aria-label="連続記録を見る"><svg class="sring" viewBox="0 0 54 62" aria-hidden="true"><path class="tr" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z"/><path class="pr" id="sRing" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z" pathLength="100" stroke-dasharray="100 999" stroke-dashoffset="100"/><circle class="tip" id="sTip" cx="0" cy="0" r="2.1"/></svg><span class="sin"><b id="streak">0</b></span><small>日連続</small></button>
+    <button class="qstk cold" id="fireBtn" aria-label="連続記録を見る"><svg class="sring" viewBox="0 0 54 62" aria-hidden="true"><path class="tr" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z"/><path class="pr" id="sRing" d="M31 2 C28 10 34 15 41 22 C46 27 49 33 49 40 A22 22 0 0 1 5 40 C5 32 9 26 14 22 C14 25 15 27 17 28 C17 18 22 9 31 2 Z" pathLength="100" stroke-dasharray="100 999" stroke-dashoffset="100"/><circle class="tip" id="sTip" cx="0" cy="0" r="2.1"/></svg><span class="sin"><b id="streak">0</b></span></button>
   </header>
   <div class="gzone">
   <button class="hanger" id="hangerBtn" aria-label="着せ替え" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button>
@@ -2941,7 +2947,8 @@ header.qh{padding-bottom:6px}
 <script src="contact.js"></script>
 
 
-<script>
+<script>try{if(+(localStorage.getItem('mm_flips')||0)>=6)document.documentElement.classList.add('tap-ok')}catch(e){}
+
 const BUILTIN = __DATA__;
 const BUILTIN_NAME = '__DECKNAME__';
 let DATA = BUILTIN; // the cards of the deck being studied (built-in 金のフレーズ, or one of your own decks)
@@ -4434,7 +4441,8 @@ function toggleFav(id){S.fav=S.fav||{};const on=!S.fav[id];if(on)S.fav[id]=1;els
 function faceHTML(d,lang,isBack){
   const t=lang==='en'?d.en:d.jp;
   return `<span class="corner">No.${d.no||d.id}</span>
-    <span class="tr"><span class="stchip">${chip(d)}</span><span class="trr">${lang==='en'?`<button class="sayb" data-say aria-label="発音を聞く"><svg class="spk" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.3 6.6a7.8 7.8 0 0 1 0 10.8"/></svg></button>`:''}<button class="favb" data-fav aria-label="お気に入り" aria-pressed="${!!(S.fav||{})[d.id]}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button></span></span>
+    <span class="tr"><span class="stchip">${status(d)==='new'?'':chip(d)}</span><span class="trr">${lang==='en'?`<button class="sayb" data-say aria-label="発音を聞く"><svg class="spk" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.3 6.6a7.8 7.8 0 0 1 0 10.8"/></svg></button>`:''}<button class="favb" data-fav aria-label="お気に入り" aria-pressed="${!!(S.fav||{})[d.id]}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button></span></span>
+    ${isBack?'':`<button class="shufb cfgb" data-cfg aria-label="出題の設定" title="出題の設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button>`}
     ${isBack?'':`<button class="shufb" data-shuf aria-label="シャッフル" title="シャッフル"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h5"/><path d="M3 17h3c1.5 0 2.7-1.4 3.7-3.2M14.3 10.2C15.3 8.4 16.5 7 18 7h3"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>`}
     <button class="askb" data-ask aria-label="このカードをミーモに聞く"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.7 8.3 15.7 11.3 21.5 12 15.7 12.7 12.7 15.7 12 21.5 11.3 15.7 8.3 12.7 2.5 12 8.3 11.3 11.3 8.3 12 2.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
     <button class="expb" data-exp aria-label="${bigCard?'カードを小さくする':'カードを大きくする'}">${bigCard?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'}</button>
@@ -4463,7 +4471,7 @@ function buildCard(){
    <div class="rend" id="rend" hidden></div>
    </div>`;
   swipeCard($('scene'));
-  $('scene').onclick=e=>{if(swiped){swiped=false;return}const fb=e.target.closest('[data-fav]');if(fb){e.stopPropagation();favFx(fb,toggleFav(P[ci].id));return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();tapPon();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();hShuffle();reshuffle();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
+  $('scene').onclick=e=>{if(swiped){swiped=false;return}const fb=e.target.closest('[data-fav]');if(fb){e.stopPropagation();favFx(fb,toggleFav(P[ci].id));return}if(e.target.closest('[data-edit-card]')){e.stopPropagation();openCardEdit(P[ci]);return}if(e.target.closest('[data-ask]')){e.stopPropagation();openAsk(P[ci]);return}if(e.target.closest('[data-exp]')){e.stopPropagation();tapPon();sZoom(!bigCard);setBigCard(!bigCard);return}if(e.target.closest('[data-shuf]')){e.stopPropagation();sShuffle();hShuffle();reshuffle();return}if(e.target.closest('[data-cfg]')){e.stopPropagation();tapPon();csOpen();return}const s=e.target.closest('[data-say]');if(s){e.stopPropagation();speak(P[ci].en);return}flip()};
   $('bigAsk').onclick=()=>$('mascot').click(); renderBigTop();
   $('yes').onclick=()=>fly(true); $('no').onclick=()=>fly(false);
   fillCard();
@@ -4484,6 +4492,7 @@ function fillCard(){
 function reshuffle(){$('order').value='shuf'; savePrefs(); ctlSync(); P=pool(); ci=0; fillCard()}
 function flip(){
   const f=$('flip'); pageFlip();
+  try{const n=+(localStorage.getItem('mm_flips')||0)+1;localStorage.setItem('mm_flips',n);if(n>=6)document.documentElement.classList.add('tap-ok')}catch(e){}
   // finish any spin in progress so state stays consistent on fast taps
   if(flipAnim){flipAnim.cancel();flipAnim=null;clearTimeout(flipTimer);f.classList.toggle('showback',turned)}
   const from=turned?180:0, to=turned?0:180, dir=to>from?1:-1;
@@ -4504,7 +4513,7 @@ function flip(){
 function setPos(){
   const el=$('pos'); if(!el.querySelector('.cp-bar')){el.innerHTML='<span class="cp-r"></span><span class="cp-bar" aria-hidden="true"><i></i></span><span class="cp-n"></span><span class="cp-nav"><button id="prev" aria-label="1つ前のカードに戻る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><i aria-hidden="true"></i><button id="next" aria-label="戻る前のカードに進む"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>';$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1)}
   const o=rangeOpt(), n=P.length, k=Math.min(ci+1,n);
-  el.querySelector('.cp-r').textContent=PLABEL||(!o?'':o.index===0?'全部':o.text);
+  el.querySelector('.cp-r').textContent=PLABEL||'';   // the range name lives in 出題の設定; only a practice-set label (まだ / 苦手) shows here
   el.querySelector('.cp-bar i').style.width=(n?k/n*100:0)+'%';
   el.querySelector('.cp-n').innerHTML=`<b>${k}</b> / ${n}`;
   el.setAttribute('aria-label',`${n}問中 ${k}問目`);
@@ -4583,7 +4592,7 @@ function mark(ok,fast){
   gone[ci]=ok?1:-1;
   {const r=rdOf();(ok?r.ok:r.ng).add(d.id);(ok?r.ng:r.ok).delete(d.id)}
   review(d.id,ok); if(ok){S.known[d.id]=1;studied(5);credit(d.id,true);earnCoin(d.id)} else {delete S.known[d.id]; S.miss[d.id]=(S.miss[d.id]||0)+1}
-  sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=chip(d)); mascotReact(ok,d);
+  sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=status(d)==='new'?'':chip(d)); mascotReact(ok,d);
   if(fast){if(ci<P.length-1){ci++;fillCard()}else showEnd();return}
   const sc=$('scene'); judging=true;
   sc.classList.add(ok?'judge-ok':'judge-ng');
