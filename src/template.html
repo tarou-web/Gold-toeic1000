@@ -5343,6 +5343,10 @@ function qmodeSync(){
 }
 // the カード / 4択 / 復習 / テスト / 一覧 bar: one soft pon as the finger lands on a button
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('pointerdown',tapPon));
+// more buttons that answer with the same pon: favourite hearts, edit buttons, また明日, the test's start / 問題数 / 形 buttons,
+// the list's sort menu and すべて・苦手・覚えた chips, and the 復習 start button (one listener for buttons drawn at any time)
+const PON_SEL='[data-fav],.favb,.lfav,[data-edit-card],.item .led,.stk-go,#tStart,.tseg button,.tnum button,.tkind button,#lsortBtn,#lsMenu button,.lchips button,#lsGo';
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(PON_SEL);if(b&&!b.disabled&&!document.body.classList.contains('testing'))tapPon()},true);
 // while a test is being taken, every button in it (choices, ○×, word tiles, keys, 前へ / 次へ / 採点, ×) gives the same pon
 $('v-test').addEventListener('pointerdown',e=>{if(!document.body.classList.contains('testing'))return;const b=e.target.closest('button');if(b&&!b.disabled)tapPon()});
 function setTab(t){
