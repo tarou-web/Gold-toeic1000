@@ -1335,7 +1335,7 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .t-in{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
 html.kbn body.testing .tfoot2{transition:padding-bottom .3s cubic-bezier(.38,.7,.125,1)}
 html.kbn body.testing .tfoot2.kbon{padding-bottom:max(calc(var(--kb,0px) + 10px),14px,env(safe-area-inset-bottom,0px))}
-body.testing .czs [data-bx]{cursor:text}
+body.testing .czs [data-bx]{cursor:text;border-radius:10px}
 .tnav2{display:grid;grid-template-columns:52px 1fr;gap:10px}
 .tnav2 .btn{min-height:52px;padding:0;display:grid;place-items:center}.tnav2 .btn[disabled]{opacity:.35}
 .tfoot2 .tkb{position:static;margin:0;max-width:none;width:auto;left:auto;right:auto;border-radius:20px 20px 0 0;padding-left:4px;padding-right:4px}
@@ -5050,8 +5050,17 @@ function renderTest(){
   // the hidden field always holds one space: a shorter value means ⌫, anything after the space is typed letters
   const tin=$('tIn'), resetIn=()=>{tin.value=' ';try{tin.setSelectionRange(1,1)}catch(e){}};
   tin.addEventListener('focus',resetIn);
-  tin.addEventListener('input',e=>{if(e.isComposing)return;const val=tin.value;if(val.length<1)del();else for(const ch of val.slice(1).toLowerCase())if(/[a-z]/.test(ch))press(ch);resetIn()});
-  tin.addEventListener('compositionend',()=>{const val=tin.value;for(const ch of val.slice(1).toLowerCase())if(/[a-z]/.test(ch))press(ch);resetIn()});
+  // anything but a–z (Japanese, numbers, symbols) is thrown away at once, so there is nothing left to delete,
+  // and the boxes shake and flash red with an error buzz
+  let rejAt=0;
+  const reject=()=>{resetIn();const now=Date.now();if(now-rejAt<400)return;rejAt=now;
+    const row=v.querySelector(`[data-bx="${TT.cur}"]`);if(row)ordFull(row,null);buzz(false)};
+  tin.addEventListener('compositionstart',()=>setTimeout(reject,0));
+  tin.addEventListener('compositionupdate',()=>setTimeout(()=>{if(tin.value!==' ')resetIn()},0));
+  tin.addEventListener('input',e=>{if(e.isComposing){setTimeout(reject,0);return}const val=tin.value;if(val.length<1){del();resetIn();return}
+    const add=val.slice(1).toLowerCase();if(!add){resetIn();return}
+    if(/[^a-z]/.test(add)){reject();return}
+    for(const ch of add)press(ch);resetIn()});
   tin.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tNext').click()}});
   // tapping the answer boxes (or the sentence) brings the keyboard back
   v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>tinOn()));
