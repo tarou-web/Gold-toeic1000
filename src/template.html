@@ -2230,6 +2230,16 @@ button.gx-pill{cursor:pointer}
 .gx-miss{margin-top:10px;padding:8px 12px}
 .gx-miss>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:2px solid var(--btt);font-size:13px}
 .gx-miss>div b{font-family:var(--f);font-weight:900}.gx-miss>div span{color:var(--muted);text-align:right}
+.gx-log h4 span{font-weight:700;margin-left:6px}
+.gx-log .lgs{display:block;max-height:212px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 -12px;padding:0 12px;border-top:2px solid var(--btt)}
+.gx-log .lr{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:2px solid var(--btt);font-size:13px}
+.gx-log .lr:first-child{border-top:0}
+.gx-log .lr em{font-style:normal;font-family:var(--f);font-size:11px;color:var(--muted);width:18px;text-align:right;flex:none}
+.gx-log .lg{flex:none;min-width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-family:var(--f);font-weight:900;font-size:12px;color:#fff;padding:0 4px}
+.gx-log .lg.ok{background:var(--bok)}.gx-log .lg.ng{background:var(--bng)}.gx-log .lg.ps{background:var(--btt);color:var(--muted);font-size:10px}
+.gx-log .lr b{font-family:var(--f);font-weight:900;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-log .lr span{color:var(--muted);text-align:right;max-width:46%}
+.gx-log .lr.ng b{color:var(--bng)}.gx-log .lr.ok b{color:var(--fg)}
 .gx-btns{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-bottom:4px}
 .gx-btn{height:54px;border:0;border-radius:18px;background:var(--bty);box-shadow:0 5px 0 var(--btyd);font:inherit;font-weight:800;font-size:17px;letter-spacing:.15em;color:#3b2e00;cursor:pointer;width:100%}
 .gx-btn.sub{background:var(--surface);color:var(--fg);border:2px solid var(--btl);border-bottom-width:5px;box-shadow:none;letter-spacing:0;font-size:15px;height:50px}
@@ -6190,6 +6200,11 @@ header(); setTab(tab); initSync(); initAcct();
       for(const o of others){if(opts.length>=4)break;if(!opts.includes(o.ja))opts.push(o.ja)}
       return {...q,opts:deal(opts,r)}});
   }
+  // the answers of one game, in the order they were given: ✓ right, ✕ wrong, パス passed; scrolls inside its card when long
+  const logHTML=log=>{if(!log||!log.length)return '';const n=t=>log.filter(a=>a.r===t).length;
+    const mk={ok:'<i class="lg ok" aria-label="正解">✓</i>',ng:'<i class="lg ng" aria-label="まちがい">✕</i>',pass:'<i class="lg ps" aria-label="パス">パス</i>'};
+    return `<div class="gx-card gx-miss gx-log"><h4>解いた単語 <span>正解 ${n('ok')} ・ まちがい ${n('ng')}${n('pass')?` ・ パス ${n('pass')}`:''}</span></h4>
+      <div class="lgs" tabindex="0" aria-label="解いた単語（答えた順）">${log.map((a,i)=>`<div class="lr ${a.r}"><em>${i+1}</em>${mk[a.r]}<b>${esc(a.x.en)}</b><span>${esc(a.x.ja)}</span></div>`).join('')}</div></div>`};
   const snbHTML=(o={})=>`<div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i>${o.cl?'<i class="cl" style="top:16px;width:56px"></i><i class="cl" style="top:40px;width:36px;animation-delay:-12s;animation-duration:34s"></i>':''}${o.snow?Array.from({length:12},(_,i)=>`<i class="sf" style="left:${(i*29)%100}%;animation-duration:${4+i%4}s;animation-delay:-${(i*.7)%5}s"></i>`).join(''):''}${(o.rk||['l','r']).map(r=>`<i class="rk ${r}"></i>`).join('')}</div>`;
   const figHTML=walk=>{const c=cur();return `<span class="mfig" data-rv${walk?' data-walk':''}>${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -6319,7 +6334,7 @@ header(); setTab(tab); initSync(); initAcct();
   function closePlay(){stopAll();R=null;onStop();gp.classList.remove('open','last','lock');document.body.classList.remove('sv-lock');renderTop();if($('gamev').classList.contains('open'))document.body.classList.add('sv-lock')}
   function start(){
     const m=curMode(),lv=curLv(),seed=GC?GC.seed:weekSeed(m,lv);
-    R={m,lv,seed,key:setKey(m,lv),qs:makeQs(lv,seed),i:0,score:0,wrong:0,pass:0,miss:[],streak:0,left:TOTAL,lastSec:61,lastHalf:0,lock:false,t:0,times:[]};
+    R={m,lv,seed,key:setKey(m,lv),qs:makeQs(lv,seed),i:0,score:0,wrong:0,pass:0,miss:[],log:[],streak:0,left:TOTAL,lastSec:61,lastHalf:0,lock:false,t:0,times:[]};
     gp.classList.remove('last','lock'); gp.classList.add('open'); gp.dataset.s='ready'; document.body.classList.add('sv-lock');
     $('grTag').textContent=`${LV[lv]} ・ ${m==='listen'?'聞いて':'読んで'}4択`; $('grFig').innerHTML=figHTML(); $('gpFig').innerHTML=figHTML();
     $('gpTag').textContent=`${LV[lv]} ・ ${GC?'友達と同じ問題':'今週の問題'}`;
@@ -6358,6 +6373,7 @@ header(); setTab(tab); initSync(); initAcct();
     const x=q(),ok=x.opts[k]===x.ja; const bs=$('gpOpts').querySelectorAll('button');
     bs.forEach((b,i)=>b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade')));
     reveal();
+    R.log.push({x,r:ok?'ok':'ng'});
     if(ok){R.score++;R.streak++;R.times.push(performance.now()-R.qStart);$('gpScore').textContent=R.score;gS('ok');buzz(true);
       const f=$('gpFig');f.classList.remove('happy');if(!rvFire(f.querySelector('.mfig'),'correct')){void f.offsetWidth;f.classList.add('happy')}$('gpBub').textContent=bubble();
       later(next,380)}
@@ -6366,7 +6382,7 @@ header(); setTab(tab); initSync(); initAcct();
       gp.classList.remove('hit');void gp.offsetWidth;gp.classList.add('hit');$('gpBub').textContent='おしい！';rvFire($('gpFig').querySelector('.mfig'),'wrong');
       later(next,850)}}
   function pass(){if(!R||R.lock)return; R.lock=true; gp.classList.add('lock'); const x=q();
-    R.left-=3000;R.pass++;R.streak=0;R.miss.push(x);gS('pass');{const h=hapN();if(h&&$('vib').value==='on')h('impact',{style:'HEAVY'})}rvFire($('gpFig').querySelector('.mfig'),'wrong');reveal();$('gpBub').textContent='つぎ いこう！';
+    R.left-=3000;R.pass++;R.streak=0;R.miss.push(x);R.log.push({x,r:'pass'});gS('pass');{const h=hapN();if(h&&$('vib').value==='on')h('impact',{style:'HEAVY'})}rvFire($('gpFig').querySelector('.mfig'),'wrong');reveal();$('gpBub').textContent='つぎ いこう！';
     $('gpOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));document.querySelector('.gp-panel').classList.add('passing');
     const st=$('gpStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
     const mm=$('gpMinus');mm.textContent='−3';mm.classList.remove('show');void mm.offsetWidth;mm.classList.add('show');
@@ -6391,7 +6407,7 @@ header(); setTab(tab); initSync(); initAcct();
       ${fr2}
       <div class="gx-row3"><div class="gx-card"><small>まちがい</small><b style="color:var(--bng)">${r.wrong}</b></div><div class="gx-card"><small>パス</small><b>${r.pass}</b></div><div class="gx-card"><small>平均</small><b>${avg}<small style="display:inline">秒</small></b></div></div>
       <div class="gx-card gx-rank"><h4>今週のランキング</h4><div class="r"><span>あなた</span><b>${r.score}</b><span>問</span><span class="rk2" id="gsRank">集計中…</span></div><p id="gsRankN"></p></div>
-      ${miss.length?`<div class="gx-card gx-miss"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
+      ${logHTML(r.log)}
       <div class="gx-btns"><button class="gx-btn" id="gsAgain">もう一度</button><div class="gx-two"><button class="gx-btn sub" id="gsSend">友達に送る</button><button class="gx-btn sub" id="gsEnd">おわる</button></div></div>`;
     later(()=>{const f=$('gsFig');if(f)rvFire(f.querySelector('.mfig'),isBest||r.score>0?'correct':'wrong')},450);
     if(isBest)later(()=>{const f=$('gsFig');if(f)rvFire(f.querySelector('.mfig'),'correct')},2300);
@@ -6446,7 +6462,7 @@ header(); setTab(tab); initSync(); initAcct();
     later(found,5000+Math.random()*4000);
   }
   function found(){if(!O)return; const m=O.m,lv=O.lv, best=G.best[setKey(m,lv)]||0, seed=Math.floor(Math.random()*1e9);
-    Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',shown:null,flipping:false,paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false});
+    Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',shown:null,flipping:false,paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],log:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false});
     gp.dataset.s='duel'; gS('up');
     const emo=['👍','😆','😱','🔥','👏','🙏'];
     gOn.innerHTML=`<div class="bt fnd" id="bt">
@@ -6541,7 +6557,7 @@ header(); setTab(tab); initSync(); initAcct();
     // the centre timer turns over like a coin toward the next player; their number shows once it is edge-on
     const ck=$('gdCk');
     if(O.shown!==O.turn){if(O.shown!=null&&!O.flipping){O.flipping=true;const me=O.turn==='me';ck.classList.remove('flipL','flipR');void ck.offsetWidth;ck.classList.add(me?'flipR':'flipL');
-        later(()=>{if(!O)return;O.shown=O.turn;O.flipping=false;hapI(me?'MEDIUM':'LIGHT')},230);later(()=>ck&&ck.classList.remove('flipL','flipR'),520)}
+        later(()=>{if(!O)return;O.shown=O.turn;O.flipping=false;if(me){hapI('HEAVY');later(()=>hapI('HEAVY'),120)}else hapI('LIGHT')},230);later(()=>ck&&ck.classList.remove('flipL','flipR'),520)}
       else if(O.shown==null)O.shown=O.turn}
     if(!O.flipping){$('gdBig').textContent=Math.max(0,Math.ceil(O[O.shown].left/1000));$('gdWho').textContent=O.shown==='me'?'あなたの番':'相手の番';ck.classList.toggle('show-op',O.shown==='op')}}
   // a hit: the gauge drops now and its red trail follows a moment later
@@ -6577,7 +6593,7 @@ header(); setTab(tab); initSync(); initAcct();
   const hop=id=>rvFire($(id).querySelector('.mfig'),'correct');
   const sad=id=>rvFire($(id).querySelector('.mfig'),'wrong');
   function dAnswer(k){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me');
+    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me'); O.log.push({x,r:ok?'ok':'ng'});
     if(ok){O.me.s++;$('gdMe').textContent=O.me.s;gS('ok');buzz(true);$('gdPanel').classList.add('ok');hop('gdMm');
       dBub('me','正解！',null,900);
       later(()=>{if(!O)return;O.i++;dTurn('op');O.t=performance.now()},900)}
@@ -6585,7 +6601,7 @@ header(); setTab(tab); initSync(); initAcct();
       $('gdPanel').classList.add('ng');sad('gdMm');dBub('me','おしい！ −2秒','ng',950);
       later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},950)}}
   function dPass(){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(); O.me.left-=3000;O.me.ps++;O.miss.push(x);gS('pass');hapI('HEAVY');dWord(x);dHit('me',3000);sad('gdMm');
+    const x=dq(); O.me.left-=3000;O.me.ps++;O.miss.push(x);O.log.push({x,r:'pass'});gS('pass');hapI('HEAVY');dWord(x);dHit('me',3000);sad('gdMm');
     $('gdOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));
     const st=$('gdStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
     dBub('me','パス −3秒','ng',700);
@@ -6613,7 +6629,7 @@ header(); setTab(tab); initSync(); initAcct();
           <div class="gx-m op${win?' sad':' up'}"><div class="gx-fig" id="gwOp">${cpuFig()}</div></div>
           <div class="gx-m me${win?' up':' sad'}"><span class="gx-bub">${win?'やったー！':'つぎは勝つ！'}</span><div class="gx-fig" id="gwMe">${figHTML()}</div></div></div>
         <div class="gx-vsr"><div class="gx-card op"><small>相手（CPU）</small><b>${o.op.s}問</b><span>まちがい ${o.op.ng}</span></div><div class="gx-card me"><small>あなた</small><b>${o.me.s}問</b><span>まちがい ${o.me.ng} ・ パス ${o.me.ps}</span></div></div>
-        ${miss.length?`<div class="gx-card gx-miss"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
+        ${logHTML(o.log)}
         <div class="gx-btns" style="margin-top:auto;padding-top:12px"><button class="gx-btn" id="gwAgain">もう一度対戦</button><button class="gx-btn sub" id="gwEnd">おわる</button></div>`;
       later(()=>{const w=$(win?'gwMe':'gwOp'),l=$(win?'gwOp':'gwMe');if(w)rvFire(w.querySelector('.mfig'),'correct');if(l)rvFire(l.querySelector('.mfig'),'wrong')},450);
       if(win){const h=hapN();if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
