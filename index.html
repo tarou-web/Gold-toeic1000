@@ -3084,6 +3084,12 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
 .fs-sh .kp button{height:52px;border-radius:14px;background:var(--bg);border:0;font-family:var(--f);font-weight:900;font-size:1.4rem;color:var(--fg);cursor:pointer}
 .fs-sh .kp button:active{background:var(--line)}
 .fs-sh .kp .del{font-family:var(--f-jp);font-weight:800;font-size:.9rem}
+/* 単語帳：1枚ずつの入力を白いカードにまとめる（見本 A の下の部分） */
+#deckv .dk-add{background:var(--surface);border-radius:22px;padding:14px;gap:8px;box-shadow:0 3px 0 var(--line)}
+#deckv .dk-add input,#deckv .dk-add #dkMemo{background:var(--bg)!important;border:0!important;border-radius:16px!important;height:50px}
+#deckv .dk-add #dkMemo{height:48px;font-size:14px}
+#deckv .dk-add input:focus,#deckv .dk-add input:focus-visible{box-shadow:inset 0 0 0 2px var(--green);outline:none}
+#deckv .dk-addrow .btn{height:48px}
 </style>
 
 <div class="rotate-msg" aria-live="polite">
@@ -6327,6 +6333,23 @@ $('ptsBtn').onclick=openBadges; $('bvClose').onclick=closeBadges;
  addEventListener('scroll',upd,{passive:true}); document.addEventListener('click',()=>requestAnimationFrame(upd));
  b.onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});b.classList.remove('on')};}
 $('snDim').onclick=closeSnSheet; document.addEventListener('keydown',e=>{if(e.key==='Escape'&&snSel){e.stopPropagation();closeSnSheet()}},true);
+// the item sheet follows the finger down; a flick or a long pull closes it (like the 友達と sheet)
+(function(){const pane=document.querySelector('#snSheet .sn-pane'),dim=$('snDim');let d=null;
+  pane.addEventListener('pointerdown',e=>{if(!snSel||e.target.closest('button,a,input'))return;d={y0:e.clientY,y:0,id:e.pointerId,h:[[e.clientY,performance.now()]],on:false}});
+  addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;let dy=e.clientY-d.y0;
+    if(!d.on){if(Math.abs(dy)<8)return;d.on=true;pane.style.transition='none';dim.style.transition='none';try{pane.setPointerCapture(e.pointerId)}catch(_){}}
+    const hh=pane.offsetHeight;if(dy<0)dy=-(-dy*.55*hh)/(hh+.55*-dy);   // a little give upward
+    d.y=dy;pane.style.transform=`translateY(${dy}px)`;dim.style.opacity=Math.max(0,1-dy/hh);
+    d.h.push([e.clientY,performance.now()]);if(d.h.length>6)d.h.shift()},{passive:true});
+  const end=e=>{if(!d||e.pointerId!==d.id)return;const x=d;d=null;if(!x.on)return;
+    const now=performance.now(),[hy,ht]=x.h.find(([,t])=>now-t<=100)||x.h[0],v=(e.clientY-hy)/Math.max(.016,(now-ht)/1000);
+    const shut=x.y+(v/1000)*.99/(1-.99)>pane.offsetHeight*.35;
+    pane.style.transition='';dim.style.transition='';pane.style.transform='';dim.style.opacity='';if(shut){tapLight();closeSnSheet()}};
+  addEventListener('pointerup',end);addEventListener('pointercancel',end);
+  // iPhone: pulling the sheet must not scroll the shop underneath
+  pane.addEventListener('touchmove',e=>{if(d&&d.on&&e.cancelable)e.preventDefault()},{passive:false})})();
+// every button in the shop (and its item sheet) gives a light tap
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.disabled&&b.closest('#shopnv,#snSheet'))tapLight()},true);
 $('mascot').onclick=openMe; $('meClose').onclick=closeMe;
 for(const id of ['meFig','wdFig','snFig'])$(id).addEventListener('click',()=>rvFire($(id),'tap'));
 // game and shop figures come and go as HTML strings; attach the live Mimo to new ones
