@@ -2131,6 +2131,108 @@ html.th-light .gm-start{box-shadow:0 5px 0 #cfa400}
 @media (max-height:700px){.gm-stats{height:54px}.gm-seg2{height:42px;margin-top:8px}.gm-lvh{margin:6px 2px 4px}.gm-start{height:54px;margin-top:12px}.gm-bar{height:48px}}
 /* ---- game: online (test build plays against a CPU) ---- */
 .gplay[data-s=wait] .g-on,.gplay[data-s=found] .g-on,.gplay[data-s=duel] .g-on,.gplay[data-s=dres] .g-on{display:flex}
+/* ===== online battle (new look): light/dark like the rest of the app, the time as two facing gauges ===== */
+.gplay[data-s=duel]{background:var(--bg);color:var(--fg)}
+.gplay[data-s=duel] .gp-beam,.gplay[data-s=duel] .g-edge{display:none}
+.gplay[data-s=duel].last{background:var(--bg);box-shadow:none}
+.gplay[data-s=duel] .g-on{padding:calc(env(safe-area-inset-top,0px) + 6px) 16px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.bt{--op:#ff8fb1;--opd:#e0668c;--ops:#ffe6ee;--opink:#c2416c;--bty:#f5c518;--btyd:#d4a800;--bok:#2fb36b;--boks:#e3f7ec;--bng:#ff6b4a;--bngs:#ffe9e4;--btl:#dcd8e6;--btt:#e1dee9;
+  flex:1;display:flex;flex-direction:column;min-height:0;font-family:var(--f-jp);font-weight:800;color:var(--fg)}
+html.th-dark .bt{--opd:#b8557a;--ops:#3a2530;--opink:#ffb3cb;--bty:#ffd23f;--btyd:#b78f00;--bok:#3ccf7f;--boks:#1d3326;--bng:#ff7a5c;--bngs:#3a201b;--btl:#3a3a40;--btt:#333338}
+.bt-tm{font-family:var(--f);font-weight:900;font-variant-numeric:tabular-nums}
+.bt-hd{display:flex;align-items:center;gap:10px}
+.bt-x{width:34px;height:34px;flex:none;border-radius:12px;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;display:grid;place-items:center;color:var(--muted);padding:0;cursor:pointer}
+.bt-tag{flex:1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-sc{display:flex;align-items:center;gap:6px;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:12px;padding:3px 10px;font-family:var(--f);font-weight:900;font-size:16px}
+.bt-sc i{width:8px;height:8px;border-radius:50%;background:var(--op)}.bt-sc i.m{background:var(--bty)}.bt-sc em{font-style:normal;color:var(--muted);font-size:13px}
+.bt-gw{display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;margin-top:8px}
+.bt-g{position:relative;height:26px;background:var(--btt);border:3px solid var(--fg);overflow:hidden}
+.bt-g.op{border-radius:13px 4px 4px 13px;border-right:0;margin-right:-6px}
+.bt-g.me{border-radius:4px 13px 13px 4px;border-left:0;margin-left:-6px}
+.bt-g i{position:absolute;top:0;bottom:0;width:100%}
+.bt-g.op i{left:0}.bt-g.me i{right:0}
+.bt-g .tr{background:var(--bng)}
+.bt-g .tr.drop{transition:width .6s cubic-bezier(.5,0,.2,1) .35s}
+.bt-g.op .fl{background:var(--op)}.bt-g.me .fl{background:var(--bty)}
+.bt-g .fl::after{content:"";position:absolute;left:7px;right:7px;top:4px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+.bt-g .fl::before{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(0,0,0,.12)}
+.bt-g.low .fl{animation:btblink .5s steps(2) infinite}
+@keyframes btblink{50%{filter:brightness(1.3) saturate(1.2)}}
+.bt-ck{position:relative;z-index:2;width:64px;height:64px;border-radius:50%;background:var(--surface);border:3px solid var(--fg);display:grid;place-items:center;box-shadow:0 4px 0 var(--fg)}
+.bt-ck b{font-size:24px;line-height:1;transition:color .3s}
+.bt-ck small{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;border-radius:999px;padding:2px 8px;background:var(--bty);color:#3b2e00;border:2px solid var(--fg)}
+.bt-ck.show-op small{background:var(--op);color:#4a1023}
+.bt.low .bt-ck{animation:bttick .5s ease-in-out infinite}.bt.low .bt-ck b{color:var(--bng)}
+@keyframes bttick{50%{transform:scale(1.08) rotate(-4deg)}}
+.bt .bt-ck.flipL{animation:btcoinL .5s cubic-bezier(.4,0,.2,1)}.bt .bt-ck.flipR{animation:btcoinR .5s cubic-bezier(.4,0,.2,1)}
+@keyframes btcoinL{45%{transform:rotateY(90deg) scale(1.1)}55%{transform:rotateY(-90deg) scale(1.1)}80%{transform:scale(1.08)}}
+@keyframes btcoinR{45%{transform:rotateY(-90deg) scale(1.1)}55%{transform:rotateY(90deg) scale(1.1)}80%{transform:scale(1.08)}}
+.bt-ck.flipL small,.bt-ck.flipR small{animation:bttag .5s}
+@keyframes bttag{0%,45%{transform:translateX(-50%) scale(1)}55%{transform:translateX(-50%) scale(.6)}80%{transform:translateX(-50%) scale(1.15)}100%{transform:translateX(-50%) scale(1)}}
+.bt-nm{display:flex;justify-content:space-between;margin-top:2px;font-size:12px;color:var(--muted)}
+.bt-nm b{font-size:14px;margin:0 4px}.bt-nm .on{color:var(--fg)}
+.bt-nm .minus{color:var(--bng);font-family:var(--f);font-weight:900;font-size:13px;opacity:0;margin:0 2px}
+.bt-nm .minus.show{animation:btminus 1s ease-out}
+@keyframes btminus{0%{opacity:0;transform:translateY(4px)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
+.bt-stage{position:relative;flex:none;height:128px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 8px;margin:6px 0 8px;border-radius:22px;border:2px solid var(--btl);border-bottom-width:5px}
+.bt-bg{position:absolute;inset:0;z-index:0;border-radius:20px 20px 17px 17px;overflow:hidden;background:#e3f1fb}
+html.th-dark .bt-bg{background:#1b2430}
+.bt-bg i{position:absolute;display:block;left:0;right:0;bottom:0}
+.bt-bg .f1{height:100px;background:#c9d6e6;clip-path:polygon(0 100%,0 55%,14% 30%,24% 48%,38% 8%,52% 42%,62% 22%,76% 50%,88% 18%,100% 40%,100% 100%)}
+.bt-bg .f2{height:84px;background:#b5c6da;clip-path:polygon(0 100%,0 70%,10% 50%,22% 64%,30% 40%,44% 66%,56% 46%,70% 70%,82% 44%,100% 66%,100% 100%)}
+.bt-bg .nr{height:60px;background:#9fb59a;clip-path:polygon(0 100%,0 40%,20% 25%,40% 55%,60% 35%,80% 50%,100% 20%,100% 100%)}
+html.th-dark .bt-bg .f1{background:#344255}html.th-dark .bt-bg .f2{background:#2b384a}html.th-dark .bt-bg .nr{background:#3c4f3c}
+.bt-bg .rk{width:120px;height:26px;background:#a89c8f;border-radius:14px 18px 0 0;box-shadow:inset 0 5px 0 #c4b8aa;right:auto}
+.bt-bg .rk.r{left:auto;right:4px}.bt-bg .rk.l{left:4px}
+html.th-dark .bt-bg .rk{background:#5e5650;box-shadow:inset 0 5px 0 #756c64}
+.bt-m{position:relative;z-index:1;width:78px}
+.bt-m .fig{position:relative;width:100%;aspect-ratio:221/320;transition:filter .3s,transform .3s,opacity .3s;transform-origin:50% 100%}
+.bt-m.op .fig .mfig{transform:scaleX(-1)}
+.bt-m:not(.on) .fig{filter:grayscale(1);opacity:.5;transform:scale(.88)}
+.bt-m::after{content:"";position:absolute;left:12px;right:12px;bottom:-2px;height:8px;border-radius:50%;background:rgba(0,0,0,.09);z-index:-1}
+.bt-bub{position:absolute;bottom:100%;margin-bottom:2px;white-space:nowrap;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:14px;padding:4px 10px;font-size:12px;z-index:3;opacity:0;transform:translateY(6px) scale(.6);transition:opacity .15s,transform .25s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+.bt-m.me .bt-bub{right:-6px}.bt-m.op .bt-bub{left:-6px}
+.bt-bub.on{opacity:1;transform:none}
+.bt-bub.ng{border-color:var(--bng);color:var(--bng)}
+.bt-bub.emo{border-color:var(--bty);font-size:13px}.bt-m.op .bt-bub.emo{border-color:var(--op)}
+.bt-bub.big{font-size:24px;padding:0 9px;line-height:36px}
+.bt-em{display:flex;gap:6px;margin:0 0 8px}
+.bt-em button{flex:1;height:38px;border:2px solid var(--btl);border-bottom-width:4px;border-radius:13px;background:var(--surface);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;transition:opacity .2s,transform .08s;color:var(--fg)}
+.bt-em button:active{transform:translateY(2px);border-bottom-width:2px}
+.bt-em .mute{flex:0 0 44px}.bt-em .mute .sl{display:none}
+.bt-em.muted .mute{background:var(--btt);color:var(--muted)}.bt-em.muted .mute .sl{display:inline}
+.bt-em.muted .eb,.bt-em.cool .eb{opacity:.4;pointer-events:none}
+.bt-em .eb.sent{animation:btsent .35s}
+@keyframes btsent{40%{transform:scale(1.25)}}
+.bt-q{position:relative;background:var(--surface);border:2px solid var(--btl);border-bottom-width:5px;border-radius:20px;padding:8px 12px 9px;text-align:center;transition:border-color .2s,background .2s}
+.bt-q small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.bt-q .gp-word{font-family:var(--f);font-weight:900;font-size:24px;color:var(--fg);text-shadow:none;line-height:1.25}
+.bt-q .gp-word.sm{font-size:20px}
+.bt-q.ok{border-color:var(--bok)}.bt-q.ng{border-color:var(--bng)}
+.bt-q .gp-say{background:var(--bty);color:#3b2e00;border:0;box-shadow:0 4px 0 var(--btyd)}
+.bt-chw{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;margin-top:8px}
+.bt-ch{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+.bt-ch button{position:relative;flex:1;min-height:46px;max-height:76px;display:flex;align-items:center;gap:12px;padding:0 14px;border:2px solid var(--btl);border-bottom-width:4px;border-radius:16px;background:var(--surface);color:var(--fg);font:inherit;font-weight:800;font-size:16px;text-align:left;cursor:pointer;transition:transform .08s,border-color .2s,background .2s,opacity .2s}
+.bt-ch button:active{transform:translateY(2px);border-bottom-width:2px}
+.bt-ch .k{width:28px;height:28px;flex:none;border-radius:9px;border:2px solid var(--btl);display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:13px;color:var(--muted);transition:all .2s}
+.bt-ch button.ok{background:var(--boks);border-color:var(--bok);color:var(--bok)}.bt-ch button.ok .k{background:var(--bok);border-color:var(--bok);color:#fff}
+.bt-ch button.ng{background:var(--bngs);border-color:var(--bng);color:var(--bng);animation:btshake .3s 2}.bt-ch button.ng .k{background:var(--bng);border-color:var(--bng);color:#fff}
+.bt-ch button.opk{background:var(--ops);border-color:var(--op);color:var(--opink)}.bt-ch button.opk .k{background:var(--op);border-color:var(--op);color:#fff}
+.bt-ch button.fade{opacity:.45}
+.bt-ch button .who{margin-left:auto;font-size:10px;border-radius:999px;padding:2px 8px;background:var(--op);color:#4a1023}
+.bt-ch button .who.me{background:var(--bty);color:#3b2e00}
+.bt.turn-op .bt-ch button:not(.opk):not(.ok):not(.ng){opacity:.5}
+@keyframes btshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.bt-wait{position:absolute;left:50%;top:-12px;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:var(--op);color:#4a1023;border:2px solid var(--fg);border-radius:999px;padding:2px 12px;font-size:12px;z-index:3;white-space:nowrap}
+.bt.turn-op .bt-wait{display:flex}
+.bt-wait i{width:5px;height:5px;border-radius:50%;background:#4a1023;animation:btdot 1s infinite}.bt-wait i:nth-of-type(2){animation-delay:.15s}.bt-wait i:nth-of-type(3){animation-delay:.3s}
+@keyframes btdot{50%{transform:translateY(-3px);opacity:.4}}
+.bt-pass{margin-top:8px;height:42px;flex:none;width:100%;border:2px solid var(--btl);border-bottom-width:4px;border-radius:15px;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer}
+.bt-pass em{font-style:normal;font-family:var(--f);font-size:12px;color:var(--bng)}
+.bt.turn-op .bt-pass{opacity:.5}
+.gplay.lock .bt-ch button,.gplay.lock .bt-pass{pointer-events:none}
+.bt .gp-stamp{z-index:4}
+
 .g-on{overflow:hidden}
 .go-top{position:relative;display:flex;align-items:center;height:44px;flex:none}
 .go-top span{font-size:.75rem;color:#8f8670}
@@ -6146,82 +6248,111 @@ header(); setTab(tab); initSync(); initAcct();
   }
   function duel(){
     const m=O.m,lv=O.lv,seed=Math.floor(Math.random()*1e9);
-    Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],lastSec:0,lastHalf:0});
+    Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',shown:null,flipping:false,paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false});
     gp.dataset.s='duel';
-    gOn.innerHTML=`<div class="gd-head"><button class="gp-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="tag">${LV[lv]} ・ オンライン対戦（テスト）</span><span class="sc">あなた <b id="gdMe">0</b> − <b id="gdOp">0</b> 相手</span></div>
-      <div class="gd-clocks"><div class="gd-c op" id="gdCo"><small>相手（CPU）</small><b>1:00</b><span class="minus">−2</span></div><div class="gd-c me" id="gdCm"><small>あなた</small><b>1:00</b><span class="minus">−2</span></div></div>
-      <div class="gd-area"><div class="gd-bub" id="gdBub"></div>
-        <div class="gd-ms"><div class="gd-m op" id="gdMo"><div class="beam"></div><div class="glow"></div><div class="fig">${cpuFig()}</div><span class="tagn">相手</span></div><div class="gd-m me" id="gdMm"><div class="beam"></div><div class="glow"></div><div class="fig">${figHTML()}</div><span class="tagn">あなた</span></div></div>
-        <div class="gd-panel" id="gdPanel"><small id="gdAsk">意味は？</small><div id="gdQ"></div><div class="gp-stamp" id="gdStamp"><span>パス −3</span></div></div></div>
-      <div class="gd-optw"><div class="gp-opts" id="gdOpts"></div><div class="gd-lock"><span id="gdLock">相手が答えています</span></div></div>
-      <button class="gp-pass" id="gdPass">パス <small>−3秒</small></button>`;
+    const emo=['👍','😆','😱','🔥','👏','🙏'];
+    gOn.innerHTML=`<div class="bt" id="bt">
+      <div class="bt-hd"><button class="bt-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ オンライン対戦（テスト）</span><span class="bt-sc" aria-label="スコア"><i></i><b id="gdOp">0</b><em>−</em><b id="gdMe">0</b><i class="m"></i></span></div>
+      <div class="bt-gw" aria-hidden="true"><div class="bt-g op" id="gdGo"><i class="tr"></i><i class="fl"></i></div><div class="bt-ck" id="gdCk"><b class="bt-tm" id="gdBig">60</b><small id="gdWho">あなたの番</small></div><div class="bt-g me" id="gdGm"><i class="tr"></i><i class="fl"></i></div></div>
+      <div class="bt-nm"><span id="gdNo">相手（CPU）<b class="bt-tm" id="gdTo">1:00</b><span class="minus" id="gdXo">−2</span></span><span id="gdNm"><span class="minus" id="gdXm">−2</span><b class="bt-tm" id="gdTm">1:00</b>あなた</span></div>
+      <div class="bt-stage"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
+        <div class="bt-m op" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="fig">${cpuFig()}</div></div>
+        <div class="bt-m me" id="gdMm"><span class="bt-bub" id="gdBm"></span><div class="fig">${figHTML()}</div></div></div>
+      <div class="bt-em" id="gdEm"><button class="mute" id="gdMute" aria-label="スタンプをミュート" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path class="sl" d="M3 3l18 18"/></svg></button>${emo.map(e=>`<button class="eb" data-say="${e}" aria-label="${e}を送る">${e}</button>`).join('')}</div>
+      <div class="bt-q" id="gdPanel"><small id="gdAsk">意味は？</small><div id="gdQ"></div><div class="gp-stamp" id="gdStamp"><span>パス −3</span></div></div>
+      <div class="bt-chw"><div class="bt-wait"><span id="gdLock">相手が答えています</span><i></i><i></i><i></i></div><div class="bt-ch" id="gdOpts"></div></div>
+      <button class="bt-pass" id="gdPass">パス<em>−3秒</em></button></div>`;
     $('gdX').onclick=closePlay; $('gdPass').onclick=dPass;
+    // stamps: one tap sends; the chat button mutes theirs (and stops yours)
+    $('gdEm').onclick=e=>{const mb=e.target.closest('#gdMute');if(mb){O.muted=!O.muted;tapLight();$('gdEm').classList.toggle('muted',O.muted);mb.setAttribute('aria-pressed',String(O.muted));if(O.muted)dBub('op','');return}
+      const b=e.target.closest('[data-say]');if(!b||O.muted)return;dStamp('me',b.dataset.say);b.classList.remove('sent');void b.offsetWidth;b.classList.add('sent');
+      const em=$('gdEm');em.classList.add('cool');later(()=>em.classList.remove('cool'),1200);
+      if(Math.random()<.5)later(()=>{if(O&&!O.muted&&!O.ended)dStamp('op',['👍','😆','🔥','👏','😱'][Math.random()*5|0])},1300+Math.random()*900)};
     dTurn('me'); O.t=performance.now(); dLoop();
   }
   const dq=()=>{if(O.i>=O.qs.length)O.qs=O.qs.concat(makeQs(O.lv,O.seed+O.i));return O.qs[O.i]};
+  const hapI=st=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:st})};
+  // a ミーモ's bubble: what it says about the game (turn, mistake), or a stamp
+  function dBub(w,t,cls,ms){const b=$(w==='me'?'gdBm':'gdBo');if(!b)return;clearTimeout(b._t);
+    if(!t){b.className='bt-bub';return}b.className='bt-bub'+(cls?' '+cls:'');b.textContent=t;void b.offsetWidth;b.classList.add('on');
+    if(ms)b._t=setTimeout(()=>{b.classList.remove('on')},ms)}
+  function dStamp(w,t){const short=[...t].length<=2;dBub(w,t,'emo'+(short?' big':''),2400);
+    rvFire($(w==='me'?'gdMm':'gdMo').querySelector('.mfig'),t==='👍'?'wave':'tap');tapLight()}
   function dLoop(){if(!O||O.dead)return; const now=performance.now(),dt=now-O.t; O.t=now;
     if(!O.paused){const s=O[O.turn]; s.left-=dt;
       if(s.left>10000){const sec=Math.ceil(s.left/1000);if(sec!==O.lastSec){O.lastSec=sec;gS(sec%2?'tick':'tock')}}
-      else{const h=Math.ceil(s.left/500);if(h!==O.lastHalf){O.lastHalf=h;gS('fast')}}}
+      else{const h=Math.ceil(s.left/500);if(h!==O.lastHalf){O.lastHalf=h;gS('fast')}
+        // your last 10 seconds: a tick every second (a firmer one in the last 5)
+        if(O.turn==='me'){const sc=Math.ceil(s.left/1000);if(sc!==O.hapSec&&sc>0){O.hapSec=sc;hapI(sc<=5?'MEDIUM':'LIGHT')}}}}
     dClock(); if(O.me.left<=0||O.op.left<=0){dEnd();return}
     O.raf=requestAnimationFrame(dLoop)}
-  function dClock(){for(const [w,id] of [['me','gdCm'],['op','gdCo']]){const c=$(id);if(!c)continue;
-      c.querySelector('b').textContent=mmss(O[w].left); c.classList.toggle('on',O.turn===w); c.classList.toggle('low',O[w].left<=10000)}
-    gp.classList.toggle('last',O[O.turn].left<=10000);
-    if(!O.paused){const a=$(O.turn==='me'?'gdCm':'gdCo');if(a)beatSec(O,Math.max(0,O[O.turn].left),a.querySelector('b'))}}
-  function dFx(){gp.classList.remove('dng','dng-op');$('gdPanel').classList.remove('ok','ng');
-    for(const id of ['gdCm','gdCo'])$(id).classList.remove('hit');
-    for(const id of ['gdMm','gdMo'])$(id).classList.remove('happy','sad');
-    $('gdStamp').classList.remove('show'); gOn.querySelectorAll('.gd-c .minus').forEach(m=>m.classList.remove('show'))}
+  function dClock(){const bt=$('bt');if(!bt)return;
+    for(const w of ['me','op']){const L=Math.max(0,O[w].left),g=$(w==='me'?'gdGm':'gdGo');
+      $(w==='me'?'gdTm':'gdTo').textContent=mmss(L);
+      const p=L/TOTAL*100+'%';g.querySelector('.fl').style.width=p;
+      if(!(O.hold[w]>performance.now())){const tr=g.querySelector('.tr');tr.classList.remove('drop');tr.style.width=p}
+      g.classList.toggle('low',L<=10000);
+      $(w==='me'?'gdMm':'gdMo').classList.toggle('on',O.turn===w);$(w==='me'?'gdNm':'gdNo').classList.toggle('on',O.turn===w)}
+    bt.classList.toggle('turn-op',O.turn!=='me');bt.classList.toggle('low',O[O.turn].left<=10000);
+    // the centre timer turns over like a coin toward the next player; their number shows once it is edge-on
+    const ck=$('gdCk');
+    if(O.shown!==O.turn){if(O.shown!=null&&!O.flipping){O.flipping=true;const me=O.turn==='me';ck.classList.remove('flipL','flipR');void ck.offsetWidth;ck.classList.add(me?'flipR':'flipL');
+        later(()=>{if(!O)return;O.shown=O.turn;O.flipping=false;hapI(me?'MEDIUM':'LIGHT')},230);later(()=>ck&&ck.classList.remove('flipL','flipR'),520)}
+      else if(O.shown==null)O.shown=O.turn}
+    if(!O.flipping){$('gdBig').textContent=Math.max(0,Math.ceil(O[O.shown].left/1000));$('gdWho').textContent=O.shown==='me'?'あなたの番':'相手の番';ck.classList.toggle('show-op',O.shown==='op')}}
+  // a hit: the gauge drops now and its red trail follows a moment later
+  function dHit(w,ms){const g=$(w==='me'?'gdGm':'gdGo');O.hold[w]=performance.now()+1000;const tr=g.querySelector('.tr');tr.classList.add('drop');
+    tr.style.width=Math.max(0,O[w].left)/TOTAL*100+'%';g.querySelector('.fl').style.width=Math.max(0,O[w].left)/TOTAL*100+'%';
+    const x=$(w==='me'?'gdXm':'gdXo');x.textContent='−'+ms/1000;x.classList.remove('show');void x.offsetWidth;x.classList.add('show')}
+  function dFx(){gp.classList.remove('dng','dng-op');$('gdPanel').classList.remove('ok','ng');$('gdStamp').classList.remove('show')}
   function dTurn(w){if(!O||O.ended)return; O.turn=w; const me=w==='me';
-    $('gdMm').classList.toggle('on',me); $('gdMo').classList.toggle('on',!me);
-    gOn.classList.toggle('turn-op',!me); $('gdLock').textContent='相手が答えています';
-    const b=$('gdBub'); b.className='gd-bub'+(me?' me':''); b.textContent=me?'あなたの番！':'相手の番…';
-    O.lastSec=0;O.lastHalf=0;O.beatSec=0; dShow()}
+    $('gdLock').textContent='相手が答えています';
+    dBub('me',me?'まかせて！':'',null,1400);dBub('op',me?'':'うーん…',null,1400);
+    O.lastSec=0;O.lastHalf=0;O.beatSec=0;O.hapSec=0; dShow()}
   function dShow(){if(!O||O.ended)return; const x=dq(),me=O.turn==='me'; dFx();
-    $('gdLock').textContent='相手が答えています'; {const b=$('gdBub'); b.className='gd-bub'+(me?' me':''); b.textContent=me?'あなたの番！':'相手の番…'} O.lock=!me; gp.classList.toggle('lock',!me);
+    $('gdLock').textContent='相手が答えています'; O.lock=!me; gp.classList.toggle('lock',!me);
     if(O.m==='listen'&&me){$('gdAsk').textContent='聞こえた単語の意味は？';
       $('gdQ').innerHTML=`<button class="gp-say" id="gdSay" aria-label="もう一度聞く"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
       $('gdSay').onclick=()=>speak(x.en); speak(x.en)}
     else{$('gdAsk').textContent='意味は？';dWord(x)}
-    const o=$('gdOpts'); o.className='gp-opts'+(me?'':' idle');
-    o.innerHTML=x.opts.map((t,k)=>`<button data-k="${k}"${me?'':' disabled'}>${esc(t)}</button>`).join('');
-    o.querySelectorAll('button').forEach(b=>b.onclick=()=>dAnswer(+b.dataset.k));
+    const o=$('gdOpts');
+    o.innerHTML=x.opts.map((t,k)=>`<button data-k="${k}"${me?'':' disabled'}><span class="k">${'ABCD'[k]}</span>${esc(t)}</button>`).join('');
+    o.querySelectorAll('button').forEach(b=>b.onclick=()=>{tapPon();dAnswer(+b.dataset.k)});
     O.paused=false;
     if(!me){const acc=[.62,.7,.78][O.lv],wait=1500+Math.random()*3000;
       later(()=>{if(!O||O.turn!=='op'||O.dead)return;
-        const ok=Math.random()<acc,xi=x.opts.indexOf(x.ja),wrong=[0,1,2,3].filter(i=>i!==xi);
-        cpuAnswer(ok?xi:wrong[Math.floor(Math.random()*3)])},wait)}}
+        const ok=Math.random()<acc,xi=x.opts.indexOf(x.ja),wrong=[0,1,2,3].filter(i=>i!==xi),k=ok?xi:wrong[Math.floor(Math.random()*3)];
+        // you see which one they picked (pink) just before it is checked
+        const b=$('gdOpts').querySelectorAll('button')[k];if(b)b.classList.add('opk');
+        later(()=>{if(!O||O.turn!=='op'||O.dead)return;if(b)b.classList.remove('opk');cpuAnswer(k)},450)},wait)}}
   function dWord(x){$('gdQ').innerHTML=`<div class="gp-word${x.en.length>12?' sm':''}">${esc(x.en)}</div>`}
   function dMark(k,who){const x=dq(); $('gdOpts').querySelectorAll('button').forEach((b,i)=>{
       b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade'));
       if(i===k)b.insertAdjacentHTML('beforeend',`<span class="who${who==='me'?' me':''}">${who==='me'?'あなた':'相手'}</span>`)});
     dWord(x)}
-  const hop=id=>{const e=$(id);e.classList.remove('happy','sad');if(rvFire(e.querySelector('.mfig'),'correct'))return;void e.offsetWidth;e.classList.add('happy')};
-  const sad=id=>{const e=$(id);e.classList.add('sad');rvFire(e.querySelector('.mfig'),'wrong')};
-  const minus=(id,t)=>{const c=$(id),mm=c.querySelector('.minus');mm.textContent=t;mm.classList.remove('show');void mm.offsetWidth;mm.classList.add('show');c.classList.add('hit')};
+  const hop=id=>rvFire($(id).querySelector('.mfig'),'correct');
+  const sad=id=>rvFire($(id).querySelector('.mfig'),'wrong');
   function dAnswer(k){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me'); const b=$('gdBub');
-    if(ok){O.me.s++;$('gdMe').textContent=O.me.s;gS('ok');$('gdPanel').classList.add('ok');hop('gdMm');
-      b.className='gd-bub me';b.textContent='正解！ 次は相手の番';
+    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me');
+    if(ok){O.me.s++;$('gdMe').textContent=O.me.s;gS('ok');buzz(true);$('gdPanel').classList.add('ok');hop('gdMm');
+      dBub('me','正解！',null,900);
       later(()=>{if(!O)return;O.i++;dTurn('op');O.t=performance.now()},900)}
-    else{O.me.left-=2000;O.me.ng++;O.miss.push(x);gS('ng');buzz(false);
-      gp.classList.add('dng');$('gdPanel').classList.add('ng');minus('gdCm','−2');sad('gdMm');
-      b.className='gd-bub ng';b.textContent='おしい！ −2秒 つぎの問題へ';
+    else{O.me.left-=2000;O.me.ng++;O.miss.push(x);gS('ng');buzz(false);dHit('me',2000);
+      $('gdPanel').classList.add('ng');sad('gdMm');dBub('me','おしい！ −2秒','ng',950);
       later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},950)}}
   function dPass(){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(); O.me.left-=3000;O.me.ps++;O.miss.push(x);gS('pass');dWord(x);
+    const x=dq(); O.me.left-=3000;O.me.ps++;O.miss.push(x);gS('pass');hapI('HEAVY');dWord(x);dHit('me',3000);sad('gdMm');
     $('gdOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));
-    const st=$('gdStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');minus('gdCm','−3');
-    const b=$('gdBub');b.className='gd-bub ng';b.textContent='パス −3秒';
+    const st=$('gdStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
+    dBub('me','パス −3秒','ng',700);
     later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},700)}
-  function cpuAnswer(k){if(!O||O.ended)return; O.paused=true; const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'op'); const b=$('gdBub');
+  function cpuAnswer(k){if(!O||O.ended)return; O.paused=true; const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'op');
     if(ok){O.op.s++;$('gdOp').textContent=O.op.s;gS('ok');$('gdPanel').classList.add('ok');hop('gdMo');
-      $('gdLock').textContent='相手が正解しました';b.className='gd-bub';b.textContent='相手が正解… 次はあなたの番！';
+      $('gdLock').textContent='相手が正解しました';dBub('op','正解！',null,1000);
       later(()=>{if(!O)return;O.i++;dTurn('me');O.t=performance.now()},1000)}
-    else{O.op.left-=2000;O.op.ng++;gS('ng');
-      gp.classList.add('dng-op');$('gdPanel').classList.add('ng');minus('gdCo','−2');sad('gdMo');
-      $('gdLock').textContent='相手がまちがえました';b.className='gd-bub ng';b.textContent='相手がミス！ −2秒';
+    else{O.op.left-=2000;O.op.ng++;gS('ng');dHit('op',2000);
+      $('gdPanel').classList.add('ng');sad('gdMo');
+      $('gdLock').textContent='相手がまちがえました';dBub('op','あっ… −2秒','ng',1000);
       later(()=>{if(!O||O.op.left<=0)return;O.i++;dShow();O.t=performance.now()},1000)}}
   function dEnd(){const o=O; o.ended=true; o.paused=true; o.lock=true; gp.classList.add('lock'); o.me.left=Math.max(0,o.me.left); o.op.left=Math.max(0,o.op.left); dClock();
     try{speechSynthesis.cancel()}catch(e){}
