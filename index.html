@@ -6536,8 +6536,10 @@ header(); setTab(tab); initSync(); initAcct();
 // ===== game: ミーモ・タイムアタック (60 seconds, same questions for everyone each week) =====
 (function(){
   const GKEY=KEY+'-game', LV=['初級','中級','上級'], TOTAL=60000;
-  // At release set GAME_ONLINE_TEST=false: online goes back to 「準備中」.
+  // オンライン（知らない人とマッチング）を見せるか。false にすると「ひとりで」「友達と」だけになる（友達との合言葉対戦は本物の通信）
   const GAME_ONLINE_TEST=true;
+  // 対戦サーバー（battle/worker.js を Cloudflare に公開したもの）
+  const BATTLE_URL='wss://meemory-battle.shuyegangtian.workers.dev/ws';
   let G={mode:'read',lv:1,who:'solo',best:{},wk:{},rank:{},pid:'',ws:0,wsMax:0,dw:0,dl:0,plays:0};
   try{Object.assign(G,JSON.parse(localStorage.getItem(GKEY)||'{}'))}catch(e){}
   if(!G.pid){G.pid=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join('')}
@@ -6566,6 +6568,9 @@ header(); setTab(tab); initSync(); initAcct();
       for(const o of others){if(opts.length>=4)break;if(!opts.includes(o.ja))opts.push(o.ja)}
       return {...q,opts:deal(opts,r)}});
   }
+  // a short fingerprint of the word data: two phones only play together when they would build the same questions
+  let DV=null;
+  const dataVer=()=>{if(DV)return DV;let h=2166136261;for(const lv of [0,1,2])for(const q of pool(lv)){const t=q.en+'\t'+q.ja+'\n';for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}}return DV=(h>>>0).toString(36)};
   // the answers of one game, in the order they were given: ✓ right, ✕ wrong, パス passed; scrolls inside its card when long
   const logHTML=log=>{if(!log||!log.length)return '';const n=t=>log.filter(a=>a.r===t).length;
     const mk={ok:'<i class="lg ok" aria-label="正解">✓</i>',ng:'<i class="lg ng" aria-label="まちがい">✕</i>',pass:'<i class="lg ps" aria-label="パス">パス</i>'};
@@ -6748,7 +6753,7 @@ header(); setTab(tab); initSync(); initAcct();
   async function flyBack(st,fb,rk,layers){
     const L=lobby(); if(rmq()||!st||!L.hero){closePlay();return}
     const T=st.getBoundingClientRect(), cs=getComputedStyle(st), rad=cs.borderTopLeftRadius, bc=cs.borderTopColor;
-    stopAll(); O=null;
+    stopAll(); netKill(true); O=null;
     const H=L.hero.getBoundingClientRect(), LF=L.fig.getBoundingClientRect(), LR=L.rk.getBoundingClientRect();
     gp.classList.add('fly'); L.v.classList.add('flyup'); L.nav&&L.nav.classList.add('flyup');
     const bt=st.closest('.bt'); if(bt)[...bt.children].forEach(c=>{if(!c.contains(st))c.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'})});
@@ -6922,16 +6927,63 @@ header(); setTab(tab); initSync(); initAcct();
 
   // ---- online (test build: the opponent is a CPU) ----
   const gOn=$('gOn'); let O=null;
-  const cpuFig=()=>`<span class="mfig" data-rv>${fig('','','','')}</span>`;
   const xSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  function onStop(){if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
+  function onStop(){netKill(true);if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
   function oOpen(){stopAll();R=null;onStop();gp.classList.remove('last','lock','hit');gp.classList.add('open');document.body.classList.add('sv-lock')}
+  // ---- the battle server: one WebSocket at a time; a dropped line reconnects with the room's token ----
+  const NET={ws:null,gen:0,ping:0,room:null,tok:null,stage:''};
+  function netGo(p,stage){netKill();const g=++NET.gen,c=cur();NET.stage=stage||'room';if(NET.stage==='lobby'){NET.room=NET.tok=null}
+    const q=new URLSearchParams({dv:dataVer(),f:JSON.stringify({f:c.face,h:c.hat,n:c.neck}),best:String(G.best[setKey(G.mode,G.lv)]||0),...p});
+    let ws;try{ws=new WebSocket(BATTLE_URL+'?'+q)}catch(e){later(onNetDrop,0);return}
+    NET.ws=ws;
+    ws.onopen=()=>{if(g!==NET.gen)return;clearInterval(NET.ping);NET.ping=setInterval(()=>netSend({t:'ping'}),20000)};
+    ws.onmessage=e=>{if(g!==NET.gen)return;let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='pong')return;
+      m._rx=performance.now();if(m.tok){NET.tok=m.tok;NET.room=m.room}onNet(m)};
+    ws.onclose=()=>{if(g!==NET.gen)return;NET.ws=null;clearInterval(NET.ping);onNetDrop()}}
+  function netSend(o){try{if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o))}catch(e){}}
+  function netKill(bye){NET.gen++;clearInterval(NET.ping);const w=NET.ws;NET.ws=null;if(!w)return;
+    try{if(bye&&w.readyState===1)w.send('{"t":"bye"}')}catch(e){}try{w.close()}catch(e){}}
+  const netMatch=()=>netGo({as:'match',m:O.m,lv:String(O.lv)},'lobby');
+  // the line dropped (or never opened): queue again / take the seat back with the token, a few tries
+  function onNetDrop(){const o=O;if(!o||o.dead||o.err)return;
+    o.drop=(o.drop||0)+1;
+    if(o.drop>6){wErr(gp.dataset.s==='wait'&&!NET.room?'net':'lost');return}
+    if(o.drop===2&&gp.dataset.s==='duel'&&!o.ended)toast('<div><strong>通信が切れました</strong><br>つなぎ直しています…</div>');
+    later(()=>{if(O!==o||o.dead||o.err||NET.ws)return;
+      if(NET.room&&NET.tok)netGo({as:'back',room:NET.room,tok:NET.tok});
+      else if(o.mode==='online')netMatch();
+      else if(o.mode==='host')netGo({as:'host',m:o.m,lv:String(o.lv)});
+      else netGo({as:'join',code:o.code})},[300,800,1500,2500,4000,6000][o.drop-1])}
+  const ERR={noroom:['その合言葉の部屋が見つかりません','数字をたしかめて、もう一度入れてね'],full:['その部屋はもう対戦中です','新しい合言葉で遊んでね'],
+    version:['アプリを最新にしてね','友達と同じバージョンにすると遊べます'],expired:['友達が来なかったので部屋を閉じました','もう一度、合言葉を作ってね'],
+    net:['サーバーにつながりませんでした','通信をたしかめて、もう一度ためしてね'],lost:['通信が切れました','もう一度ためしてね'],busy:['いま混んでいます','少しあとで、もう一度ためしてね']};
+  const wSay=(h,t)=>{const a=$('goH'),b=$('goSub');if(a)a.textContent=h;if(b)b.textContent=t};
+  function wErr(code){const o=O;if(!o)return;o.err=true;netKill();const e=ERR[code]||ERR.net;
+    if(gp.dataset.s==='wait'){wSay(e[0],e[1]);const r=gOn.querySelector('.gx-radar'),t=$('goT');if(r)r.style.visibility='hidden';if(t)t.closest('.gx-pill').style.visibility='hidden'}
+    else if(!o.ended){toast(`<div><strong>${e[0]}</strong><br>${e[1]}</div>`);closePlay()}}
+  // what the server says
+  function onNet(m){const o=O;if(!o||o.dead)return;if(m.t!=='err')o.drop=0;
+    switch(m.t){
+      case 'wait':if(m.code&&o.mode==='host'&&o.code!==m.code){o.code=m.code;const d=$('goCode');if(d){d.innerHTML=m.code.split('').map(x=>`<b>${x}</b>`).join('');d.setAttribute('aria-label','合言葉 '+m.code)}}break;
+      case 'joined':if(o.mode==='join'&&m.hostOff)wSay('友達の部屋に入りました','友達がアプリに戻ると始まります');break;
+      case 'match':netGo({as:'play',room:m.room,m:o.m,lv:String(o.lv)});break;
+      case 'found':if(!o.ready){o.pend=m;return}found(m);break;
+      case 'err':if(m.code==='nopeer'||(o.mode==='online'&&m.code==='full')){netMatch();return}wErr(m.code);break;
+      case 'ans':case 'pass':dEcho(m);break;
+      case 'emo':if(gp.dataset.s==='duel'&&!o.muted&&$('gdMo'))dStamp('op',m.e);break;
+      case 'end':dEnd(m);break;
+      case 'sync':dSync(m);break;
+      case 'off':if(gp.dataset.s==='duel'&&!o.ended)dBub('op','通信が切れました…','ng');break;
+      case 'back':if(gp.dataset.s==='duel'&&!o.ended)dBub('op','');break;
+      case 'again':o.opAgain=true;dResUpd();break;
+      case 'gone':o.gone=true;dResUpd();break}}
+  // the opponent's Mimo in their own hats and glasses (only things this app knows)
+  const opFig=f=>{f=f&&typeof f==='object'?f:{};const a=id=>typeof id==='string'&&ACC_SVG[id]?id:'';return `<span class="mfig" data-rv>${fig('',a(f.f),a(f.h),a(f.n))}</span>`};
   function startOnline(mode,code,fly){
     mode=mode||'online';
     oOpen(); const m=G.mode,lv=G.lv;
-    O={m,lv,t0:performance.now(),mode,tag:mode==='online'?'オンライン対戦（テスト）':'友達と対戦（テスト）',opn:mode==='online'?'相手（CPU）':'友達（テスト）'};
-    if(mode==='host')code=String(1000+Math.floor(Math.random()*9000));
-    O.code=code;
+    O={m,lv,t0:performance.now(),mode,tag:mode==='online'?'オンライン対戦':'友達と対戦',opn:mode==='online'?'相手':'友達',ready:false};
+    O.code=mode==='host'?'':code;
     gp.dataset.s='wait';
     const seen=new Set(), ws=[];
     for(const q of makeQs(lv,weekSeed(m,lv))){const k=q.en.toLowerCase(); if(seen.has(k))continue; seen.add(k); ws.push(q); if(ws.length>=10)break}
@@ -6939,8 +6991,8 @@ header(); setTab(tab); initSync(); initAcct();
     const lane=(list,cls)=>{const s=list.map(pill).join('');return `<div class="gx-lane${cls}"><div class="gx-trk">${s}<span aria-hidden="true" style="display:contents">${s}</span></div></div>`};
     const head=mode==='online'?'対戦相手をさがしています':mode==='host'?'友達を待っています':'友達の部屋に入っています';
     const sub=mode==='online'?'見つかると自動で始まります':mode==='host'?'合言葉を友達に教えてね':`<b>${esc(code||'')}</b> の部屋をさがしています`;
-    const top=mode==='host'?`<div class="gx-code"><small>合言葉</small><div class="dg" aria-label="合言葉 ${code}">${code.split('').map(d=>`<b>${d}</b>`).join('')}</div><button id="goShare" aria-label="合言葉を送る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>`
-      :`<div style="text-align:center"><span class="gx-pill"><b id="goT" aria-live="off">0:00</b>　めやす 約10秒</span></div>`;
+    const top=mode==='host'?`<div class="gx-code"><small>合言葉</small><div class="dg" id="goCode" aria-label="合言葉を用意しています"><b></b><b></b><b></b><b></b></div><button id="goShare" aria-label="合言葉を送る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>`
+      :`<div style="text-align:center"><span class="gx-pill">待ち時間 <b id="goT" aria-live="off">0:00</b></span></div>`;
     gOn.innerHTML=`<div class="bt srch" data-mode="${mode}">
       <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag}</span></div>
       <div class="bt-fh" id="goH">${head}</div>
@@ -6949,35 +7001,41 @@ header(); setTab(tab); initSync(); initAcct();
       <div class="srch-low">
         ${top}
         <div class="gx-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' r')}</div>
-        <div class="gx-sub">${sub}</div>
+        <div class="gx-sub" id="goSub">${sub}</div>
         <div class="gx-rules"><small>対戦のルール</small><div><span><i aria-hidden="true">⏱</i>60秒を交互に使う</span><span><i aria-hidden="true">✕</i>まちがい <b>−2秒</b></span><span><i aria-hidden="true">⏭</i>パス <b>−3秒</b></span><span><i aria-hidden="true">🏁</i>先に0秒で負け</span></div></div>
         <button class="gx-quit" id="goX">やめる</button>
       </div></div>`;
     const st=gOn.querySelector('.bt-stage'), fb=gOn.querySelector('.bt-m.me .fig'), rk=gOn.querySelector('.bt-bg .rk.r');
     $('goX').onclick=()=>{uiClick();flyBack(st,fb,rk,flyLayers(st))};
-    if($('goShare'))$('goShare').onclick=()=>{const t=`ミーモ・タイムアタックで対戦しよう！ 合言葉は ${code} だよ`;try{if(navigator.share){navigator.share({text:t}).catch(()=>{});return}}catch(e){}try{navigator.clipboard.writeText(code);toast('<div><strong>合言葉をコピーしました</strong></div>')}catch(e){}};
-    const tick=()=>{if(!O||gp.dataset.s!=='wait')return;const el=$('goT');if(el)el.textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
-    const go=()=>{if(O&&gp.dataset.s==='wait')found()};
-    const wait=mode==='online'?5000+Math.random()*4000:mode==='host'?4500+Math.random()*2500:1800;
+    if($('goShare'))$('goShare').onclick=()=>{const code=O&&O.code;if(!code)return;const t=`ミーモ・タイムアタックで対戦しよう！ 合言葉は ${code} だよ`;try{if(navigator.share){navigator.share({text:t}).catch(()=>{});return}}catch(e){}try{navigator.clipboard.writeText(code);toast('<div><strong>合言葉をコピーしました</strong></div>')}catch(e){}};
+    const tick=()=>{if(!O||O.err||gp.dataset.s!=='wait')return;const el=$('goT');if(el)el.textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
+    // connect now; a match that comes very fast still lets the waiting screen land and be read for a moment
+    const o=O,minAt=performance.now()+(fly?720:0)+900;
+    if(mode==='online')netMatch();else if(mode==='host')netGo({as:'host',m:o.m,lv:String(o.lv)});else netGo({as:'join',code:o.code});
+    const ready=()=>{if(O!==o||o.dead)return;o.ready=true;if(o.pend){const p=o.pend;o.pend=null;found(p)}};
     const parts=[...gOn.querySelectorAll('.bt-hd,.bt-fh,.srch-low>*')];
-    if(fly)flyIn(st,fb,rk,flyLayers(st),parts).then(()=>later(go,wait));else later(go,wait);
+    (fly?flyIn(st,fb,rk,flyLayers(st),parts):Promise.resolve()).then(()=>later(ready,Math.max(0,minAt-performance.now())));
+    if(mode==='online')later(()=>{if(O===o&&!o.err&&gp.dataset.s==='wait')wSay('対戦相手をさがしています','いま遊んでいる人が少ないみたい。もう少し待ってね')},30000);
   }
-  function found(){if(!O)return; const m=O.m,lv=O.lv, best=G.best[setKey(m,lv)]||0, seed=Math.floor(Math.random()*1e9);
-    Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',shown:null,flipping:false,paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],log:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false});
+  function found(msg){if(!O)return; const m=msg.m==='listen'?'listen':'read',lv=Math.max(0,Math.min(2,msg.lv|0)), best=G.best[setKey(m,lv)]||0, seed=msg.seed;
+    const lag=Math.min(1800,Math.max(0,performance.now()-(msg._rx||performance.now())));
+    stopAll();   // a rematch: the result screen's timers go
+    Object.assign(O,{m,lv,qs:makeQs(lv,seed),seed,i:0,turn:msg.first==='me'?'me':'op',shown:null,flipping:false,paused:true,lock:true,started:false,ended:false,step:0,
+      me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],log:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false,opf:msg.op&&msg.op.fig,opBest:msg.op&&msg.op.best|0,again:false,opAgain:false,gone:false});
     gp.dataset.s='duel'; gS('up');
     const emo=['👍','😆','😱','🔥','👏','🙏'];
     gOn.innerHTML=`<div class="bt fnd" id="bt">
-      <div class="bt-hd"><button class="bt-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag||'オンライン対戦（テスト）'}</span><span class="bt-sc" aria-label="スコア"><i></i><b id="gdOp">0</b><em>−</em><b id="gdMe">0</b><i class="m"></i></span></div>
+      <div class="bt-hd"><button class="bt-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag}</span><span class="bt-sc" aria-label="スコア"><i></i><b id="gdOp">0</b><em>−</em><b id="gdMe">0</b><i class="m"></i></span></div>
       <div class="bt-fh swap">${O.mode&&O.mode!=='online'?'友達とマッチしました':'対戦相手が決まりました'}</div>
       <div class="bt-gw" aria-hidden="true"><div class="bt-g op" id="gdGo"><i class="tr"></i><i class="fl"></i></div><div class="bt-ck waitc" id="gdCk"><b class="bt-tm" id="gdBig">60</b><small id="gdWho">あなたの番</small></div><div class="bt-g me" id="gdGm"><i class="tr"></i><i class="fl"></i></div></div>
       <div class="bt-nm"><span id="gdNo">${O.opn||'相手（CPU）'}<b class="bt-tm" id="gdTo">1:00</b><span class="minus" id="gdXo">−2</span></span><span id="gdNm"><span class="minus" id="gdXm">−2</span><b class="bt-tm" id="gdTm">1:00</b>あなた</span></div>
       <div class="bt-stage tall clip" id="gdSt"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
         <div class="bt-dust" id="gdDust" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="bt-m op on drop" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="jmp"><div class="fig">${cpuFig()}</div></div></div>
+        <div class="bt-m op on drop" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="jmp"><div class="fig">${opFig(O.opf)}</div></div></div>
         <div class="gx-vs" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 2l11 22 24-8-8 24 22 11-22 11 8 24-24-8-11 22-11-22-24 8 8-24L2 50l22-11-8-24 24 8z" fill="var(--bty)" stroke="var(--fg)" stroke-width="4" stroke-linejoin="round"/></svg><b>VS</b></div>
         <div class="bt-m me on" id="gdMm"><span class="bt-bub" id="gdBm"></span><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
       <div class="bt-em" id="gdEm"><button class="mute" id="gdMute" aria-label="スタンプをミュート" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path class="sl" d="M3 3l18 18"/></svg></button>${emo.map(e=>`<button class="eb" data-say="${e}" aria-label="${e}を送る">${e}</button>`).join('')}</div>
-      <div class="gx-pc bt-pc"><div class="gx-card op"><small>相手</small><b>${O.mode&&O.mode!=='online'?'友達（テスト）':'CPU（テスト）'}</b><span>${LV[lv]}</span></div><div class="gx-card me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
+      <div class="gx-pc bt-pc"><div class="gx-card op"><small>相手</small><b>${O.opn}</b><span>ベスト ${O.opBest?O.opBest+'問':'--'}</span></div><div class="gx-card me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
       <div class="bt-toss"><div class="gx-sub" id="gfH">コイントスで先攻を決めます</div><div class="gx-cd sm" id="gfC"><span class="cf" id="gfF">？</span></div><div><span class="bt-fmsg" id="gfMsg"></span></div><div class="gx-sub" style="margin-top:6px">持ち時間 各1:00</div></div>
       <div class="bt-q" id="gdPanel"><small id="gdAsk">意味は？</small><div id="gdQ"></div><div class="gp-stamp" id="gdStamp"><span>パス −3</span></div></div>
       <div class="bt-chw"><div class="bt-wait"><span id="gdLock">相手が答えています</span><i></i><i></i><i></i></div><div class="bt-ch" id="gdOpts"></div></div>
@@ -6985,9 +7043,9 @@ header(); setTab(tab); initSync(); initAcct();
     $('gdX').onclick=closePlay; $('gdPass').onclick=dPass;
     // stamps: usable from the moment the opponent is found
     $('gdEm').onclick=e=>{const mb=e.target.closest('#gdMute');if(mb){O.muted=!O.muted;tapLight();$('gdEm').classList.toggle('muted',O.muted);mb.setAttribute('aria-pressed',String(O.muted));if(O.muted)dBub('op','');return}
-      const b=e.target.closest('[data-say]');if(!b||O.muted)return;dStamp('me',b.dataset.say);b.classList.remove('sent');void b.offsetWidth;b.classList.add('sent');
-      const em=$('gdEm');em.classList.add('cool');later(()=>em.classList.remove('cool'),1200);
-      if(Math.random()<.5)later(()=>{if(O&&!O.muted&&!O.ended)dStamp('op',['👍','😆','🔥','👏','😱'][Math.random()*5|0])},1300+Math.random()*900)};
+      const b=e.target.closest('[data-say]');if(!b||O.muted)return;const em=$('gdEm');if(em.classList.contains('cool'))return;
+      dStamp('me',b.dataset.say);netSend({t:'emo',e:b.dataset.say});b.classList.remove('sent');void b.offsetWidth;b.classList.add('sent');
+      em.classList.add('cool');later(()=>em.classList.remove('cool'),1200)};
     // the opponent glides down into the scene (arms floating, a soft landing)
     const mo=$('gdMo'),fo=mo.querySelector('.mfig');
     later(()=>rvFire(fo,'land'),420);
@@ -6995,10 +7053,10 @@ header(); setTab(tab); initSync(); initAcct();
     later(()=>{const st=$('gdSt');if(st)st.classList.remove('clip');mo.classList.remove('drop')},1150);
     later(()=>dBub('op','よろしく！',null,1600),950);
     // 2 s to look and send stamps, then the coin toss decides who starts (5 s in all)
-    later(()=>dToss(),2000);
+    later(()=>dToss(msg.first==='me'?'me':'op'),Math.max(0,2000-lag));
   }
   // the coin: up on an arc while flipping (squashed like a coin seen edge-on); yellow = you start, pink = they start
-  function dToss(){if(!O||O.ended)return; const c=$('gfC'),f=$('gfF'),meFirst=Math.random()<.5,turns=5+(meFirst?0:.5),D=1300,t0=performance.now();
+  function dToss(first){if(!O||O.ended)return; const c=$('gfC'),f=$('gfF'),meFirst=first==='me',turns=5+(meFirst?0:.5),D=1300,t0=performance.now();
     $('gfH').style.opacity=.4;c.classList.add('spin');let last=null;
     const fr=n=>{if(!O||O.ended)return;const t=Math.min(1,(n-t0)/D),e=1-Math.pow(1-t,2.2),a=e*turns*2*Math.PI,co=Math.cos(a),y=-110*4*t*(1-t),sc=1+.3*Math.sin(Math.PI*t);
       c.style.transform=`translateY(${y}px) scale(${sc}) scaleY(${Math.max(.06,Math.abs(co))})`;const yel=co>=0;c.classList.toggle('fy',yel);c.classList.toggle('fp',!yel);f.textContent=yel?'あなた':'相手';
@@ -7027,9 +7085,8 @@ header(); setTab(tab); initSync(); initAcct();
       // the timer fades in exactly where the coin stopped; the game starts
       const ck=$('gdCk');if(ck)ck.classList.remove('waitc');fc.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=()=>fc.remove();
       later(()=>bt&&bt.classList.remove('enter'),900);
-      if(!O||O.ended)return; gS('go');if(first==='me'){myTurnBuzz();myTurnCue()}else cdHap(true);O.shown=first;dTurn(first);O.t=performance.now();dLoop()};
+      if(!O||O.ended)return; gS('go');if(first==='me'){myTurnBuzz();myTurnCue()}else cdHap(true);O.started=true;O.shown=O.turn;dTurn(O.turn);O.t=performance.now();dLoop()};
     requestAnimationFrame(fly)}
-  function duel(){found()}
   const dq=()=>{if(O.i>=O.qs.length)O.qs=O.qs.concat(makeQs(O.lv,O.seed+O.i));return O.qs[O.i]};
   const hapI=st=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:st})};
   // your turn: a real phone buzz (ブー), not a tap
@@ -7045,13 +7102,16 @@ header(); setTab(tab); initSync(); initAcct();
     const m=$(w==='me'?'gdMm':'gdMo');rvFire(m.querySelector('.mfig'),t==='👍'?'wave':t==='🔥'?'correct':'tap');   // 👍 waves, 🔥 the right-answer move
     tapLight()}   // 👍 waves, 🔥 jumps with both arms floating up
   function dLoop(){if(!O||O.dead)return; const now=performance.now(),dt=now-O.t; O.t=now;
-    if(!O.paused){const s=O[O.turn]; s.left-=dt;
+    if(!O.paused&&!O.ended){const s=O[O.turn]; s.left=Math.max(0,s.left-dt);
       if(s.left>10000){const sec=Math.ceil(s.left/1000);if(sec!==O.lastSec){O.lastSec=sec;gS(sec%2?'tick':'tock')}}
       else{const h=Math.ceil(s.left/500);if(h!==O.lastHalf){O.lastHalf=h;gS('fast')}
         // your last 10 seconds: a tick every second (a firmer one in the last 5)
         if(O.turn==='me'){const sc=Math.ceil(s.left/1000);if(sc!==O.hapSec&&sc>0){O.hapSec=sc;hapI(sc<=5?'MEDIUM':'LIGHT')}}}}
-    dClock(); if(O.me.left<=0||O.op.left<=0){dEnd();return}
-    O.raf=requestAnimationFrame(dLoop)}
+    dClock();
+    // 0 here: answering stops and the server's 「end」 is on its way (ask for the state if it is late)
+    if(!O.ended&&O[O.turn].left<=0){if(O.turn==='me'&&!O.lock){O.lock=true;gp.classList.add('lock')}
+      if(!O.zeroAt)O.zeroAt=now;else if(now-O.zeroAt>2500){O.zeroAt=now;netSend({t:'sync'})}}else O.zeroAt=0;
+    if(!O.ended)O.raf=requestAnimationFrame(dLoop)}
   function dClock(){const bt=$('bt');if(!bt)return;
     for(const w of ['me','op']){const L=Math.max(0,O[w].left),g=$(w==='me'?'gdGm':'gdGo');
       $(w==='me'?'gdTm':'gdTo').textContent=mmss(L);
@@ -7084,13 +7144,7 @@ header(); setTab(tab); initSync(); initAcct();
     const o=$('gdOpts');
     o.innerHTML=x.opts.map((t,k)=>`<button data-k="${k}"${me?'':' disabled'}><span class="k">${'ABCD'[k]}</span>${esc(t)}</button>`).join('');
     o.querySelectorAll('button').forEach(b=>b.onclick=()=>{tapPon();dAnswer(+b.dataset.k)});
-    O.paused=false;
-    if(!me){const acc=[.62,.7,.78][O.lv],wait=1500+Math.random()*3000;
-      later(()=>{if(!O||O.turn!=='op'||O.dead)return;
-        const ok=Math.random()<acc,xi=x.opts.indexOf(x.ja),wrong=[0,1,2,3].filter(i=>i!==xi),k=ok?xi:wrong[Math.floor(Math.random()*3)];
-        // you see which one they picked (pink) just before it is checked
-        const b=$('gdOpts').querySelectorAll('button')[k];if(b)b.classList.add('opk');
-        later(()=>{if(!O||O.turn!=='op'||O.dead)return;if(b)b.classList.remove('opk');cpuAnswer(k)},450)},wait)}}
+    O.paused=false;}
   function dWord(x){$('gdQ').innerHTML=`<div class="gp-word${x.en.length>12?' sm':''}">${esc(x.en)}</div>`}
   function dMark(k,who){const x=dq(); $('gdOpts').querySelectorAll('button').forEach((b,i)=>{
       b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade'));
@@ -7098,53 +7152,76 @@ header(); setTab(tab); initSync(); initAcct();
     dWord(x)}
   const hop=id=>rvFire($(id).querySelector('.mfig'),'correct');
   const sad=id=>rvFire($(id).querySelector('.mfig'),'wrong');
-  function dAnswer(k){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me'); O.log.push({x,r:ok?'ok':'ng'});
-    if(ok){O.me.s++;$('gdMe').textContent=O.me.s;gS('ok');buzz(true);$('gdPanel').classList.add('ok');hop('gdMm');
-      dBub('me','正解！',null,900);
-      later(()=>{if(!O)return;O.i++;dTurn('op');O.t=performance.now()},900)}
-    else{O.me.left-=2000;O.me.ng++;O.miss.push(x);gS('ng');buzz(false);dHit('me',2000);
-      $('gdPanel').classList.add('ng');sad('gdMm');dBub('me','おしい！ −2秒','ng',950);
-      later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},950)}}
-  function dPass(){if(!O||O.lock||O.turn!=='me')return; O.lock=true; O.paused=true; gp.classList.add('lock');
-    const x=dq(); O.me.left-=3000;O.me.ps++;O.miss.push(x);O.log.push({x,r:'pass'});gS('pass');hapI('HEAVY');dWord(x);dHit('me',3000);sad('gdMm');
+  function dAnswer(k){if(!O||O.lock||O.turn!=='me'||O.ended||O.me.left<=0)return; O.lock=true; O.paused=true; gp.classList.add('lock');
+    const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'me'); O.log.push({x,r:ok?'ok':'ng'}); netSend({t:'ans',i:O.i,k,ok}); dWatch();
+    if(ok){gS('ok');buzz(true);$('gdPanel').classList.add('ok');hop('gdMm');dBub('me','正解！',null,900)}
+    else{O.miss.push(x);gS('ng');buzz(false);$('gdPanel').classList.add('ng');sad('gdMm');dBub('me','おしい！ −2秒','ng',950)}}
+  function dPass(){if(!O||O.lock||O.turn!=='me'||O.ended||O.me.left<=0)return; O.lock=true; O.paused=true; gp.classList.add('lock');
+    const x=dq(); O.miss.push(x);O.log.push({x,r:'pass'});netSend({t:'pass',i:O.i});dWatch();gS('pass');hapI('HEAVY');dWord(x);sad('gdMm');
     $('gdOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));
     const st=$('gdStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
-    dBub('me','パス −3秒','ng',700);
-    later(()=>{if(!O||O.me.left<=0)return;O.i++;dShow();O.t=performance.now()},700)}
-  function cpuAnswer(k){if(!O||O.ended)return; O.paused=true; const x=dq(),ok=x.opts[k]===x.ja; dMark(k,'op');
-    if(ok){O.op.s++;$('gdOp').textContent=O.op.s;gS('ok');$('gdPanel').classList.add('ok');hop('gdMo');
-      $('gdLock').textContent='相手が正解しました';dBub('op','正解！',null,1000);
-      later(()=>{if(!O)return;O.i++;dTurn('me');O.t=performance.now()},1000)}
-    else{O.op.left-=2000;O.op.ng++;gS('ng');dHit('op',2000);
-      $('gdPanel').classList.add('ng');sad('gdMo');
-      $('gdLock').textContent='相手がまちがえました';dBub('op','あっ… −2秒','ng',1000);
-      later(()=>{if(!O||O.op.left<=0)return;O.i++;dShow();O.t=performance.now()},1000)}}
-  function dEnd(){const o=O; o.ended=true; o.paused=true; o.lock=true; gp.classList.add('lock'); o.me.left=Math.max(0,o.me.left); o.op.left=Math.max(0,o.op.left); dClock();
+    dBub('me','パス −3秒','ng',700)}
+  // no echo for a while (a lost message): ask the server where we are
+  function dWatch(){const o=O,i=O.i;setTimeout(()=>{if(O===o&&!o.ended&&o.i===i&&o.lock&&o.turn==='me')netSend({t:'sync'})},3000)}
+  // the server took an answer or a pass (mine or theirs): clocks and scores from it, then the next question after its pause
+  function dEcho(m){const o=O;if(!o||o.ended||!o.started)return;
+    const nums=()=>{o.me.left=m.left.me;o.op.left=m.left.op;o.me.s=m.score.me;o.op.s=m.score.op;$('gdMe').textContent=o.me.s;$('gdOp').textContent=o.op.s};
+    o.paused=true;
+    if(m.who==='me'){nums();if(m.t==='pass'){o.me.ps++;dHit('me',m.pen)}else if(!m.ok){o.me.ng++;dHit('me',m.pen)}}
+    else if(m.t==='pass'){nums();dHit('op',m.pen);dWord(dq());$('gdOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));
+      const st=$('gdStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');sad('gdMo');gS('pass');
+      $('gdLock').textContent='相手がパスしました';dBub('op','パス −3秒','ng',700)}
+    else{ // their pick shows in pink for a moment, then it is checked
+      const b=$('gdOpts').querySelectorAll('button')[m.k];if(b)b.classList.add('opk');
+      later(()=>{if(O!==o||o.ended)return;if(b)b.classList.remove('opk');nums();dMark(m.k,'op');
+        if(m.ok){gS('ok');$('gdPanel').classList.add('ok');hop('gdMo');$('gdLock').textContent='相手が正解しました';dBub('op','正解！',null,1000)}
+        else{o.op.ng++;gS('ng');dHit('op',m.pen);$('gdPanel').classList.add('ng');sad('gdMo');$('gdLock').textContent='相手がまちがえました';dBub('op','あっ… −2秒','ng',1000)}},300)}
+    const step=++o.step;
+    later(()=>{if(O!==o||o.ended||o.step!==step)return;o.i=m.i+1;const t=m.turn==='me'?'me':'op';if(t!==o.turn)dTurn(t);else dShow();o.t=performance.now()},m.pause)}
+  // after a reconnect: the whole state at once
+  function dSync(m){const o=O;if(!o)return;
+    if(m.phase==='end'){if(!o.ended)dEnd(m);return}
+    if(m.phase!=='play'||!o.me)return;
+    if(o.seed!==m.seed){found({m:m.m,lv:m.lv,seed:m.seed,first:m.turn,op:m.op,_rx:performance.now()-2000});return}
+    o.me.left=m.left.me;o.op.left=m.left.op;o.me.s=m.score.me;o.op.s=m.score.op;o.me.ng=m.ng.me;o.op.ng=m.ng.op;$('gdMe').textContent=o.me.s;$('gdOp').textContent=o.op.s;
+    if(!o.started)return;
+    o.paused=true;const step=++o.step;
+    later(()=>{if(O!==o||o.ended||o.step!==step)return;o.i=m.i;const t=m.turn==='me'?'me':'op';if(t!==o.turn)dTurn(t);else dShow();o.t=performance.now()},m.runIn||0)}
+  function dEnd(m){const o=O; if(!o||o.ended||!o.me)return; o.ended=true; o.paused=true; o.lock=true; o.step++; gp.classList.add('lock');
+    if(m.left){o.me.left=m.left.me;o.op.left=m.left.op} if(m.score){o.me.s=m.score.me;o.op.s=m.score.op} if(m.ng){o.me.ng=m.ng.me;o.op.ng=m.ng.op}
+    o.me.left=Math.max(0,o.me.left); o.op.left=Math.max(0,o.op.left); if($('bt'))dClock();
     try{speechSynthesis.cancel()}catch(e){}
-    const win=o.op.left<=0; gS('up'); G.plays=(G.plays||0)+1; winRec(win); gSave();
+    const win=!!m.win; if(win&&m.why==='left')o.gone=true; gS('up'); G.plays=(G.plays||0)+1; winRec(win); gSave();
     later(()=>{if(O!==o)return; gp.classList.remove('last','dng','dng-op','lock'); gOn.classList.remove('turn-op'); gp.dataset.s='dres';
       if(win)gS('best');
       const miss=o.miss.slice(0,4);
       const cs=['#f5c518','#ff9f0a','#7cc4ff','#ff8fb1','#8de0a8'];
       gOn.innerHTML=`${win?Array.from({length:16},(_,i)=>`<i class="gx-conf" style="left:${(i*23)%100}%;background:${cs[i%5]};animation-delay:-${(i*.37)%5}s;animation-duration:${4+i%3}s"></i>`).join(''):''}
-        <div class="gx-hd"><span class="gx-tag">${LV[o.lv]} ・ オンライン対戦（テスト）</span></div>
+        <div class="gx-hd"><span class="gx-tag">${LV[o.lv]} ・ ${o.tag}</span></div>
         <div class="gx-rib${win?'':' lose'}">${win?'勝ち！':'負け…'}</div>
-        <div class="gx-sub" style="margin-top:8px">${win?'相手の持ち時間がなくなりました':'あなたの持ち時間がなくなりました'}</div>
+        <div class="gx-sub" style="margin-top:8px">${win?(m.why==='left'?(o.mode==='online'?'相手':'友達')+'が対戦をやめました':'相手の持ち時間がなくなりました'):'あなたの持ち時間がなくなりました'}</div>
         <div class="gx-stage" style="height:150px;margin-top:10px">${snbHTML({snow:!win,rk:win?['l','r hi']:['l hi','r']})}
-          <div class="gx-m op${win?' sad':' up'}"><div class="gx-fig" id="gwOp">${cpuFig()}</div></div>
+          <div class="gx-m op${win?' sad':' up'}"><div class="gx-fig" id="gwOp">${opFig(o.opf)}</div></div>
           <div class="gx-m me${win?' up':' sad'}"><span class="gx-bub">${win?'やったー！':'つぎは勝つ！'}</span><div class="gx-fig" id="gwMe">${figHTML()}</div></div></div>
-        <div class="gx-vsr"><div class="gx-card op"><small>相手（CPU）</small><b>${o.op.s}問</b><span>まちがい ${o.op.ng}</span></div><div class="gx-card me"><small>あなた</small><b>${o.me.s}問</b><span>まちがい ${o.me.ng} ・ パス ${o.me.ps}</span></div></div>
+        <div class="gx-vsr"><div class="gx-card op"><small>${o.opn}</small><b>${o.op.s}問</b><span>まちがい ${o.op.ng}</span></div><div class="gx-card me"><small>あなた</small><b>${o.me.s}問</b><span>まちがい ${o.me.ng} ・ パス ${o.me.ps}</span></div></div>
         ${logHTML(o.log)}
-        <div class="gx-btns" style="margin-top:auto;padding-top:12px"><button class="gx-btn" id="gwAgain">もう一度対戦</button><button class="gx-btn sub" id="gwEnd">おわる</button></div>`;
+        <div class="gx-sub" id="gwSub" style="margin-top:auto;padding-top:12px;min-height:1.4em"></div>
+        <div class="gx-btns" style="padding-top:8px"><button class="gx-btn" id="gwAgain">もう一度対戦</button><button class="gx-btn sub" id="gwEnd">おわる</button></div>`;
       later(()=>{const w=$(win?'gwMe':'gwOp'),l=$(win?'gwOp':'gwMe');if(w)rvFire(w.querySelector('.mfig'),'correct');if(l)rvFire(l.querySelector('.mfig'),'wrong')},450);
       if(win){const h=hapN();if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
-      $('gwAgain').onclick=()=>{uiClick();startOnline()};
-      $('gwEnd').onclick=closePlay;
+      // もう一度: the same room, once both press it. If they left: online looks for someone new
+      $('gwAgain').onclick=()=>{uiClick();if(o.gone){if(o.mode==='online')startOnline('online');return}if(o.again)return;o.again=true;netSend({t:'again'});dResUpd()};
+      $('gwEnd').onclick=closePlay; dResUpd();
     },1100)}
   document.addEventListener('keydown',e=>{if(!gp.classList.contains('open')||gp.dataset.s!=='duel')return;
     if(/^[1-4]$/.test(e.key))dAnswer(+e.key-1)});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&O&&gp.dataset.s==='duel'&&O.turn==='me'){O.me.left=0}});
+  // coming back to the app (after sharing the code, or the phone slept): take the seat back if the line dropped
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&O&&!O.dead&&!O.err&&!NET.ws&&gp.classList.contains('open')){O.drop=0;onNetDrop()}});
+  // the result screen's button and line follow what each side chose
+  function dResUpd(){const o=O,b=$('gwAgain'),t=$('gwSub');if(!o||!b||!t)return;const who=o.mode==='online'?'相手':'友達';
+    if(o.gone){t.textContent=`${who}は対戦をやめました`;if(o.mode==='online'){b.textContent='新しい相手をさがす';b.disabled=false}else{b.textContent='もう一度対戦';b.disabled=true}return}
+    if(o.again){b.disabled=true;b.textContent=o.opAgain?'始めます…':`${who}を待っています…`;t.textContent=''}
+    else if(o.opAgain){t.textContent=`${who}が「もう一度」を押しました`}}
 
   // ---- a friend's challenge link: ?gc=mode.level.seed.score ----
   try{const p=new URLSearchParams(location.search),gc=p.get('gc');

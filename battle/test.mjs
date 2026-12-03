@@ -1,5 +1,6 @@
 // 対戦サーバーの自動テスト（2人のアプリのふりをする）
 // 使い方: battle フォルダで npx wrangler dev --var DEV:1 を動かし、別の窓で npm i ws && node test.mjs
+//   本物のサーバーに: BASE=wss://meemory-battle.shuyegangtian.workers.dev/ws ORIGIN=https://tarou-web.github.io node test.mjs
 //   （時間切れ・つなぎ直しも試すとき: --var T_TOTAL:8000 --var T_START:500 --var T_GRACE:1500 で起動し FAST=1 node test.mjs）
 import WebSocket from 'ws';
 const BASE = process.env.BASE || 'ws://localhost:8787/ws';
@@ -10,7 +11,7 @@ const ok = (c, m) => { if (c) { passes++; } else { fails++; console.log('  ✗',
 
 function cl(params, name) {
   const u = BASE + '?' + new URLSearchParams({ dv: 'abc123', m: 'read', lv: '1', ...params });
-  const ws = new WebSocket(u);
+  const ws = new WebSocket(u, process.env.ORIGIN ? { origin: process.env.ORIGIN } : undefined);
   const c = { ws, name, msgs: [], closed: false, waiters: [] };
   ws.on('message', d => { const m = JSON.parse(d.toString()); c.msgs.push(m); c.waiters = c.waiters.filter(w => !(w.f(m) && (w.r(m), true))); });
   ws.on('close', (code, r) => { c.closed = true; c.closeReason = r.toString(); });
