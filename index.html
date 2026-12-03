@@ -2158,6 +2158,147 @@ html.th-light .gm-start{box-shadow:0 5px 0 #cfa400}
 @media (max-height:700px){.gm-stats{height:54px}.gm-seg2{height:42px;margin-top:8px}.gm-lvh{margin:6px 2px 4px}.gm-start{height:54px;margin-top:12px}.gm-bar{height:48px}}
 /* ---- game: online (test build plays against a CPU) ---- */
 .gplay[data-s=wait] .g-on,.gplay[data-s=found] .g-on,.gplay[data-s=duel] .g-on,.gplay[data-s=dres] .g-on{display:flex}
+/* ===== game screens, new look: the snowy mountain series (light/dark like the rest of the app) ===== */
+.gplay,.gamev{--op:#ff8fb1;--opd:#e0668c;--ops:#ffe6ee;--opink:#c2416c;--bty:#f5c518;--btyd:#d4a800;--btys:#fff5cc;--btyink:#8a6800;--bok:#2fb36b;--boks:#e3f7ec;--bng:#ff6b4a;--bngs:#ffe9e4;--btl:#dcd8e6;--btt:#e1dee9}
+html.th-dark .gplay,html.th-dark .gamev{--opd:#b8557a;--ops:#3a2530;--opink:#ffb3cb;--bty:#ffd23f;--btyd:#b78f00;--btys:#38311a;--btyink:#ffe07a;--bok:#3ccf7f;--boks:#1d3326;--bng:#ff7a5c;--bngs:#3a201b;--btl:#3a3a40;--btt:#333338}
+.gplay.nl{background:var(--bg);color:var(--fg)}
+.gplay.nl .gp-beam,.gplay.nl .g-edge{display:none}
+.gplay.nl.last{background:var(--bg);box-shadow:none}
+.gplay.nl.hit{animation:gxhit .45s}
+@keyframes gxhit{25%{transform:translateX(-5px)}55%{transform:translateX(4px)}}
+.gplay.nl .gscr{font-weight:800}
+.gplay.nl .g-res{overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* the stage scene */
+.snb{position:absolute;inset:0;z-index:0;border-radius:20px 20px 17px 17px;overflow:hidden;background:#e3f1fb;pointer-events:none}
+html.th-dark .snb{background:#1b2430}
+.snb i{position:absolute;display:block;left:0;right:0;bottom:0}
+.snb .f1{height:72%;background:#c9d6e6;clip-path:polygon(0 100%,0 55%,14% 30%,24% 48%,38% 8%,52% 42%,62% 22%,76% 50%,88% 18%,100% 40%,100% 100%)}
+.snb .f2{height:60%;background:#b5c6da;clip-path:polygon(0 100%,0 70%,10% 50%,22% 64%,30% 40%,44% 66%,56% 46%,70% 70%,82% 44%,100% 66%,100% 100%)}
+.snb .nr{height:42%;background:#9fb59a;clip-path:polygon(0 100%,0 40%,20% 25%,40% 55%,60% 35%,80% 50%,100% 20%,100% 100%)}
+html.th-dark .snb .f1{background:#344255}html.th-dark .snb .f2{background:#2b384a}html.th-dark .snb .nr{background:#3c4f3c}
+.snb .rk{width:120px;height:26px;background:#a89c8f;border-radius:14px 18px 0 0;box-shadow:inset 0 5px 0 #c4b8aa;right:auto}
+html.th-dark .snb .rk{background:#5e5650;box-shadow:inset 0 5px 0 #756c64}
+.snb .rk.l{left:4px}.snb .rk.r{left:auto;right:4px}.snb .rk.c{left:50%;margin-left:-70px;width:140px}.snb .rk.hi{height:56px;border-radius:16px 22px 0 0}
+.snb .cl{left:auto;right:auto;bottom:auto;height:14px;border-radius:999px;background:#fff;opacity:.9;animation:gxcloud 26s linear infinite}
+html.th-dark .snb .cl{background:#3a4658}
+.snb .cl::before{content:"";position:absolute;left:22%;top:-8px;width:20px;height:20px;border-radius:50%;background:inherit}
+@keyframes gxcloud{from{transform:translateX(-80px)}to{transform:translateX(420px)}}
+.snb .sf{left:auto;right:auto;bottom:auto;top:0;width:5px;height:5px;border-radius:50%;background:#fff;opacity:.9;animation:gxsnow linear infinite}
+@keyframes gxsnow{from{transform:translate(0,-20px)}to{transform:translate(-20px,260px)}}
+.gx-stage{position:relative;flex:none;border-radius:22px;border:2px solid var(--btl);border-bottom-width:5px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 8px}
+.gx-stage.c{justify-content:center}.gx-stage.grow{flex:1;min-height:140px}
+.gx-m{position:relative;z-index:1;width:78px}.gx-m.big{width:116px}
+.gx-fig{position:relative;width:100%;aspect-ratio:221/320}
+.gx-m.op .gx-fig .mfig{transform:scaleX(-1)}
+.gx-m.sad .gx-fig{filter:grayscale(.6);opacity:.75}
+.gx-m::after{content:"";position:absolute;left:14%;right:14%;bottom:-2px;height:8px;border-radius:50%;background:rgba(0,0,0,.09);z-index:-1}
+.gx-m.up{margin-bottom:30px}
+.gx-bub{position:absolute;bottom:100%;margin-bottom:2px;white-space:nowrap;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:14px;padding:4px 10px;font-size:12px;z-index:3;color:var(--fg)}
+.gx-m.c .gx-bub{left:50%;transform:translateX(-50%)}.gx-m.me .gx-bub{right:-6px}.gx-m.op .gx-bub{left:-6px}
+.gx-bub:empty{display:none}
+/* header bits */
+.gx-hd{display:flex;align-items:center;gap:10px;min-height:38px}
+.gx-tag{flex:1;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx-pill{display:inline-flex;align-items:center;gap:5px;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:12px;padding:3px 10px;font-size:12px;color:var(--fg);font-family:inherit;font-weight:800}
+.gx-pill b{font-family:var(--f);font-weight:900;font-size:16px}
+button.gx-pill{cursor:pointer}
+.gx-big{text-align:center;font-size:17px;margin-top:14px}
+.gx-sub{font-size:12px;color:var(--muted);text-align:center;font-weight:700}
+/* countdown */
+.gx-cdw{text-align:center;margin-top:18px}
+.gx-cd{width:150px;height:150px;border-radius:50%;background:var(--surface);border:5px solid var(--fg);box-shadow:0 8px 0 var(--fg);display:grid;place-items:center;margin:22px auto 0}
+.gx-cd span{font-family:var(--f);font-weight:900;font-size:76px;line-height:1;color:var(--fg)}
+.gx-cd span.pop{animation:gxcd .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes gxcd{0%{transform:scale(.4) rotate(-12deg);opacity:.2}45%{transform:scale(1.12)}100%{transform:none}}
+.gx-cd.sm{width:96px;height:96px;border-width:4px;box-shadow:0 6px 0 var(--fg);margin-top:8px}.gx-cd.sm span{font-size:48px}
+.gx-chips{display:flex;gap:8px;justify-content:center;margin-top:18px}
+.gx-chips span{font-size:12px;padding:5px 11px;border-radius:999px;border:2px solid var(--btl);background:var(--surface)}
+.gx-chips em{font-style:normal;color:var(--bng);font-family:var(--f)}
+/* solo play: one gauge with the timer coin at its end */
+.gx-tw{position:relative;display:flex;align-items:center;margin-top:8px}
+.gx-g{position:relative;flex:1;height:26px;margin-right:-26px;background:var(--btt);border:3px solid var(--fg);border-radius:13px;overflow:hidden}
+.gx-g .fl{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 20px);background:var(--bty);transition:width .12s linear}
+.gx-g .fl::after{content:"";position:absolute;left:7px;right:7px;top:4px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+.gx-g .fl::before{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(0,0,0,.12)}
+.gplay.last .gx-g .fl{background:var(--bng);animation:btblink .5s steps(2) infinite}
+.gx-coin{position:relative;z-index:2;flex:none;width:64px;height:64px;border-radius:50%;background:var(--surface);border:3px solid var(--fg);display:grid;place-items:center;box-shadow:0 4px 0 var(--fg)}
+.gx-coin b{font-family:var(--f);font-weight:900;font-size:24px;line-height:1;color:var(--fg);font-variant-numeric:tabular-nums}
+.gplay.last .gx-coin{animation:bttick .5s ease-in-out infinite}.gplay.last .gx-coin b{color:var(--bng)}
+.gx-minus{position:absolute;right:70px;top:-14px;font-family:var(--f);font-weight:900;font-size:18px;color:var(--bng);opacity:0;pointer-events:none}
+.gx-minus.show{animation:btminus 1s ease-out}
+.gx-q{position:relative;background:var(--surface);border:2px solid var(--btl);border-bottom-width:5px;border-radius:20px;padding:8px 12px 9px;text-align:center;margin-top:10px}
+.gx-q small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.gx-q .gp-word{font-family:var(--f);font-weight:900;font-size:24px;color:var(--fg);text-shadow:none;line-height:1.25}
+.gx-q .gp-word.sm{font-size:20px}
+.gx-q .gp-say{background:var(--bty);color:#3b2e00;border:0;box-shadow:0 4px 0 var(--btyd)}
+.gx-q .gp-stamp span,.bt-q .gp-stamp span{background:var(--surface);text-shadow:none;border-color:var(--bng);color:var(--bng)}
+.gx-chw{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;margin-top:8px}
+/* results */
+.gx-rib{position:relative;margin:6px auto 0;width:max-content;padding:8px 34px;background:var(--bty);color:#3b2e00;font-size:24px;font-weight:900;border:3px solid var(--fg);border-radius:12px;box-shadow:0 5px 0 var(--fg);z-index:3}
+.gx-rib.lose{background:var(--btt);color:var(--muted)}
+.gx-rib::before,.gx-rib::after{content:"";position:absolute;top:10px;width:22px;height:30px;background:inherit;border:3px solid var(--fg);z-index:-1}
+.gx-rib::before{left:-16px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}.gx-rib::after{right:-16px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
+.gx-card{background:var(--surface);border:2px solid var(--btl);border-bottom-width:5px;border-radius:18px}
+.gx-score{text-align:center;padding:10px;margin-top:10px}
+.gx-score small{display:block;font-size:11px;color:var(--muted)}
+.gx-score b{font-family:var(--f);font-weight:900;font-size:54px;line-height:1.05;color:var(--fg)}
+.gx-score span.u{font-size:13px;color:var(--muted)}
+.gx-best{display:inline-block;margin-top:4px;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--btys);color:var(--btyink);border:2px solid var(--bty)}
+.gx-best.new{animation:gxpulse 1.4s ease-in-out infinite}
+.gx-best.no{background:var(--btt);border-color:var(--btl);color:var(--muted)}
+@keyframes gxpulse{50%{transform:scale(1.06)}}
+.gx-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.gx-row3>div{text-align:center;padding:7px 4px}
+.gx-row3 small{display:block;font-size:10px;color:var(--muted)}.gx-row3 b{font-family:var(--f);font-size:18px;color:var(--fg)}
+.gx-rank{margin-top:10px;padding:10px 12px}
+.gx-rank h4,.gx-miss h4{font-size:12px;color:var(--muted);margin:0 0 6px;font-weight:800}
+.gx-rank .r{display:flex;align-items:center;gap:8px;font-size:13px}.gx-rank .r b{font-family:var(--f);font-size:18px}.gx-rank .r .rk2{margin-left:auto}
+.gx-rank p{margin:6px 0 0;font-size:11px;color:var(--muted);font-weight:700}
+.gx-miss{margin-top:10px;padding:8px 12px}
+.gx-miss>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:2px solid var(--btt);font-size:13px}
+.gx-miss>div b{font-family:var(--f);font-weight:900}.gx-miss>div span{color:var(--muted);text-align:right}
+.gx-btns{display:flex;flex-direction:column;gap:10px;margin-top:12px;padding-bottom:4px}
+.gx-btn{height:54px;border:0;border-radius:18px;background:var(--bty);box-shadow:0 5px 0 var(--btyd);font:inherit;font-weight:800;font-size:17px;letter-spacing:.15em;color:#3b2e00;cursor:pointer;width:100%}
+.gx-btn.sub{background:var(--surface);color:var(--fg);border:2px solid var(--btl);border-bottom-width:5px;box-shadow:none;letter-spacing:0;font-size:15px;height:50px}
+.gx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gx-vsr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.gx-vsr>div{padding:9px;text-align:center}.gx-vsr .me{border-color:var(--bty)}.gx-vsr .op{border-color:var(--op)}
+.gx-vsr small{display:block;font-size:11px;color:var(--muted)}.gx-vsr b{display:block;font-family:var(--f);font-size:22px;color:var(--fg)}.gx-vsr span{font-size:11px;color:var(--muted)}
+.gx-friend{margin-top:10px;padding:10px 12px;text-align:center}
+.gx-friend .v{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:4px}.gx-friend .v b{font-family:var(--f);font-size:26px}
+.gx-conf{position:absolute;width:8px;height:8px;border-radius:2px;top:-20px;animation:gxfall 5s linear infinite;z-index:4;pointer-events:none}
+@keyframes gxfall{to{transform:translateY(900px) rotate(400deg)}}
+/* online: search / found */
+.gx-radar{position:absolute;left:10px;bottom:0;width:120px;height:120px;pointer-events:none;z-index:1}
+.gx-radar i{position:absolute;inset:0;border-radius:50%;border:3px solid var(--bty);opacity:0;animation:gxrip 2.4s ease-out infinite}
+.gx-radar i:nth-child(2){animation-delay:.8s}.gx-radar i:nth-child(3){animation-delay:1.6s}
+@keyframes gxrip{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.3);opacity:0}}
+.gx-qm{position:relative;z-index:1;width:78px;height:100px;display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:52px;color:var(--muted);border:3px dashed var(--muted);border-radius:22px;opacity:.55;animation:gxwob 2s ease-in-out infinite;margin-bottom:12px}
+@keyframes gxwob{50%{transform:rotate(8deg) scale(1.05)}}
+.gx-vs{position:absolute;left:50%;top:50%;margin:-34px 0 0 -34px;width:68px;height:68px;z-index:3;display:grid;place-items:center;animation:gxvs 1s cubic-bezier(.3,1.6,.5,1) both}
+.gx-vs svg{position:absolute;inset:0}.gx-vs b{position:relative;font-family:var(--f);font-weight:900;font-size:20px;color:#3b2e00}
+@keyframes gxvs{from{transform:scale(0) rotate(-90deg)}}
+.gx-lanes{display:flex;flex-direction:column;gap:8px;margin:14px -16px 0}
+.gx-lane{overflow:hidden}.gx-trk{display:flex;gap:8px;width:max-content;animation:gxlane 26s linear infinite}
+.gx-lane.r .gx-trk{animation-direction:reverse;animation-duration:32s}
+@keyframes gxlane{to{transform:translateX(-50%)}}
+.gx-w{flex:none;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:999px;padding:6px 13px;font-size:13px;white-space:nowrap;color:var(--fg)}
+.gx-w b{font-family:var(--f);font-weight:900;margin-right:6px}.gx-w span{color:var(--muted);font-size:12px}
+.gx-pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.gx-pc>div{padding:10px;text-align:center}.gx-pc .me{border-color:var(--bty)}.gx-pc .op{border-color:var(--op)}
+.gx-pc small{display:block;font-size:11px;color:var(--muted)}.gx-pc b{display:block;font-size:15px;margin:2px 0;color:var(--fg)}.gx-pc span{font-size:11px;color:var(--muted)}
+/* lobby: the words drifting behind ミーモ give way to the snowy stage */
+.gamev .gm-deco{display:none}
+.gplay.nl .gx-q.gp-panel{position:relative;left:auto;right:auto;bottom:auto;height:auto;display:block;padding:8px 12px 9px;border-radius:20px;background:var(--surface);background-image:none;box-shadow:none;border:2px solid var(--btl);border-bottom-width:5px;min-height:0;flex:none}
+.gplay.nl .gx-q.gp-panel .gp-word{color:var(--fg);text-shadow:none}
+.gplay.nl[data-s=dres] .g-on{overflow-y:auto}
+.gamev .gm-figw,.gamev .gm-hang{z-index:2}
+.gamev .gm-stage{margin-top:12px;border-radius:22px;border:2px solid var(--btl);border-bottom-width:5px;padding-bottom:30px;justify-content:flex-end}
+.gamev .gm-figw{margin-bottom:0;height:clamp(90px,calc(100% - 44px),230px)}
+.gamev .gm-shadow{display:none}
+.gamev .gm-stats,.gamev .gm-pill{border:2px solid var(--btl)!important;border-bottom-width:5px!important;box-shadow:none!important}
+.gamev .gm-start{box-shadow:0 5px 0 var(--btyd)!important}
+
 /* ===== online battle (new look): light/dark like the rest of the app, the time as two facing gauges ===== */
 .gplay[data-s=duel]{background:var(--bg);color:var(--fg)}
 .gplay[data-s=duel] .gp-beam,.gplay[data-s=duel] .g-edge{display:none}
@@ -2975,6 +3116,7 @@ header.qh{padding-bottom:6px}
     <div class="gm-seg2" role="radiogroup" aria-label="モード" id="gmModeSeg"><button role="radio" data-v="read">リーディング</button><button role="radio" data-v="listen">リスニング</button></div>
     <div class="gm-chal" id="gmChal" hidden></div>
     <div class="gm-stage" id="gmStage">
+      <div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="cl" style="top:16px;width:56px"></i><i class="cl" style="top:40px;width:36px;animation-delay:-12s;animation-duration:34s"></i><i class="rk c hi"></i></div>
       <div class="gm-figw"><div class="gm-fig" id="gmFig"></div><button class="gm-hang" id="gmHang" aria-label="着せ替え"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button></div>
       <div class="gm-shadow" aria-hidden="true"></div>
     </div>
@@ -2986,30 +3128,22 @@ header.qh{padding-bottom:6px}
   </div>
 </section>
 
-<div class="gplay" id="gplay" data-s="ready" role="dialog" aria-modal="true" aria-label="ミーモ・タイムアタック">
+<div class="gplay nl" id="gplay" data-s="ready" role="dialog" aria-modal="true" aria-label="ミーモ・タイムアタック">
   <div class="g-edge" id="gEdge" aria-hidden="true"></div>
   <div class="gp-beam l" aria-hidden="true"></div><div class="gp-beam r" aria-hidden="true"></div>
   <div class="gscr g-ready">
-    <div style="position:relative;margin-top:60px;text-align:center"><span class="gr-tag" id="grTag">中級 ・ 読んで4択</span><div style="margin-top:10px;font-size:.85rem;color:#8f8670">持ち時間</div><div style="font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:900;color:#ffe680">1:00</div></div>
-    <div class="gr-circ" aria-hidden="true"></div>
-    <div class="gr-num" id="grNum" aria-live="assertive">3</div>
-    <div class="gr-rules"><span>パス −3秒</span><span>まちがい −2秒</span></div>
-    <div class="gr-mas" id="grFig"></div>
-    <div class="gr-bub">いくよー！</div>
+    <div class="gx-hd"><span class="gx-tag" id="grTag">中級 ・ 読んで4択</span></div>
+    <div class="gx-cdw"><span class="gx-pill">持ち時間 <b>1:00</b></span><div class="gx-cd"><span id="grNum" aria-live="assertive">3</span></div>
+      <div class="gx-chips"><span>パス <em>−3秒</em></span><span>まちがい <em>−2秒</em></span></div></div>
+    <div class="gx-stage c grow" style="margin-top:22px"><div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="sf" style="left:0%;animation-duration:4s;animation-delay:-0.0s"></i><i class="sf" style="left:29%;animation-duration:5s;animation-delay:-0.7s"></i><i class="sf" style="left:58%;animation-duration:6s;animation-delay:-1.4s"></i><i class="sf" style="left:87%;animation-duration:7s;animation-delay:-2.1s"></i><i class="sf" style="left:16%;animation-duration:4s;animation-delay:-2.8s"></i><i class="sf" style="left:45%;animation-duration:5s;animation-delay:-3.5s"></i><i class="sf" style="left:74%;animation-duration:6s;animation-delay:-4.2s"></i><i class="sf" style="left:3%;animation-duration:7s;animation-delay:-4.9s"></i><i class="sf" style="left:32%;animation-duration:4s;animation-delay:-0.6s"></i><i class="sf" style="left:61%;animation-duration:5s;animation-delay:-1.3s"></i><i class="sf" style="left:90%;animation-duration:6s;animation-delay:-2.0s"></i><i class="sf" style="left:19%;animation-duration:7s;animation-delay:-2.7s"></i><i class="rk c"></i></div><div class="gx-m c big"><span class="gx-bub">いくよー！</span><div class="gx-fig" id="grFig"></div></div></div>
   </div>
   <div class="gscr g-play">
-    <div class="gp-head"><button class="gp-x" id="gpQuit" aria-label="やめる"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span id="gpTag">中級 ・ 今週の問題</span></div>
-    <div class="gp-row">
-      <div class="gp-clock"><b id="gpTime">1:00</b><div class="gp-meter" id="gpMeter" aria-hidden="true"></div><span class="gp-minus" id="gpMinus">−2</span></div>
-      <div class="gp-score"><small>正解</small><b id="gpScore">0</b></div>
-    </div>
-    <div class="gp-area">
-      <div class="gp-bub" id="gpBub">がんばろ！</div>
-      <div class="gp-fig" id="gpFig"></div>
-      <div class="gp-panel"><small id="gpAsk">意味は？</small><div id="gpQ"></div><div class="gp-stamp" id="gpStamp"><span>パス −3</span></div></div>
-    </div>
-    <div class="gp-opts" id="gpOpts"></div>
-    <button class="gp-pass" id="gpPass">パス <small>−3秒</small></button>
+    <div class="gx-hd"><button class="bt-x" id="gpQuit" aria-label="やめる"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="gx-tag" id="gpTag">中級 ・ 今週の問題</span><span class="gx-pill">正解<b id="gpScore">0</b></span></div>
+    <div class="gx-tw"><div class="gx-g" id="gpMeter" aria-hidden="true"><i class="fl"></i></div><div class="gx-coin"><b id="gpTime">60</b></div><span class="gx-minus" id="gpMinus">−2</span></div>
+    <div class="gx-stage c" style="height:118px;margin-top:10px"><div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk c"></i></div><div class="gx-m c"><span class="gx-bub" id="gpBub">がんばろ！</span><div class="gx-fig" id="gpFig"></div></div></div>
+    <div class="gx-q gp-panel"><small id="gpAsk">意味は？</small><div id="gpQ"></div><div class="gp-stamp" id="gpStamp"><span>パス −3</span></div></div>
+    <div class="gx-chw"><div class="bt-ch" id="gpOpts"></div></div>
+    <button class="bt-pass" id="gpPass">パス<em>−3秒</em></button>
   </div>
   <div class="gscr g-res" id="gsBody"></div>
   <div class="gscr g-on" id="gOn"></div>
@@ -6022,6 +6156,7 @@ header(); setTab(tab); initSync(); initAcct();
       for(const o of others){if(opts.length>=4)break;if(!opts.includes(o.ja))opts.push(o.ja)}
       return {...q,opts:deal(opts,r)}});
   }
+  const snbHTML=(o={})=>`<div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i>${o.cl?'<i class="cl" style="top:16px;width:56px"></i><i class="cl" style="top:40px;width:36px;animation-delay:-12s;animation-duration:34s"></i>':''}${o.snow?Array.from({length:12},(_,i)=>`<i class="sf" style="left:${(i*29)%100}%;animation-duration:${4+i%4}s;animation-delay:-${(i*.7)%5}s"></i>`).join(''):''}${(o.rk||['l','r']).map(r=>`<i class="rk ${r}"></i>`).join('')}</div>`;
   const figHTML=walk=>{const c=cur();return `<span class="mfig" data-rv${walk?' data-walk':''}>${fig(c.skin,c.face,c.hat,c.neck)}</span>`};
   const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
@@ -6152,7 +6287,7 @@ header(); setTab(tab); initSync(); initAcct();
     gp.classList.remove('last','lock'); gp.classList.add('open'); gp.dataset.s='ready'; document.body.classList.add('sv-lock');
     $('grTag').textContent=`${LV[lv]} ・ ${m==='listen'?'聞いて':'読んで'}4択`; $('grFig').innerHTML=figHTML(); $('gpFig').innerHTML=figHTML();
     $('gpTag').textContent=`${LV[lv]} ・ ${GC?'友達と同じ問題':'今週の問題'}`;
-    $('gpMeter').innerHTML='<i></i>'.repeat(10);
+    
     const n=$('grNum'); let k=3;
     const step=()=>{if(!R)return; if(k>0){n.textContent=k;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');gS('beep');k--;later(step,700)}
       else{gS('go');gp.dataset.s='play';$('gpBub').textContent='がんばろ！';showQ();R.t=performance.now();loop()}};
@@ -6166,8 +6301,9 @@ header(); setTab(tab); initSync(); initAcct();
   // T4: from 0:05 the number and the screen edge beat once per second
   const gBeat=el=>{if(!el)return;el.classList.remove('gbeat');void el.offsetWidth;el.classList.add('gbeat')};
   const beatSec=(o,l,el)=>{if(l>5000||l<=0)return;const s=Math.ceil(l/1000);if(s===o.beatSec)return;o.beatSec=s;gBeat(el);gBeat($('gEdge'))};
-  function drawClock(){const l=Math.max(0,R.left);$('gpTime').textContent=mmss(l); beatSec(R,l,$('gpTime'));
-    const on=Math.ceil(l/6000); $('gpMeter').querySelectorAll('i').forEach((x,i)=>x.classList.toggle('on',i<on));
+  function drawClock(){const l=Math.max(0,R.left);$('gpTime').textContent=Math.ceil(l/1000); beatSec(R,l,$('gpTime'));
+    $('gpMeter').querySelector('.fl').style.width=`calc((100% - 20px) * ${l/TOTAL})`;
+    if(l<=10000){const sc=Math.ceil(l/1000);if(sc!==R.hapSec&&sc>0){R.hapSec=sc;const h=hapN();if(h&&$('vib').value==='on')h('impact',{style:sc<=5?'MEDIUM':'LIGHT'})}}
     gp.classList.toggle('last',l<=10000)}
   function q(){if(R.i>=R.qs.length){R.qs=R.qs.concat(makeQs(R.lv,R.seed+R.i));}return R.qs[R.i]}
   function showQ(){const x=q(); R.qStart=performance.now(); R.lock=false; gp.classList.remove('lock');
@@ -6175,8 +6311,8 @@ header(); setTab(tab); initSync(); initAcct();
       $('gpQ').innerHTML=`<button class="gp-say" id="gpSay" aria-label="もう一度聞く"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
       $('gpSay').onclick=()=>speak(x.en); speak(x.en)}
     else{$('gpAsk').textContent='意味は？';$('gpQ').innerHTML=`<div class="gp-word${x.en.length>12?' sm':''}">${esc(x.en)}</div>`}
-    $('gpOpts').innerHTML=x.opts.map((o,k)=>`<button data-k="${k}">${esc(o)}</button>`).join('');
-    $('gpOpts').querySelectorAll('button').forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+    $('gpOpts').innerHTML=x.opts.map((o,k)=>`<button data-k="${k}"><span class="k">${'ABCD'[k]}</span>${esc(o)}</button>`).join('');
+    $('gpOpts').querySelectorAll('button').forEach(b=>b.onclick=()=>{tapPon();answer(+b.dataset.k)});
   }
   function reveal(){if(R.m==='listen'){const x=q();$('gpQ').innerHTML=`<div class="gp-word${x.en.length>12?' sm':''}">${esc(x.en)}</div>`}}
   function bubble(){const best=G.best[R.key]||0,s=R.score;
@@ -6186,7 +6322,7 @@ header(); setTab(tab); initSync(); initAcct();
     const x=q(),ok=x.opts[k]===x.ja; const bs=$('gpOpts').querySelectorAll('button');
     bs.forEach((b,i)=>b.classList.add(x.opts[i]===x.ja?'ok':(i===k?'ng':'fade')));
     reveal();
-    if(ok){R.score++;R.streak++;R.times.push(performance.now()-R.qStart);$('gpScore').textContent=R.score;gS('ok');
+    if(ok){R.score++;R.streak++;R.times.push(performance.now()-R.qStart);$('gpScore').textContent=R.score;gS('ok');buzz(true);
       const f=$('gpFig');f.classList.remove('happy');if(!rvFire(f.querySelector('.mfig'),'correct')){void f.offsetWidth;f.classList.add('happy')}$('gpBub').textContent=bubble();
       later(next,380)}
     else{R.left-=2000;R.wrong++;R.streak=0;R.miss.push(x);gS('ng');buzz(false);
@@ -6194,7 +6330,7 @@ header(); setTab(tab); initSync(); initAcct();
       gp.classList.remove('hit');void gp.offsetWidth;gp.classList.add('hit');$('gpBub').textContent='おしい！';rvFire($('gpFig').querySelector('.mfig'),'wrong');
       later(next,850)}}
   function pass(){if(!R||R.lock)return; R.lock=true; gp.classList.add('lock'); const x=q();
-    R.left-=3000;R.pass++;R.streak=0;R.miss.push(x);gS('pass');reveal();$('gpBub').textContent='つぎ いこう！';
+    R.left-=3000;R.pass++;R.streak=0;R.miss.push(x);gS('pass');{const h=hapN();if(h&&$('vib').value==='on')h('impact',{style:'HEAVY'})}rvFire($('gpFig').querySelector('.mfig'),'wrong');reveal();$('gpBub').textContent='つぎ いこう！';
     $('gpOpts').querySelectorAll('button').forEach(b=>b.classList.add('fade'));document.querySelector('.gp-panel').classList.add('passing');
     const st=$('gpStamp');st.classList.remove('show');void st.offsetWidth;st.classList.add('show');
     const mm=$('gpMinus');mm.textContent='−3';mm.classList.remove('show');void mm.offsetWidth;mm.classList.add('show');
@@ -6211,14 +6347,18 @@ header(); setTab(tab); initSync(); initAcct();
     const avg=r.times.length?(r.times.reduce((a,b)=>a+b,0)/r.times.length/1000).toFixed(1):'-';
     const fr=GC?`<div class="gs-box"><h3>友達との勝負<small>同じ問題</small></h3><div class="gs-vs"><div class="me"><small>あなた</small><b>${r.score}</b></div><em>VS</em><div class="fr"><small>友達</small><b>${GC.score}</b></div></div><div class="gs-verdict">${r.score>GC.score?'あなたの勝ち！':r.score<GC.score?'友達の勝ち…':'引き分け！'}</div></div>`:'';
     const miss=r.miss.slice(-4).reverse();
-    $('gsBody').innerHTML=`<div class="gs-up"><span>タイムアップ</span></div>
-      <div class="gs-main"><div class="gs-fig">${figHTML()}</div><div><small>${LV[r.lv]} ・ ${r.m==='listen'?'聞いて':'読んで'}4択</small><div style="display:flex;align-items:baseline;gap:6px"><b>${r.score}</b><span>問</span></div>
-        <span class="gs-best${isBest?'':' no'}">${isBest?(prev?'自己ベスト更新！':'はじめての記録！'):prev?`ベスト ${prev}問`:'つぎは1問めざそう'}</span></div></div>
-      ${fr}
-      <div class="gs-box"><h3>今週のランキング<small>同じ問題を遊んだ人</small></h3><div class="gs-me"><span>あなた</span><span class="r" id="gsRank">集計中…</span><b>${r.score}</b></div><div class="gs-note" id="gsRankN"></div></div>
-      <div class="gs-stats"><div><small>まちがい</small><b style="color:#ff9b9b">${r.wrong}</b></div><div><small>パス</small><b>${r.pass}</b></div><div><small>平均</small><b>${avg}<span style="font-family:var(--f-jp);font-size:.7rem">秒</span></b></div></div>
-      ${miss.length?`<div class="gs-miss"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
-      <div class="gs-btns"><button class="again" id="gsAgain">もう一度</button><div class="two"><button class="send" id="gsSend">友達に送る</button><button id="gsEnd">おわる</button></div></div>`;
+    const fr2=GC?`<div class="gx-card gx-friend"><h4 style="font-size:12px;color:var(--muted);margin:0">友達との勝負（同じ問題）</h4><div class="v"><span>あなた <b>${r.score}</b></span><span style="color:var(--muted)">VS</span><span>友達 <b>${GC.score}</b></span></div><div style="margin-top:4px;font-size:14px">${r.score>GC.score?'あなたの勝ち！':r.score<GC.score?'友達の勝ち…':'引き分け！'}</div></div>`:'';
+    $('gsBody').innerHTML=`<div class="gx-hd"><span class="gx-tag">${LV[r.lv]} ・ ${r.m==='listen'?'聞いて':'読んで'}4択</span></div>
+      <div class="gx-rib">タイムアップ！</div>
+      <div class="gx-stage c" style="height:140px;margin-top:-8px">${snbHTML({snow:1,rk:['c hi']})}<div class="gx-m c up"><div class="gx-fig" id="gsFig">${figHTML()}</div></div></div>
+      <div class="gx-card gx-score"><b>${r.score}</b><span class="u"> 問 正解</span><br><span class="gx-best${isBest?' new':' no'}">${isBest?(prev?'自己ベスト更新！':'はじめての記録！'):prev?`ベスト ${prev}問`:'つぎは1問めざそう'}</span></div>
+      ${fr2}
+      <div class="gx-row3"><div class="gx-card"><small>まちがい</small><b style="color:var(--bng)">${r.wrong}</b></div><div class="gx-card"><small>パス</small><b>${r.pass}</b></div><div class="gx-card"><small>平均</small><b>${avg}<small style="display:inline">秒</small></b></div></div>
+      <div class="gx-card gx-rank"><h4>今週のランキング</h4><div class="r"><span>あなた</span><b>${r.score}</b><span>問</span><span class="rk2" id="gsRank">集計中…</span></div><p id="gsRankN"></p></div>
+      ${miss.length?`<div class="gx-card gx-miss"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
+      <div class="gx-btns"><button class="gx-btn" id="gsAgain">もう一度</button><div class="gx-two"><button class="gx-btn sub" id="gsSend">友達に送る</button><button class="gx-btn sub" id="gsEnd">おわる</button></div></div>`;
+    later(()=>{const f=$('gsFig');if(f)rvFire(f.querySelector('.mfig'),isBest||r.score>0?'correct':'wrong')},450);
+    if(isBest)later(()=>{const f=$('gsFig');if(f)rvFire(f.querySelector('.mfig'),'correct')},2300);
     $('gsAgain').onclick=()=>{stopAll();start()};
     $('gsEnd').onclick=closePlay;
     $('gsSend').onclick=()=>sendChallenge(r);
@@ -6254,26 +6394,29 @@ header(); setTab(tab); initSync(); initAcct();
     // P6: this week's words drift by in two lanes. Nothing to tap and no sound — waiting is just waiting.
     const seen=new Set(), ws=[];
     for(const q of makeQs(lv,weekSeed(m,lv))){const k=q.en.toLowerCase(); if(seen.has(k))continue; seen.add(k); ws.push(q); if(ws.length>=10)break}
-    const pill=q=>`<span class="gw-w" role="listitem"><b>${esc(q.en)}</b><span>${esc(q.ja)}</span></span>`;
-    const lane=(list,cls)=>{const s=list.map(pill).join('');return `<div class="gw-lane${cls}"><div class="gw-trk">${s}<span aria-hidden="true">${s}</span></div></div>`};
-    gOn.innerHTML=`<div class="go-dots" aria-hidden="true"></div><div class="gw-cone" aria-hidden="true"></div>
-      <div class="go-top"><span>${LV[lv]} ・ オンライン対戦（テスト）</span><button class="go-x" id="goX">やめる</button></div>
-      <div class="gw-stage"><div class="fig">${figHTML(true)}</div><div class="ring" aria-hidden="true"></div></div>
-      <div class="gw-s"><div>対戦相手をさがしています</div><div class="t"><b id="goT" aria-live="off">0:00</b><small>めやす 約10秒</small></div><div class="go-ld" aria-hidden="true"><i></i><i></i><i></i></div></div>
-      <div class="gw-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),' rev')}${lane(ws.slice(5),' rev slow')}</div>
-      <div class="go-foot">今週の${LV[lv]}の単語です。見ているだけで大丈夫</div>
-      <div class="go-foot sm">相手が見つかると、自動で対戦が始まります</div>`;
+    const pill=q=>`<span class="gx-w" role="listitem"><b>${esc(q.en)}</b><span>${esc(q.ja)}</span></span>`;
+    const lane=(list,cls)=>{const s=list.map(pill).join('');return `<div class="gx-lane${cls}"><div class="gx-trk">${s}<span aria-hidden="true" style="display:contents">${s}</span></div></div>`};
+    gOn.innerHTML=`<div class="gx-hd"><span class="gx-tag">${LV[lv]} ・ オンライン対戦（テスト）</span><button class="gx-pill" id="goX">やめる</button></div>
+      <div class="gx-stage" style="height:190px;margin-top:14px">${snbHTML({cl:1})}<div class="gx-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="gx-m me"><div class="gx-fig">${figHTML()}</div></div><div class="gx-qm" aria-hidden="true">？</div></div>
+      <div class="gx-big">対戦相手をさがしています</div>
+      <div style="text-align:center;margin-top:8px"><span class="gx-pill"><b id="goT" aria-live="off">0:00</b>　めやす 約10秒</span></div>
+      <div class="gx-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' r')}</div>
+      <div class="gx-sub" style="margin-top:12px">今週の${LV[lv]}の単語です。見ているだけで大丈夫</div>
+      <div class="gx-sub" style="margin-top:4px">相手が見つかると、自動で対戦が始まります</div>`;
     $('goX').onclick=closePlay;
     const tick=()=>{if(!O||gp.dataset.s!=='wait')return;$('goT').textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
     later(found,5000+Math.random()*4000);
   }
   function found(){if(!O)return; const lv=O.lv, best=G.best[setKey(O.m,lv)]||0;
     gp.dataset.s='found'; gS('up');
-    gOn.innerHTML=`<div class="gf-l" aria-hidden="true"></div><div class="gf-r" aria-hidden="true"></div>
-      <div class="gf-title"><span>対戦相手が決まりました</span></div>
-      <div class="gf-st"><div class="a"><div class="fig">${cpuFig()}</div></div><div class="vs">VS</div><div class="b"><div class="fig">${figHTML()}</div></div></div>
-      <div class="gf-pl"><div><small>相手</small><b>CPU（テスト）</b><span>${LV[lv]}</span></div><div class="me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
-      <div class="gf-cd"><small>まもなく開始</small><b id="gfN" aria-live="assertive">3</b><p>先攻：あなた ・ 持ち時間 各1:00</p></div>`;
+    gOn.innerHTML=`<div class="gx-hd"><span class="gx-tag">${LV[lv]} ・ オンライン対戦（テスト）</span></div>
+      <div class="gx-big">対戦相手が決まりました</div>
+      <div class="gx-stage" style="height:190px;margin-top:14px">${snbHTML({snow:1})}<div class="gx-m op"><span class="gx-bub">よろしく！</span><div class="gx-fig" id="gfOp">${cpuFig()}</div></div>
+        <div class="gx-vs" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 2l11 22 24-8-8 24 22 11-22 11 8 24-24-8-11 22-11-22-24 8 8-24L2 50l22-11-8-24 24 8z" fill="var(--bty)" stroke="var(--fg)" stroke-width="4" stroke-linejoin="round"/></svg><b>VS</b></div>
+        <div class="gx-m me"><div class="gx-fig" id="gfMe">${figHTML()}</div></div></div>
+      <div class="gx-pc"><div class="gx-card op"><small>相手</small><b>CPU（テスト）</b><span>${LV[lv]}</span></div><div class="gx-card me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
+      <div style="margin-top:auto;text-align:center"><div class="gx-sub">まもなく開始</div><div class="gx-cd sm"><span id="gfN" aria-live="assertive">3</span></div><div class="gx-sub" style="margin-top:10px">先攻：あなた ・ 持ち時間 各1:00</div></div>`;
+    later(()=>{for(const id of ['gfOp','gfMe']){const f=$(id);if(f)rvFire(f.querySelector('.mfig'),'hop')}},500);
     let k=3; const step=()=>{if(!O)return;const n=$('gfN');
       if(k>0){n.textContent=k;n.style.animation='none';void n.offsetWidth;n.style.animation='gpop .5s cubic-bezier(.3,1.6,.5,1)';gS('beep');k--;later(step,800)}
       else{gS('go');duel()}};
@@ -6393,12 +6536,19 @@ header(); setTab(tab); initSync(); initAcct();
     later(()=>{if(O!==o)return; gp.classList.remove('last','dng','dng-op','lock'); gOn.classList.remove('turn-op'); gp.dataset.s='dres';
       if(win)gS('best');
       const miss=o.miss.slice(0,4);
-      gOn.innerHTML=`<div class="gf-l" aria-hidden="true"></div><div class="gf-r" aria-hidden="true"></div>
-        <div class="gw-top"><b class="${win?'':'lose'}">${win?'勝ち！':'負け…'}</b><small>${win?'相手の持ち時間がなくなりました':'あなたの持ち時間がなくなりました'}</small></div>
-        <div class="gw-st"><div class="a ${win?'lost':'won'}"><div class="fig">${cpuFig()}</div></div><div class="b ${win?'won':'lost'}"><div class="fig">${figHTML()}</div></div></div>
-        <div class="gf-pl"><div><small>相手（CPU）</small><b>${o.op.s}問 正解</b><span>まちがい ${o.op.ng}</span></div><div class="me"><small>あなた</small><b>${o.me.s}問 正解</b><span>まちがい ${o.me.ng} ・ パス ${o.me.ps}</span></div></div>
-        ${miss.length?`<div class="gs-miss" style="position:relative;margin-top:12px"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
-        <div class="gs-btns" style="position:relative;bottom:auto;margin-top:auto"><button class="again" id="gwAgain">もう一度対戦</button><div class="two" style="grid-template-columns:1fr"><button id="gwEnd">おわる</button></div></div>`;
+      const cs=['#f5c518','#ff9f0a','#7cc4ff','#ff8fb1','#8de0a8'];
+      gOn.innerHTML=`${win?Array.from({length:16},(_,i)=>`<i class="gx-conf" style="left:${(i*23)%100}%;background:${cs[i%5]};animation-delay:-${(i*.37)%5}s;animation-duration:${4+i%3}s"></i>`).join(''):''}
+        <div class="gx-hd"><span class="gx-tag">${LV[o.lv]} ・ オンライン対戦（テスト）</span></div>
+        <div class="gx-rib${win?'':' lose'}">${win?'勝ち！':'負け…'}</div>
+        <div class="gx-sub" style="margin-top:8px">${win?'相手の持ち時間がなくなりました':'あなたの持ち時間がなくなりました'}</div>
+        <div class="gx-stage" style="height:150px;margin-top:10px">${snbHTML({snow:!win,rk:win?['l','r hi']:['l hi','r']})}
+          <div class="gx-m op${win?' sad':' up'}"><div class="gx-fig" id="gwOp">${cpuFig()}</div></div>
+          <div class="gx-m me${win?' up':' sad'}"><span class="gx-bub">${win?'やったー！':'つぎは勝つ！'}</span><div class="gx-fig" id="gwMe">${figHTML()}</div></div></div>
+        <div class="gx-vsr"><div class="gx-card op"><small>相手（CPU）</small><b>${o.op.s}問</b><span>まちがい ${o.op.ng}</span></div><div class="gx-card me"><small>あなた</small><b>${o.me.s}問</b><span>まちがい ${o.me.ng} ・ パス ${o.me.ps}</span></div></div>
+        ${miss.length?`<div class="gx-card gx-miss"><h4>まちがえた・パスした単語</h4>${miss.map(x=>`<div><b>${esc(x.en)}</b><span>${esc(x.ja)}</span></div>`).join('')}</div>`:''}
+        <div class="gx-btns" style="margin-top:auto;padding-top:12px"><button class="gx-btn" id="gwAgain">もう一度対戦</button><button class="gx-btn sub" id="gwEnd">おわる</button></div>`;
+      later(()=>{const w=$(win?'gwMe':'gwOp'),l=$(win?'gwOp':'gwMe');if(w)rvFire(w.querySelector('.mfig'),'correct');if(l)rvFire(l.querySelector('.mfig'),'wrong')},450);
+      if(win){const h=hapN();if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
       $('gwAgain').onclick=()=>{uiClick();startOnline()};
       $('gwEnd').onclick=closePlay;
     },1100)}
