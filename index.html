@@ -653,6 +653,11 @@ body.has-hat .tracklabel{padding-right:80px}
 .seldel>*{position:relative}
 .seldel::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.22);transform:scaleX(0);transform-origin:left;pointer-events:none}
 .seldel.hold::before{transform:scaleX(1);transition:transform .6s linear}
+.lib-item .li-del{flex:0 0 auto;width:42px;height:42px;padding:0;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:var(--red-ink);cursor:pointer}
+#libDel{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:6px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
+#libDel>*{position:relative}
+#libDel::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.22);transform:scaleX(0);transform-origin:left;pointer-events:none}
+#libDel.hold::before{transform:scaleX(1);transition:transform .6s linear}
 @media (prefers-reduced-motion:reduce){.seldel{transition:none}}
 @media (prefers-reduced-motion:reduce){.dk-float{transition:none}}
 #dkPhoto .ph-head{gap:8px}
@@ -4240,17 +4245,22 @@ async function delWords(w,ids){if(!ids.length)return;const set=new Set(ids);
   if(dk)dk.cards=(dk.cards||[]).filter(c=>{if(set.has(c.id)){dropImg(c);return false}return true});else ds.forEach(dropGold);
   ds.forEach(d=>forget(d.id));save();if(SEL.where)selEnd(true);refreshData();delToast(ds)}
 // hold to delete: a trash on a word, or the one trash while picking
-{let H=null,tipAt=0;const HOLD=600;
+{let H=null,tipAt=0,eat=false;const HOLD=600;
   const clear=()=>{if(!H)return;clearTimeout(H.t);H.b.classList.remove('hold');H=null};
-  document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#dkList .ldel,#listbox .ldel,#selDel');if(!b||b.disabled)return;
-    e.preventDefault();clear();tapLight();b.classList.add('hold');
-    H={b,id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{const x=H;H=null;b.classList.remove('hold');if(!b.isConnected)return;
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#dkList .ldel,#listbox .ldel,#selDel,#libList .ldel,#libDel');if(!b||b.disabled)return;
+    e.preventDefault();clear();tapLight();b.classList.add('hold');eat=false;
+    H={b,id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{const x=H;H=null;b.classList.remove('hold');if(!b.isConnected)return;eat=true;
       if(b.id==='selDel'){if(SEL.where)delWords(SEL.where,[...SEL.ids]);return}
+      if(b.id==='libDel'){if(libSel&&libSel.size)libDelete([...libSel]);return}
+      if(b.dataset.ldeck){libDelete([b.dataset.ldeck]);return}
       const row=b.closest('.dk-row2,.item'),w=row.classList.contains('dk-row2')?'dk':'ls';delWords(w,[selId(w,row)])},HOLD)}});
   const up=e=>{if(!H||e.pointerId!==H.id)return;clear();if(Date.now()-tipAt>4000){tipAt=Date.now();toast('<div><strong>長押しで消せます</strong></div>')}};
   document.addEventListener('pointerup',up);document.addEventListener('pointercancel',e=>{if(H&&e.pointerId===H.id)clear()});
   document.addEventListener('pointermove',e=>{if(H&&e.pointerId===H.id&&Math.hypot(e.clientX-H.x,e.clientY-H.y)>12)clear()});
   document.addEventListener('contextmenu',e=>{if(H)e.preventDefault()});
+  // the click that ends a finished hold must not reach what is under the finger now (the next row, or the deck behind it)
+  document.addEventListener('click',e=>{if(eat){eat=false;e.stopPropagation();e.preventDefault()}},true);
+  document.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('.ldel,#selDel,#libDel')))eat=false},true);
   const d=document.createElement('button');d.id='selDel';d.className='seldel';d.tabIndex=-1;d.disabled=true;d.innerHTML=TRASH+'<span></span>';document.body.appendChild(d);selDelSync()}
 // leaving the screen ends picking
 document.addEventListener('click',e=>{if(SEL.where&&e.target.closest&&e.target.closest('.tabs button,.bnav button'))selEnd()},true);
@@ -4593,15 +4603,15 @@ function setLibSel(on){libSel=on?new Set():null;libArm=false;renderLib()}
 function renderLib(){
   const sel=libSel; $('libSel').textContent=sel?'キャンセル':'選択'; $('libSel').hidden=!S.decks.length&&!sel;
   $('libNew').hidden=!!sel; $('libSelBar').hidden=!sel; $('libv').classList.toggle('selmode',!!sel);
-  if(sel){$('libDel').disabled=!sel.size;$('libDel').textContent=libArm?`もう一度押すと${sel.size}個削除`:`削除（${sel.size}）`;$('libAll').textContent=sel.size===S.decks.length?'選択をはずす':'すべて選択'}
+  if(sel){$('libDel').disabled=!sel.size;$('libDel').innerHTML=TRASH+`<span>${sel.size?`${sel.size}個を消す（長押し）`:'消す単語帳を選んでください'}</span>`;$('libAll').textContent=sel.size===S.decks.length?'選択をはずす':'すべて選択'}
   const all=[{id:'gold',name:BUILTIN_NAME,cards:goldCards(),builtin:1},...S.decks.map(d=>({...d,cards:d.cards||[]}))];
   $('libList').innerHTML=all.map(d=>{const n=d.cards.length,k=d.cards.reduce((a,c)=>a+(S.known[c.id]?1:0),0),cur=S.deck===d.id;
     if(sel)return `<div class="lib-item ${d.builtin?'nosel':''} ${sel.has(d.id)?'picked':''}" role="checkbox" aria-checked="${sel.has(d.id)}" tabindex="0" data-pick="${d.builtin?'':d.id}"><span class="li-check" aria-hidden="true"></span><div class="li-main"><b>${esc(d.name||'名前なし')}</b><small>${n}枚${d.builtin?' ・ 消せません':''}</small></div></div>`;
-    return `<div class="lib-item ${cur?'cur':''}" role="button" tabindex="0" data-deck="${d.id}"><span class="li-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span><div class="li-main"><b>${esc(d.name||'名前なし')}</b><small>${n}枚${cur?'<span class="li-cur">勉強中</span>':''}</small><div class="li-bar"><i style="width:${n?k/n*100:0}%"></i></div></div><button class="li-edit" data-edit="${d.id}" aria-label="${esc(d.name||'名前なし')}を編集"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`}).join('');
+    return `<div class="lib-item ${cur?'cur':''}" role="button" tabindex="0" data-deck="${d.id}"><span class="li-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span><div class="li-main"><b>${esc(d.name||'名前なし')}</b><small>${n}枚${cur?'<span class="li-cur">勉強中</span>':''}</small><div class="li-bar"><i style="width:${n?k/n*100:0}%"></i></div></div>${d.builtin?'':`<button class="ldel li-del" data-ldeck="${d.id}" aria-label="${esc(d.name||'名前なし')}を消す（長押し）"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>`}<button class="li-edit" data-edit="${d.id}" aria-label="${esc(d.name||'名前なし')}を編集"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`}).join('');
   if(!sel&&!S.decks.length)$('libList').insertAdjacentHTML('beforeend',`<div class="lib-guide"><b>自分の単語帳を作ろう</b><p>覚えたい単語を、好きな方法で入れられます。</p><div class="lg-btns"><button data-mk="photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>写真から</span><small>教科書やプリントを撮る</small></button><button data-mk="ai"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>AIにおまかせ</span><small>テーマを伝えるだけ</small></button><button data-mk="one"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span>自分で入力</span><small>1語ずつ入れる</small></button></div></div>`);
   $('libList').querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{openDeckEdit('new');setDm(b.dataset.mk)});
   $('libList').querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{const id=el.dataset.pick;if(!id)return;sel.has(id)?sel.delete(id):sel.add(id);libArm=false;renderLib()});
-  $('libList').querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{const ed=e.target.closest('[data-edit]');if(ed){e.stopPropagation();openDeckEdit(ed.dataset.edit);return}selectDeck(el.dataset.deck);goHome()});
+  $('libList').querySelectorAll('[data-deck]').forEach(el=>el.onclick=e=>{if(e.target.closest('.ldel'))return;const ed=e.target.closest('[data-edit]');if(ed){e.stopPropagation();openDeckEdit(ed.dataset.edit);return}selectDeck(el.dataset.deck);goHome()});
 }
 function closeOpt(){}
 // ---- ask the parrot (Gemini via Cloudflare Worker)
@@ -6525,10 +6535,14 @@ $('pmClose').onclick=closePrem;document.querySelectorAll('.pm-plan').forEach(b=>
 const pmSoon=()=>toast('<div><strong>プレミアムはアプリ版で始められるようになります</strong><span>もう少し待っていてね</span></div>');$('pmGo').onclick=pmSoon;$('pmRestore').onclick=pmSoon;
 $('libSel').onclick=()=>setLibSel(!libSel);
 $('libAll').onclick=()=>{if(libSel.size===S.decks.length)libSel.clear();else S.decks.forEach(d=>libSel.add(d.id));libArm=false;renderLib()};
-$('libDel').onclick=()=>{if(!libSel||!libSel.size)return; if(!libArm){libArm=true;renderLib();return}
-  const n=libSel.size; for(const dk of S.decks.filter(d=>libSel.has(d.id)))for(const c of dk.cards||[]){dropImg(c);delete S.known[c.id];delete S.miss[c.id];S.rv&&delete S.rv[c.id]}
-  const gone=libSel.has(S.deck); S.decks=S.decks.filter(d=>!libSel.has(d.id)); save(); if(gone)selectDeck('gold'); renderDeckBar();
-  setLibSel(false); toast(`<div><strong>${n}個の単語帳を削除しました</strong></div>`)};
+// delete decks (held trash on one deck, or the held 「◯個を消す」 while picking): they fold away with a firm buzz
+async function libDelete(ids){const set=new Set(ids.filter(id=>id!=='gold'));if(!set.size)return;
+  const hap=hapN();if(hap&&$('vib').value==='on')hap('impact',{style:'HEAVY'});
+  await rowsOut([...$('libList').querySelectorAll('.lib-item')].filter(r=>set.has(r.dataset.deck||r.dataset.pick)));
+  const ds=S.decks.filter(d=>set.has(d.id));for(const dk of ds)for(const c of dk.cards||[]){dropImg(c);forget(c.id)}
+  const gone=set.has(S.deck); S.decks=S.decks.filter(d=>!set.has(d.id)); save(); if(gone)selectDeck('gold'); renderDeckBar();
+  if(libSel)setLibSel(false);else renderLib();
+  toast(`<div><strong>${ds.length===1?`「${esc(ds[0].name||'名前なし').slice(0,30)}」を消しました`:`${ds.length}個の単語帳を消しました`}</strong></div>`)}
 $('libNew').onclick=()=>openDeckEdit('new');
 
 $('dkName').onchange=()=>{if(dkId==='gold')return;if(dkDraft&&dkDraft.id===dkId){commitDraft();return}const dk=deckOf(dkId);if(dk){dk.name=$('dkName').value.trim();save()}};
