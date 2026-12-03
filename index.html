@@ -4091,7 +4091,9 @@ function renderPrem(){document.querySelectorAll('.pm-plan').forEach(b=>b.setAttr
 function navOn(id){for(const b of document.querySelectorAll('.bnav button'))b.classList.toggle('on',b.id===id)}
 function closeNavViews(){if(typeof snSel!=='undefined'&&snSel){snSel=null;const sh=$('snSheet');sh.classList.remove('open');sh.setAttribute('aria-hidden','true')}libSel=null;libArm=false;for(const id of ['libv','shopnv','gamev']){const v=$(id);v.classList.remove('open');v.setAttribute('aria-hidden','true')} document.body.classList.remove('sv-lock')}
 function openNavView(id){if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();const v=$(id);v.classList.add('open');v.setAttribute('aria-hidden','false');v.scrollTop=0;document.body.classList.add('sv-lock')}
-function goHome(){if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();navOn('navHome');scrollTo({top:0,behavior:'smooth'})}
+function goHome(){const here=$('navHome').classList.contains('on')&&!document.querySelector('.navv.open,#libv.open,#deckv.open,#shopnv.open,#gamev.open,#setv.open');
+  if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();navOn('navHome');scrollTo({top:0,behavior:'smooth'});
+  if(here&&typeof tab!=='undefined'&&tab!=='card')setTab('card')}   // already on home: back to the cards
 function setLibSel(on){libSel=on?new Set():null;libArm=false;renderLib()}
 function renderLib(){
   const sel=libSel; $('libSel').textContent=sel?'キャンセル':'選択'; $('libSel').hidden=!S.decks.length&&!sel;
@@ -4364,7 +4366,7 @@ function streakShow(){
     // landing on the top fills the core, and the flame lights from its centre with a burst
     charge(100,320);
     await wait(280); if(!run.alive)return;
-    humOff(); {const h=hapN(); if(h&&$('vib').value==='on')h('notification',{type:'SUCCESS'})}
+    humOff(); {const h=hapN(); if(h&&$('vib').value==='on'){h('impact',{style:'HEAVY'});setTimeout(()=>h('notification',{type:'SUCCESS'}),90);setTimeout(()=>h('impact',{style:'HEAVY'}),260)}}
     if(fl.ignite){fl.ignite.fire(); fl.lit.value=true} else fbox.classList.add('nofx');
     fire('wave');   // Mimo waves (standing still) as the flame lights
     A(q('.stk-glow'),[{opacity:0,transform:'scale(1)'},{opacity:1,transform:'scale(22)',offset:.45},{opacity:0,transform:'scale(34)'}],{duration:760,easing:'ease-out'});
@@ -6541,7 +6543,8 @@ header(); setTab(tab); initSync(); initAcct();
     if(!t){b.className='bt-bub';return}b.className='bt-bub'+(cls?' '+cls:'');b.textContent=t;void b.offsetWidth;b.classList.add('on');
     if(ms)b._t=setTimeout(()=>{b.classList.remove('on')},ms)}
   function dStamp(w,t){const short=[...t].length<=2;dBub(w,t,'emo'+(short?' big':''),2400);
-    const m=$(w==='me'?'gdMm':'gdMo');rvFire(m.querySelector('.mfig'),t==='👍'?'wave':t==='🔥'?'hopUp':'tap');if(t==='🔥'){m.classList.remove('jump');void m.offsetWidth;m.classList.add('jump');later(()=>m.classList.remove('jump'),850)}tapLight()}   // 👍 waves, 🔥 jumps with both arms floating up
+    const m=$(w==='me'?'gdMm':'gdMo');rvFire(m.querySelector('.mfig'),t==='👍'?'wave':t==='🔥'?'correct':'tap');   // 👍 waves, 🔥 the right-answer move
+    tapLight()}   // 👍 waves, 🔥 jumps with both arms floating up
   function dLoop(){if(!O||O.dead)return; const now=performance.now(),dt=now-O.t; O.t=now;
     if(!O.paused){const s=O[O.turn]; s.left-=dt;
       if(s.left>10000){const sec=Math.ceil(s.left/1000);if(sec!==O.lastSec){O.lastSec=sec;gS(sec%2?'tick':'tock')}}
