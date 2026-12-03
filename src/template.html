@@ -6526,11 +6526,13 @@ header(); setTab(tab); initSync(); initAcct();
       // the timer fades in exactly where the coin stopped; the game starts
       const ck=$('gdCk');if(ck)ck.classList.remove('waitc');fc.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=()=>fc.remove();
       later(()=>bt&&bt.classList.remove('enter'),900);
-      if(!O||O.ended)return; gS('go');cdHap(true);O.shown=first;dTurn(first);O.t=performance.now();dLoop()};
+      if(!O||O.ended)return; gS('go');if(first==='me')myTurnBuzz();else cdHap(true);O.shown=first;dTurn(first);O.t=performance.now();dLoop()};
     requestAnimationFrame(fly)}
   function duel(){found()}
   const dq=()=>{if(O.i>=O.qs.length)O.qs=O.qs.concat(makeQs(O.lv,O.seed+O.i));return O.qs[O.i]};
   const hapI=st=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:st})};
+  // your turn: a real phone buzz (ブー), not a tap
+  const myTurnBuzz=()=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('vibrate',{duration:400})};
   // a ミーモ's bubble: what it says about the game (turn, mistake), or a stamp
   function dBub(w,t,cls,ms){const b=$(w==='me'?'gdBm':'gdBo');if(!b)return;clearTimeout(b._t);
     if(!t){b.className='bt-bub';return}b.className='bt-bub'+(cls?' '+cls:'');b.textContent=t;void b.offsetWidth;b.classList.add('on');
@@ -6557,7 +6559,7 @@ header(); setTab(tab); initSync(); initAcct();
     // the centre timer turns over like a coin toward the next player; their number shows once it is edge-on
     const ck=$('gdCk');
     if(O.shown!==O.turn){if(O.shown!=null&&!O.flipping){O.flipping=true;const me=O.turn==='me';ck.classList.remove('flipL','flipR');void ck.offsetWidth;ck.classList.add(me?'flipR':'flipL');
-        later(()=>{if(!O)return;O.shown=O.turn;O.flipping=false;if(me){hapI('HEAVY');later(()=>hapI('HEAVY'),120)}else hapI('LIGHT')},230);later(()=>ck&&ck.classList.remove('flipL','flipR'),520)}
+        later(()=>{if(!O)return;O.shown=O.turn;O.flipping=false;if(me)myTurnBuzz();else hapI('LIGHT')},230);later(()=>ck&&ck.classList.remove('flipL','flipR'),520)}
       else if(O.shown==null)O.shown=O.turn}
     if(!O.flipping){$('gdBig').textContent=Math.max(0,Math.ceil(O[O.shown].left/1000));$('gdWho').textContent=O.shown==='me'?'あなたの番':'相手の番';ck.classList.toggle('show-op',O.shown==='op')}}
   // a hit: the gauge drops now and its red trail follows a moment later
