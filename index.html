@@ -3009,6 +3009,71 @@ html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:
 .gamev .gm-b .gm-start{margin:4px 0 0;height:64px;flex:none}
 @media (max-height:700px){.gm-b .gm-seg2 button{height:38px}.gm-b .gm-st,.gamev .gm-b .gm-recb{height:38px}.gamev .gm-b .gm-start{height:56px}.gm-b .gm-panel{padding-top:14px;gap:6px}}
 @media (max-height:600px){.gm-b .gm-lvh{display:none}}
+/* ===== play: the lobby's snowy stage flies into the next screen, and back on やめる ===== */
+.gplay.fly{background:transparent!important}
+.gplay.fly .gp-beam,.gplay.fly .g-edge{display:none}
+.fly-st{position:fixed!important;margin:0!important;z-index:6;box-sizing:border-box}
+#gamev.flyup{z-index:95!important;background:transparent!important;pointer-events:none}
+#gamev.flyup .gm-hero{visibility:hidden}
+.bnav.flyup{z-index:96!important}
+/* solo: the words wait under grey bars while the timer coin counts 3・2・1 */
+.gx-coin .cdr{position:absolute;left:-8px;top:-8px;width:calc(100% + 16px);height:calc(100% + 16px);transform:rotate(-90deg);pointer-events:none;opacity:0;transition:opacity .2s}
+.gx-coin .cdr circle{fill:none;stroke:#f5c518;stroke-width:6;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289}
+.gplay.cd .gx-coin .cdr{opacity:1}
+.gx-coin .pop{display:inline-block;animation:gxcdpop .42s cubic-bezier(.22,1,.36,1)}
+@keyframes gxcdpop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.gx-coin.cturn{animation:gxcointurn .48s cubic-bezier(.4,0,.2,1)}
+@keyframes gxcointurn{0%{transform:none}50%{transform:scaleX(.06)}100%{transform:none}}
+.gp-hb{display:block;height:12px;border-radius:6px;background:var(--btl,#dcd8e6)}
+#gpQ .gp-hb{width:170px;margin:10px auto 8px}
+.gplay.cd #gpOpts button{pointer-events:none}
+.gplay.cd #gpOpts .k{opacity:.5}
+.gplay.cd #gpPass{pointer-events:none;opacity:.6}
+/* the waiting screens: one short line, the rules as plain text, やめる at the bottom */
+.bt.srch .srch-low{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0;margin-top:12px}
+.bt.srch .gx-lanes{margin-top:0}
+.bt.srch .gx-w{padding:9px 15px;font-size:14px}
+.bt.srch .gx-w span{font-size:13px}
+.bt.srch .gx-sub{font-size:13px}
+.gx-rules small{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 2px 10px}
+.gx-rules small::after{content:"";flex:1;height:1px;background:var(--btl)}
+.gx-rules div{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:0 4px}
+.gx-rules span{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.gx-rules i{flex:none;width:20px;text-align:center;font-style:normal;font-size:15px;filter:grayscale(1);opacity:.75}
+.gx-rules b{color:#e8590c;font-weight:800}
+.gx-quit{flex:none;height:52px;border-radius:16px;background:var(--surface);border:2px solid var(--btl);border-bottom-width:5px;font:inherit;font-size:16px;color:var(--muted);cursor:pointer}
+.gx-quit:active{transform:translateY(3px);border-bottom-width:2px}
+.gx-code{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;background:var(--surface);border:2px solid var(--btl);border-bottom-width:5px}
+.gx-code small{writing-mode:vertical-rl;font-size:11px;color:var(--muted);letter-spacing:.2em}
+.gx-code .dg{flex:1;display:flex;justify-content:center;gap:8px}
+.gx-code .dg b{width:48px;height:58px;border-radius:14px;background:var(--bg);border:2px solid var(--btl);display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:30px;color:var(--fg)}
+.gx-code button{width:44px;height:44px;border-radius:14px;border:2px solid var(--btl);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0}
+/* friend: make a code or enter one */
+.fs-scrim{position:fixed;inset:0;z-index:200;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}
+.fs-scrim.on{opacity:.25;pointer-events:auto}
+.fs-sh{position:fixed;left:0;right:0;bottom:0;z-index:201;background:var(--surface);color:var(--fg);border-radius:28px 28px 0 0;padding:12px 18px calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateY(105%);transition:transform .45s cubic-bezier(.32,.72,0,1);touch-action:none;font-family:var(--f-jp);box-shadow:0 -8px 30px rgba(0,0,0,.12)}
+.fs-sh.on{transform:none}
+.fs-sh .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.fs-sh h3{margin:0 0 4px;font-size:1.15rem;font-weight:900;text-align:center}
+.fs-sh p.s{margin:0 0 14px;text-align:center;font-size:.82rem;color:var(--muted);font-weight:700}
+.fs-sh .opt{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;margin-bottom:10px;border-radius:20px;background:var(--surface);border:2px solid var(--line);border-bottom-width:5px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.fs-sh .opt:active{transform:translateY(3px);border-bottom-width:2px}
+.fs-sh .opt .ic{flex:none;width:50px;height:50px;border-radius:15px;display:grid;place-items:center;font-size:1.4rem}
+.fs-sh .opt b{display:block;font-size:1.05rem;font-weight:900}
+.fs-sh .opt small{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-top:2px;line-height:1.45}
+.fs-sh .opt.mk .ic{background:#fff1bf}.fs-sh .opt.in .ic{background:#dcefff}
+html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .ic{background:#1c3044}
+.fs-sh .x{position:absolute;right:12px;top:10px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:1.1rem;cursor:pointer}
+.fs-sh .pB{display:none}.fs-sh.join .pA{display:none}.fs-sh.join .pB{display:block}
+.fs-sh .boxes{display:flex;justify-content:center;gap:10px;margin:6px 0 14px}
+.fs-sh .boxes b{width:56px;height:66px;border-radius:16px;background:var(--bg);border:2px solid var(--line);display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:2rem;transition:border-color .15s}
+.fs-sh .boxes b.cur{border-color:#f5c518}
+.fs-sh .boxes b.fill{animation:fsbx .25s cubic-bezier(.22,1,.36,1)}
+@keyframes fsbx{50%{transform:scale(1.08)}}
+.fs-sh .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fs-sh .kp button{height:52px;border-radius:14px;background:var(--bg);border:0;font-family:var(--f);font-weight:900;font-size:1.4rem;color:var(--fg);cursor:pointer}
+.fs-sh .kp button:active{background:var(--line)}
+.fs-sh .kp .del{font-family:var(--f-jp);font-weight:800;font-size:.9rem}
 </style>
 
 <div class="rotate-msg" aria-live="polite">
@@ -3325,6 +3390,20 @@ html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:
     </div>
     <div class="gm-rec" id="gmRec" hidden><div class="gm-recp" role="dialog" aria-modal="true" aria-labelledby="gmRecT"><div class="gm-rech"><b id="gmRecT">記録</b><button id="gmRecX" aria-label="閉じる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="gmRecBody"></div></div></div>
   </div>
+  <div class="fs-scrim" id="fsScrim"></div>
+  <div class="fs-sh" id="fsSh" role="dialog" aria-modal="true" aria-label="友達と対戦">
+    <div class="grab" aria-hidden="true"></div><button class="x" id="fsX" aria-label="閉じる">✕</button>
+    <div class="pA">
+      <h3>友達と対戦</h3><p class="s">合言葉で、2人だけの対戦ができます</p>
+      <button class="opt mk" id="fsMake"><span class="ic" aria-hidden="true">🏠</span><span><b>合言葉を作る</b><small>先に入って待ちます。出てきた合言葉を友達に教えてね</small></span></button>
+      <button class="opt in" id="fsJoin"><span class="ic" aria-hidden="true">🔑</span><span><b>合言葉を入れる</b><small>友達から聞いた4けたの合言葉で入ります</small></span></button>
+    </div>
+    <div class="pB">
+      <h3>合言葉を入れる</h3><p class="s">友達の画面に出ている4けたの数字</p>
+      <div class="boxes" id="fsBoxes" aria-live="polite"><b class="cur"></b><b></b><b></b><b></b></div>
+      <div class="kp" id="fsKp"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><span></span><button>0</button><button class="del" aria-label="1文字けす">けす</button></div>
+    </div>
+  </div>
 </section>
 
 <div class="gplay nl" id="gplay" data-s="ready" role="dialog" aria-modal="true" aria-label="ミーモ・タイムアタック">
@@ -3338,7 +3417,7 @@ html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:
   </div>
   <div class="gscr g-play">
     <div class="gx-hd"><button class="bt-x" id="gpQuit" aria-label="やめる"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="gx-tag" id="gpTag">中級 ・ 今週の問題</span><span class="gx-pill">正解<b id="gpScore">0</b></span></div>
-    <div class="gx-tw"><div class="gx-g" id="gpMeter" aria-hidden="true"><i class="fl"></i></div><div class="gx-coin"><b id="gpTime">60</b></div><span class="gx-minus" id="gpMinus">−2</span></div>
+    <div class="gx-tw"><div class="gx-g" id="gpMeter" aria-hidden="true"><i class="fl"></i></div><div class="gx-coin"><svg class="cdr" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg><b id="gpTime">60</b></div><span class="gx-minus" id="gpMinus">−2</span></div>
     <div class="gx-stage c" style="height:118px;margin-top:10px"><div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk c"></i></div><div class="gx-m c"><span class="gx-bub" id="gpBub">がんばろ！</span><div class="gx-fig" id="gpFig"></div></div></div>
     <div class="gx-q gp-panel"><small id="gpAsk">意味は？</small><div id="gpQ"></div><div class="gp-stamp" id="gpStamp"><span>パス −3</span></div></div>
     <div class="gx-chw"><div class="bt-ch" id="gpOpts"></div></div>
@@ -6543,7 +6622,7 @@ header(); setTab(tab); initSync(); initAcct();
     retroWords(m,lv); requestAnimationFrame(()=>{placeWords();startRetro()});
     $('gmChal').hidden=!GC; if(GC)$('gmChal').innerHTML=`友達の記録 <b>${GC.score}問</b> に挑戦！ <button id="gmChalX" style="margin-left:6px;border:0;background:none;color:#8f8670;font:inherit;text-decoration:underline;cursor:pointer">やめる</button>`;
     if(GC)$('gmChalX').onclick=()=>{GC=null;renderTop()};
-    $('gmFig').innerHTML=figHTML();
+    {const h=figHTML();if($('gmFig').dataset.h!==h){$('gmFig').dataset.h=h;$('gmFig').innerHTML=h}}
     $('gmStart').textContent='プレイ';
   }
   window.renderGameTop=renderTop;
@@ -6616,18 +6695,120 @@ header(); setTab(tab); initSync(); initAcct();
   // the 3-2-1 before a game: a firm tap on each number, a heavier one as it starts
   const cdHap=go=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:go?'HEAVY':'MEDIUM'})};
   function stopAll(){timers.forEach(clearTimeout);timers=[];if(R&&R.raf)cancelAnimationFrame(R.raf);try{speechSynthesis.cancel()}catch(e){}}
+  // ---- play: the lobby's snowy stage flies into the next screen's stage (and back on やめる) ----
+  const FLYE='cubic-bezier(.32,.72,0,1)', rmq=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lobby=()=>{const v=$('gamev');return {v,hero:v.querySelector('.gm-hero'),panel:v.querySelector('.gm-panel'),fig:v.querySelector('.gm-figw'),rk:v.querySelector('.gm-hero .snb .rk'),
+    late:[v.querySelector('.gm-bar'),$('gmHang')],nav:document.querySelector('.bnav'),layers:[...v.querySelectorAll('.gm-hero .snb .f1,.gm-hero .snb .f2,.gm-hero .snb .nr')]}};
+  // lift the stage out of the layout (a placeholder keeps the rest in place) and pin it at a rectangle
+  function pin(st,r){const cs=getComputedStyle(st),ph=document.createElement('div');ph.className='fly-ph';
+    ph.style.cssText=`flex:none;height:${st.offsetHeight}px;margin:${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`;st.before(ph);
+    st.classList.add('fly-st');place(st,r);return ph}
+  const place=(st,r)=>Object.assign(st.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+  const unpin=(st,ph)=>{st.classList.remove('fly-st');['left','top','width','height','borderRadius','borderColor'].forEach(k=>st.style[k]='');ph&&ph.remove()};
+  // offsets that put a box (Mimo, rock) over the lobby's one, measured while the stage sits at the lobby size
+  const over=(el,to,origin)=>{const a=el.getBoundingClientRect(),sx=to.width/a.width,sy=to.height/a.height;
+    return origin==='bottom'?`translate(${(to.left+to.width/2)-(a.left+a.width/2)}px,${to.bottom-a.bottom}px) scale(${sx})`
+      :`translate(${(to.left+to.width/2)-(a.left+a.width/2)}px,${to.top-a.top}px) scale(${sx},${sy})`};
+  async function flyIn(st,fb,rk,layers,parts){
+    const L=lobby(); if(rmq()||!st||!L.hero||!L.hero.offsetWidth)return;
+    const H=L.hero.getBoundingClientRect(), T=st.getBoundingClientRect(), LF=L.fig.getBoundingClientRect(), LR=L.rk.getBoundingClientRect();
+    const cs=getComputedStyle(st), rad=cs.borderTopLeftRadius, bc=cs.borderTopColor;
+    gp.classList.add('fly'); L.v.classList.add('flyup'); L.nav&&L.nav.classList.add('flyup');
+    const ph=pin(st,H); st.style.borderColor='transparent'; st.style.borderRadius='0px';
+    const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top');
+    const D=720, A=[], go=(el,k,o)=>{if(!el)return;const a=el.animate(k,{duration:D,easing:FLYE,fill:'both',...o});A.push(a);return a.finished};
+    go(fb,[{transform:fT,transformOrigin:'50% 100%'},{transform:'none',transformOrigin:'50% 100%'}]);
+    go(rk,[{transform:rT,transformOrigin:'50% 0'},{transform:'none',transformOrigin:'50% 0'}]);
+    // mountains: from the lobby's heights to the stage's own
+    (layers||[]).forEach((l,i)=>{const lb=L.layers[i];if(!lb)return;go(l,[{height:lb.offsetHeight+'px'},{height:getComputedStyle(l).height}])});
+    go(L.panel,[{transform:'none'},{transform:'translateY(110%)'}],{duration:400,easing:'cubic-bezier(.4,0,1,1)'});
+    go(L.nav,[{transform:'none'},{transform:'translateY(160%)'}],{duration:360,easing:'cubic-bezier(.4,0,1,1)'});
+    L.late.forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:180,easing:'linear'}));
+    (parts||[]).forEach((p,i)=>p.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:440,delay:180+i*55,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+    await go(st,[{left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'},
+                 {left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc}]);
+    A.forEach(a=>a.cancel()); unpin(st,ph); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
+  }
+  // やめる on a waiting screen: the stage grows back into the lobby, the panel and menu rise over it, the title fades in on the way
+  async function flyBack(st,fb,rk,layers){
+    const L=lobby(); if(rmq()||!st||!L.hero){closePlay();return}
+    const T=st.getBoundingClientRect(), cs=getComputedStyle(st), rad=cs.borderTopLeftRadius, bc=cs.borderTopColor;
+    stopAll(); O=null;
+    const H=L.hero.getBoundingClientRect(), LF=L.fig.getBoundingClientRect(), LR=L.rk.getBoundingClientRect();
+    gp.classList.add('fly'); L.v.classList.add('flyup'); L.nav&&L.nav.classList.add('flyup');
+    const bt=st.closest('.bt'); if(bt)[...bt.children].forEach(c=>{if(!c.contains(st))c.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'})});
+    if(bt)bt.querySelectorAll('.srch-low>*').forEach(c=>c.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}));
+    // measure where the Mimo and rock land at the lobby size, then start from the card
+    const ph=pin(st,H); const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top'); const lh=(layers||[]).map((l,i)=>L.layers[i]?L.layers[i].offsetHeight:0);
+    place(st,T);
+    const D=640, A=[], go=(el,k,o)=>{if(!el)return;const a=el.animate(k,{duration:D,easing:FLYE,fill:'both',...o});A.push(a);return a.finished};
+    go(fb,[{transform:'none',transformOrigin:'50% 100%'},{transform:fT,transformOrigin:'50% 100%'}]);
+    go(rk,[{transform:'none',transformOrigin:'50% 0'},{transform:rT,transformOrigin:'50% 0'}]);
+    (layers||[]).forEach((l,i)=>{if(lh[i])go(l,[{height:getComputedStyle(l).height},{height:lh[i]+'px'}])});
+    go(L.panel,[{transform:'translateY(110%)'},{transform:'none'}],{duration:560,delay:140});
+    go(L.nav,[{transform:'translateY(160%)'},{transform:'none'}],{duration:560,delay:160});
+    L.late.forEach(e=>go(e,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:340,delay:300,easing:'ease-out'}));
+    await go(st,[{left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc},
+                 {left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'}]);
+    closePlay(); unpin(st,ph); A.forEach(a=>a.cancel()); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
+  }
+  const flyLayers=st=>[...st.querySelectorAll('.f1,.f2,.nr')];
+  function playSolo(){tapPon();start(true)}
+  function playOnline(mode,code){tapPon();startOnline(mode,code,true)}
+
+  // ---- 友達と: make a code (and wait), or enter a friend's code ----
+  const fsSh=$('fsSh'), fsScr=$('fsScrim'); let fsCode=[];
+  document.body.appendChild(fsScr); document.body.appendChild(fsSh);   // above the bottom menu
+  function openFS(){tapLight();fsSh.classList.remove('join');fsSh.style.transform='';fsSh.classList.add('on');fsScr.classList.add('on')}
+  function closeFS(){fsSh.classList.remove('on');fsScr.classList.remove('on')}
+  const fsDraw=()=>[...$('fsBoxes').children].forEach((b,i)=>{b.textContent=fsCode[i]||'';b.classList.toggle('cur',i===fsCode.length);b.classList.toggle('fill',i===fsCode.length-1)});
+  $('fsX').onclick=closeFS; fsScr.onclick=closeFS;
+  $('fsMake').onclick=()=>{closeFS();setTimeout(()=>playOnline('host'),260)};
+  $('fsJoin').onclick=()=>{tapLight();fsCode=[];fsDraw();fsSh.classList.add('join')};
+  $('fsKp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tapLight();
+    if(b.classList.contains('del')){fsCode.pop();fsDraw();return}
+    if(fsCode.length>=4)return;fsCode.push(b.textContent);fsDraw();
+    if(fsCode.length===4){const c=fsCode.join('');setTimeout(()=>{closeFS();setTimeout(()=>playOnline('join',c),260)},350)}});
+  // the sheet follows the finger down; a flick or a long pull closes it
+  (function(){let d=null;
+    fsSh.addEventListener('pointerdown',e=>{if(e.target.closest('.kp button,.x,.opt'))return;d={y0:e.clientY,y:0,id:e.pointerId,h:[[e.clientY,performance.now()]],on:false}});
+    addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;let dy=e.clientY-d.y0;
+      if(!d.on){if(Math.abs(dy)<8)return;d.on=true;fsSh.style.transition='none';try{fsSh.setPointerCapture(e.pointerId)}catch(_){}}
+      const hh=fsSh.offsetHeight; if(dy<0)dy=-(-dy*.55*hh)/(hh+.55*-dy);
+      d.y=dy;fsSh.style.transform=`translateY(${dy}px)`;fsScr.style.opacity=.25*Math.max(0,1-dy/hh);
+      d.h.push([e.clientY,performance.now()]);if(d.h.length>6)d.h.shift()},{passive:true});
+    const end=e=>{if(!d||e.pointerId!==d.id)return;const x=d;d=null;if(!x.on)return;
+      const now=performance.now(),[hy,ht]=x.h.find(([,t])=>now-t<=100)||x.h[0],v=(e.clientY-hy)/Math.max(.016,(now-ht)/1000);
+      const shut=x.y+(v/1000)*.99/(1-.99)>fsSh.offsetHeight*.4;
+      fsSh.style.transition='';fsScr.style.opacity='';fsSh.style.transform='';if(shut)closeFS()};
+    addEventListener('pointerup',end);addEventListener('pointercancel',end)})();
   function closePlay(){stopAll();R=null;onStop();gp.classList.remove('open','last','lock');document.body.classList.remove('sv-lock');renderTop();if($('gamev').classList.contains('open'))document.body.classList.add('sv-lock')}
-  function start(){
+  function start(fly){
     const m=curMode(),lv=curLv(),seed=GC?GC.seed:weekSeed(m,lv);
-    R={m,lv,seed,key:setKey(m,lv),qs:makeQs(lv,seed),i:0,score:0,wrong:0,pass:0,miss:[],log:[],streak:0,left:TOTAL,lastSec:61,lastHalf:0,lock:false,t:0,times:[]};
-    gp.classList.remove('last','lock'); gp.classList.add('open'); gp.dataset.s='ready'; document.body.classList.add('sv-lock');
-    $('grTag').textContent=`${LV[lv]} ・ ${m==='listen'?'聞いて':'読んで'}4択`; $('grFig').innerHTML=figHTML(); $('gpFig').innerHTML=figHTML();
+    R={m,lv,seed,key:setKey(m,lv),qs:makeQs(lv,seed),i:0,score:0,wrong:0,pass:0,miss:[],log:[],streak:0,left:TOTAL,lastSec:61,lastHalf:0,lock:true,t:0,times:[]};
+    gp.classList.remove('last','lock'); gp.classList.add('open','cd'); gp.dataset.s='play'; document.body.classList.add('sv-lock');
+    $('gpFig').innerHTML=figHTML(); $('gpScore').textContent='0';
     $('gpTag').textContent=`${LV[lv]} ・ ${GC?'友達と同じ問題':'今週の問題'}`;
-    
-    const n=$('grNum'); let k=3;
-    const step=()=>{if(!R)return; if(k>0){n.textContent=k;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');gS('beep');cdHap(false);k--;later(step,700)}
-      else{gS('go');cdHap(true);gp.dataset.s='play';$('gpBub').textContent='がんばろ！';showQ();R.t=performance.now();loop()}};
-    step();
+    drawClock(); $('gpTime').textContent='3'; $('gpBub').textContent='いくよー！';
+    // the question and the four choices wait under grey bars (like the review's hidden words)
+    $('gpAsk').textContent=m==='listen'?'聞こえた単語の意味は？':'意味は？'; $('gpQ').innerHTML='<i class="gp-hb" aria-hidden="true"></i>';
+    $('gpOpts').innerHTML=[52,42,60,38].map((w,k)=>`<button disabled aria-hidden="true"><span class="k">${'ABCD'[k]}</span><i class="gp-hb" style="width:${w}%"></i></button>`).join('');
+    const coin=document.querySelector('#gplay .gx-coin'), ring=coin.querySelector('circle'); coin.classList.remove('cturn');
+    const st=document.querySelector('#gplay .g-play .gx-stage'), g=document.querySelector('#gplay .g-play');
+    const parts=[g.querySelector('.gx-hd'),g.querySelector('.gx-tw'),g.querySelector('.gx-q'),...$('gpOpts').children,$('gpPass')];
+    const count=()=>{if(!R)return; rvFire($('gpFig').querySelector('.mfig'),'hello'); let k=3;
+      const step=()=>{if(!R)return;
+        if(k>0){$('gpTime').innerHTML=`<span class="pop">${k}</span>`;gS('beep');cdHap(false);
+          ring.style.transition='none';ring.style.strokeDashoffset=289;void ring.getBoundingClientRect();ring.style.transition='stroke-dashoffset .8s linear';ring.style.strokeDashoffset=0;
+          k--;later(step,820)}
+        else{gS('go');cdHap(true);coin.classList.add('cturn');later(()=>coin.classList.remove('cturn'),520);
+          later(()=>{if(!R)return;gp.classList.remove('cd');ring.style.transition='none';ring.style.strokeDashoffset=289;
+            showQ();$('gpBub').textContent='がんばろ！';rvFire($('gpFig').querySelector('.mfig'),'cheer');
+            if(!rmq()){const w=$('gpQ').firstElementChild;w&&w.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.22,1,.36,1)'});
+              [...$('gpOpts').children].forEach((b,i)=>b.animate([{opacity:0,transform:'translateX(-6px)'},{opacity:1,transform:'none'}],{duration:280,delay:50+i*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}))}
+            R.t=performance.now();drawClock();loop()},240)}};
+      step()};
+    if(fly){flyIn(st,$('gpFig'),st.querySelector('.rk'),[],parts).then(()=>later(count,380))}else later(count,300);
   }
   function loop(){if(!R)return; const now=performance.now(),dt=now-R.t; R.t=now; R.left-=dt; drawClock();
     if(R.left<=0){finish();return}
@@ -6710,7 +6891,7 @@ header(); setTab(tab); initSync(); initAcct();
     try{await navigator.clipboard.writeText(text+' '+url);toast('<div><strong>挑戦状のリンクをコピーしました</strong><span>友達に送ると、同じ問題で勝負できます</span></div>')}
     catch(e){toast('<div><strong>リンクをコピーできませんでした</strong><span>'+esc(url)+'</span></div>')}
   }
-  $('gmStart').onclick=()=>{uiClick();if(whoNow()==='online')startOnline();else start()};
+  $('gmStart').onclick=()=>{uiClick();const w=whoNow();if(w==='online')playOnline('online');else if(w==='friend'&&!GC)openFS();else playSolo()};
   $('gpQuit').onclick=closePlay;
   $('gpPass').onclick=pass;
   document.addEventListener('keydown',e=>{if(!gp.classList.contains('open'))return;
@@ -6724,44 +6905,58 @@ header(); setTab(tab); initSync(); initAcct();
   const xSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   function onStop(){if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
   function oOpen(){stopAll();R=null;onStop();gp.classList.remove('last','lock','hit');gp.classList.add('open');document.body.classList.add('sv-lock')}
-  function startOnline(){
+  function startOnline(mode,code,fly){
+    mode=mode||'online';
     oOpen(); const m=G.mode,lv=G.lv;
-    O={m,lv,t0:performance.now()};
+    O={m,lv,t0:performance.now(),mode,tag:mode==='online'?'オンライン対戦（テスト）':'友達と対戦（テスト）',opn:mode==='online'?'相手（CPU）':'友達（テスト）'};
+    if(mode==='host')code=String(1000+Math.floor(Math.random()*9000));
+    O.code=code;
     gp.dataset.s='wait';
-    // P6: this week's words drift by in two lanes. Nothing to tap and no sound — waiting is just waiting.
     const seen=new Set(), ws=[];
     for(const q of makeQs(lv,weekSeed(m,lv))){const k=q.en.toLowerCase(); if(seen.has(k))continue; seen.add(k); ws.push(q); if(ws.length>=10)break}
     const pill=q=>`<span class="gx-w" role="listitem"><b>${esc(q.en)}</b><span>${esc(q.ja)}</span></span>`;
     const lane=(list,cls)=>{const s=list.map(pill).join('');return `<div class="gx-lane${cls}"><div class="gx-trk">${s}<span aria-hidden="true" style="display:contents">${s}</span></div></div>`};
-    gOn.innerHTML=`<div class="bt srch">
-      <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ オンライン対戦（テスト）</span><button class="gx-pill" id="goX">やめる</button></div>
-      <div class="bt-fh">対戦相手をさがしています</div>
+    const head=mode==='online'?'対戦相手をさがしています':mode==='host'?'友達を待っています':'友達の部屋に入っています';
+    const sub=mode==='online'?'見つかると自動で始まります':mode==='host'?'合言葉を友達に教えてね':`<b>${esc(code||'')}</b> の部屋をさがしています`;
+    const top=mode==='host'?`<div class="gx-code"><small>合言葉</small><div class="dg" aria-label="合言葉 ${code}">${code.split('').map(d=>`<b>${d}</b>`).join('')}</div><button id="goShare" aria-label="合言葉を送る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>`
+      :`<div style="text-align:center"><span class="gx-pill"><b id="goT" aria-live="off">0:00</b>　めやす 約10秒</span></div>`;
+    gOn.innerHTML=`<div class="bt srch" data-mode="${mode}">
+      <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag}</span></div>
+      <div class="bt-fh" id="goH">${head}</div>
       <div class="bt-stage tall"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
         <div class="gx-qm gx-ghost" aria-hidden="true"><img src="mascot.png" alt=""><b>？</b></div><div class="gx-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="bt-m me on"><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
-      <div style="text-align:center;margin-top:12px"><span class="gx-pill"><b id="goT" aria-live="off">0:00</b>　めやす 約10秒</span></div>
-      <div class="gx-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' r')}</div>
-      <div class="gx-sub" style="margin-top:12px">今週の${LV[lv]}の単語です。見ているだけで大丈夫</div>
-      <div class="gx-sub" style="margin-top:4px">相手が見つかると、自動で対戦が始まります</div></div>`;
-    $('goX').onclick=closePlay;
-    const tick=()=>{if(!O||gp.dataset.s!=='wait')return;$('goT').textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
-    later(found,5000+Math.random()*4000);
+      <div class="srch-low">
+        ${top}
+        <div class="gx-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' r')}</div>
+        <div class="gx-sub">${sub}</div>
+        <div class="gx-rules"><small>対戦のルール</small><div><span><i aria-hidden="true">⏱</i>60秒を交互に使う</span><span><i aria-hidden="true">✕</i>まちがい <b>−2秒</b></span><span><i aria-hidden="true">⏭</i>パス <b>−3秒</b></span><span><i aria-hidden="true">🏁</i>先に0秒で負け</span></div></div>
+        <button class="gx-quit" id="goX">やめる</button>
+      </div></div>`;
+    const st=gOn.querySelector('.bt-stage'), fb=gOn.querySelector('.bt-m.me .fig'), rk=gOn.querySelector('.bt-bg .rk.r');
+    $('goX').onclick=()=>{uiClick();flyBack(st,fb,rk,flyLayers(st))};
+    if($('goShare'))$('goShare').onclick=()=>{const t=`ミーモ・タイムアタックで対戦しよう！ 合言葉は ${code} だよ`;try{if(navigator.share){navigator.share({text:t}).catch(()=>{});return}}catch(e){}try{navigator.clipboard.writeText(code);toast('<div><strong>合言葉をコピーしました</strong></div>')}catch(e){}};
+    const tick=()=>{if(!O||gp.dataset.s!=='wait')return;const el=$('goT');if(el)el.textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
+    const go=()=>{if(O&&gp.dataset.s==='wait')found()};
+    const wait=mode==='online'?5000+Math.random()*4000:mode==='host'?4500+Math.random()*2500:1800;
+    const parts=[...gOn.querySelectorAll('.bt-hd,.bt-fh,.srch-low>*')];
+    if(fly)flyIn(st,fb,rk,flyLayers(st),parts).then(()=>later(go,wait));else later(go,wait);
   }
   function found(){if(!O)return; const m=O.m,lv=O.lv, best=G.best[setKey(m,lv)]||0, seed=Math.floor(Math.random()*1e9);
     Object.assign(O,{qs:makeQs(lv,seed),seed,i:0,turn:'me',shown:null,flipping:false,paused:true,lock:true,me:{s:0,left:TOTAL,ng:0,ps:0},op:{s:0,left:TOTAL,ng:0},miss:[],log:[],lastSec:0,lastHalf:0,hapSec:0,hold:{},muted:false});
     gp.dataset.s='duel'; gS('up');
     const emo=['👍','😆','😱','🔥','👏','🙏'];
     gOn.innerHTML=`<div class="bt fnd" id="bt">
-      <div class="bt-hd"><button class="bt-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ オンライン対戦（テスト）</span><span class="bt-sc" aria-label="スコア"><i></i><b id="gdOp">0</b><em>−</em><b id="gdMe">0</b><i class="m"></i></span></div>
-      <div class="bt-fh swap">対戦相手が決まりました</div>
+      <div class="bt-hd"><button class="bt-x" id="gdX" aria-label="やめる">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag||'オンライン対戦（テスト）'}</span><span class="bt-sc" aria-label="スコア"><i></i><b id="gdOp">0</b><em>−</em><b id="gdMe">0</b><i class="m"></i></span></div>
+      <div class="bt-fh swap">${O.mode&&O.mode!=='online'?'友達とマッチしました':'対戦相手が決まりました'}</div>
       <div class="bt-gw" aria-hidden="true"><div class="bt-g op" id="gdGo"><i class="tr"></i><i class="fl"></i></div><div class="bt-ck waitc" id="gdCk"><b class="bt-tm" id="gdBig">60</b><small id="gdWho">あなたの番</small></div><div class="bt-g me" id="gdGm"><i class="tr"></i><i class="fl"></i></div></div>
-      <div class="bt-nm"><span id="gdNo">相手（CPU）<b class="bt-tm" id="gdTo">1:00</b><span class="minus" id="gdXo">−2</span></span><span id="gdNm"><span class="minus" id="gdXm">−2</span><b class="bt-tm" id="gdTm">1:00</b>あなた</span></div>
+      <div class="bt-nm"><span id="gdNo">${O.opn||'相手（CPU）'}<b class="bt-tm" id="gdTo">1:00</b><span class="minus" id="gdXo">−2</span></span><span id="gdNm"><span class="minus" id="gdXm">−2</span><b class="bt-tm" id="gdTm">1:00</b>あなた</span></div>
       <div class="bt-stage tall clip" id="gdSt"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
         <div class="bt-dust" id="gdDust" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="bt-m op on drop" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="jmp"><div class="fig">${cpuFig()}</div></div></div>
         <div class="gx-vs" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 2l11 22 24-8-8 24 22 11-22 11 8 24-24-8-11 22-11-22-24 8 8-24L2 50l22-11-8-24 24 8z" fill="var(--bty)" stroke="var(--fg)" stroke-width="4" stroke-linejoin="round"/></svg><b>VS</b></div>
         <div class="bt-m me on" id="gdMm"><span class="bt-bub" id="gdBm"></span><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
       <div class="bt-em" id="gdEm"><button class="mute" id="gdMute" aria-label="スタンプをミュート" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path class="sl" d="M3 3l18 18"/></svg></button>${emo.map(e=>`<button class="eb" data-say="${e}" aria-label="${e}を送る">${e}</button>`).join('')}</div>
-      <div class="gx-pc bt-pc"><div class="gx-card op"><small>相手</small><b>CPU（テスト）</b><span>${LV[lv]}</span></div><div class="gx-card me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
+      <div class="gx-pc bt-pc"><div class="gx-card op"><small>相手</small><b>${O.mode&&O.mode!=='online'?'友達（テスト）':'CPU（テスト）'}</b><span>${LV[lv]}</span></div><div class="gx-card me"><small>あなた</small><b>あなた</b><span>ベスト ${best?best+'問':'--'}</span></div></div>
       <div class="bt-toss"><div class="gx-sub" id="gfH">コイントスで先攻を決めます</div><div class="gx-cd sm" id="gfC"><span class="cf" id="gfF">？</span></div><div><span class="bt-fmsg" id="gfMsg"></span></div><div class="gx-sub" style="margin-top:6px">持ち時間 各1:00</div></div>
       <div class="bt-q" id="gdPanel"><small id="gdAsk">意味は？</small><div id="gdQ"></div><div class="gp-stamp" id="gdStamp"><span>パス −3</span></div></div>
       <div class="bt-chw"><div class="bt-wait"><span id="gdLock">相手が答えています</span><i></i><i></i><i></i></div><div class="bt-ch" id="gdOpts"></div></div>
