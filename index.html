@@ -2303,6 +2303,12 @@ button.gx-pill{cursor:pointer}
 .bt.srch .bt-x{visibility:hidden}.bt.srch .bt-sc{display:none}
 .bt.srch .gx-radar{left:auto;right:10px}
 .bt.srch .gx-qm{margin-bottom:12px}
+/* the opponent not found yet: a ミーモ-shaped shadow with a ? on it, facing you, breathing softly */
+.gx-qm.gx-ghost{border:0;border-radius:0;opacity:1;width:78px;height:auto;margin-bottom:6px;display:block;position:relative;animation:gxghost 2.2s ease-in-out infinite}
+.gx-ghost img{display:block;width:100%;transform:scaleX(-1);filter:brightness(0) opacity(.16)}
+html.th-dark .gx-ghost img{filter:brightness(0) invert(1) opacity(.14)}
+.gx-ghost b{position:absolute;left:0;right:0;top:44%;text-align:center;font-family:var(--f);font-weight:900;font-size:34px;line-height:1;color:var(--muted);opacity:.75}
+@keyframes gxghost{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(3deg)}}
 /* the opponent drops in from the top of the scene */
 .bt-m.op.drop{animation:btdrop .62s cubic-bezier(.4,0,.7,.9) .25s both}
 @keyframes btdrop{0%{transform:translateY(-230px)}100%{transform:none}}
@@ -6459,7 +6465,7 @@ header(); setTab(tab); initSync(); initAcct();
       <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ オンライン対戦（テスト）</span><button class="gx-pill" id="goX">やめる</button></div>
       <div class="bt-fh">対戦相手をさがしています</div>
       <div class="bt-stage tall"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
-        <div class="gx-qm" aria-hidden="true">？</div><div class="gx-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="bt-m me on"><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
+        <div class="gx-qm gx-ghost" aria-hidden="true"><img src="mascot.png" alt=""><b>？</b></div><div class="gx-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="bt-m me on"><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
       <div style="text-align:center;margin-top:12px"><span class="gx-pill"><b id="goT" aria-live="off">0:00</b>　めやす 約10秒</span></div>
       <div class="gx-lanes" role="list" aria-label="今週の${LV[lv]}の単語">${lane(ws.slice(0,5),'')}${lane(ws.slice(5),' r')}</div>
       <div class="gx-sub" style="margin-top:12px">今週の${LV[lv]}の単語です。見ているだけで大丈夫</div>
