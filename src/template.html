@@ -2189,6 +2189,10 @@ html.th-dark .bt-bg .rk{background:#5e5650;box-shadow:inset 0 5px 0 #756c64}
 .bt-m .fig{position:relative;width:100%;aspect-ratio:221/320;transition:filter .3s,transform .3s,opacity .3s;transform-origin:50% 100%}
 .bt-m.op .fig .mfig{transform:scaleX(-1)}
 .bt-m:not(.on) .fig{filter:grayscale(1);opacity:.5;transform:scale(.88)}
+/* 🔥: a jump — the body rises here while Rive floats both arms up (hopUp) */
+.bt-m .jmp{position:relative}
+.bt-m.jump .jmp{animation:btjump .8s cubic-bezier(.3,0,.3,1)}
+@keyframes btjump{0%,10%{transform:none}45%{transform:translateY(-30px)}62%{transform:translateY(-26px)}86%{transform:none}93%{transform:translateY(-3px)}100%{transform:none}}
 .bt-m::after{content:"";position:absolute;left:12px;right:12px;bottom:-2px;height:8px;border-radius:50%;background:rgba(0,0,0,.09);z-index:-1}
 .bt-bub{position:absolute;bottom:100%;margin-bottom:2px;white-space:nowrap;background:var(--surface);border:2px solid var(--btl);border-bottom-width:4px;border-radius:14px;padding:4px 10px;font-size:12px;z-index:3;opacity:0;transform:translateY(6px) scale(.6);transition:opacity .15s,transform .25s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
 .bt-m.me .bt-bub{right:-6px}.bt-m.op .bt-bub{left:-6px}
@@ -6256,8 +6260,8 @@ header(); setTab(tab); initSync(); initAcct();
       <div class="bt-gw" aria-hidden="true"><div class="bt-g op" id="gdGo"><i class="tr"></i><i class="fl"></i></div><div class="bt-ck" id="gdCk"><b class="bt-tm" id="gdBig">60</b><small id="gdWho">あなたの番</small></div><div class="bt-g me" id="gdGm"><i class="tr"></i><i class="fl"></i></div></div>
       <div class="bt-nm"><span id="gdNo">相手（CPU）<b class="bt-tm" id="gdTo">1:00</b><span class="minus" id="gdXo">−2</span></span><span id="gdNm"><span class="minus" id="gdXm">−2</span><b class="bt-tm" id="gdTm">1:00</b>あなた</span></div>
       <div class="bt-stage"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
-        <div class="bt-m op" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="fig">${cpuFig()}</div></div>
-        <div class="bt-m me" id="gdMm"><span class="bt-bub" id="gdBm"></span><div class="fig">${figHTML()}</div></div></div>
+        <div class="bt-m op" id="gdMo"><span class="bt-bub" id="gdBo"></span><div class="jmp"><div class="fig">${cpuFig()}</div></div></div>
+        <div class="bt-m me" id="gdMm"><span class="bt-bub" id="gdBm"></span><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
       <div class="bt-em" id="gdEm"><button class="mute" id="gdMute" aria-label="スタンプをミュート" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path class="sl" d="M3 3l18 18"/></svg></button>${emo.map(e=>`<button class="eb" data-say="${e}" aria-label="${e}を送る">${e}</button>`).join('')}</div>
       <div class="bt-q" id="gdPanel"><small id="gdAsk">意味は？</small><div id="gdQ"></div><div class="gp-stamp" id="gdStamp"><span>パス −3</span></div></div>
       <div class="bt-chw"><div class="bt-wait"><span id="gdLock">相手が答えています</span><i></i><i></i><i></i></div><div class="bt-ch" id="gdOpts"></div></div>
@@ -6277,7 +6281,7 @@ header(); setTab(tab); initSync(); initAcct();
     if(!t){b.className='bt-bub';return}b.className='bt-bub'+(cls?' '+cls:'');b.textContent=t;void b.offsetWidth;b.classList.add('on');
     if(ms)b._t=setTimeout(()=>{b.classList.remove('on')},ms)}
   function dStamp(w,t){const short=[...t].length<=2;dBub(w,t,'emo'+(short?' big':''),2400);
-    rvFire($(w==='me'?'gdMm':'gdMo').querySelector('.mfig'),t==='👍'?'wave':'tap');tapLight()}
+    const m=$(w==='me'?'gdMm':'gdMo');rvFire(m.querySelector('.mfig'),t==='👍'?'wave':t==='🔥'?'hopUp':'tap');if(t==='🔥'){m.classList.remove('jump');void m.offsetWidth;m.classList.add('jump');later(()=>m.classList.remove('jump'),850)}tapLight()}   // 👍 waves, 🔥 jumps with both arms floating up
   function dLoop(){if(!O||O.dead)return; const now=performance.now(),dt=now-O.t; O.t=now;
     if(!O.paused){const s=O[O.turn]; s.left-=dt;
       if(s.left>10000){const sec=Math.ceil(s.left/1000);if(sec!==O.lastSec){O.lastSec=sec;gS(sec%2?'tick':'tock')}}
