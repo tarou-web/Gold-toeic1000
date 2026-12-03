@@ -565,10 +565,32 @@ body.has-hat .tracklabel{padding-right:80px}
 .ph-row.off input[type=text]{opacity:.4}
 @media (max-width:420px){.ph-row{grid-template-columns:30px 1fr}.ph-row .jp{grid-column:2}.ph-row input[type=checkbox]{grid-row:1/3}}
 .ph-acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-/* photo / AI results: × in the header, one floating 追加 button that stays on screen */
-#dkPhoto .ph-acts{position:sticky;bottom:6px;z-index:3;display:block;margin:6px 0 0}
-#dkPhoto #phAdd{width:100%;height:56px;border-radius:18px;font-size:17px;box-shadow:0 4px 0 #cfa400,0 12px 26px rgba(20,18,30,.18)}
-#dkPhoto #phAdd:disabled{box-shadow:none}
+/* photo / AI results: cards with a yellow edge, 選ぶ for picking several, the 追加 button after the last card */
+#deckv #dkPhoto{border:0!important;background:none!important;padding:0;gap:8px}
+#dkPhoto .ph-head small{display:block;font-size:11.5px;color:var(--muted)}
+#dkPhoto .ph-sel{flex:none;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--surface);color:var(--fg);font-family:var(--f-jp);font-weight:800;font-size:13.5px;box-shadow:0 2px 0 var(--line);cursor:pointer}
+#dkPhoto .ph-sel.on{background:var(--fg);color:var(--bg);box-shadow:none}
+#dkPhoto .ph-selbar{display:flex;align-items:center;justify-content:space-between;padding:2px 4px;font-family:var(--f-jp);font-size:13px;font-weight:800;color:var(--muted)}
+#dkPhoto .ph-selbar button{border:0;background:none;color:var(--fg);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+#dkPhoto .ph-cards{display:flex;flex-direction:column;gap:8px}
+#dkPhoto .ph-card{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border-radius:18px;border:2px solid var(--line);background:var(--surface);box-shadow:0 3px 0 var(--line);text-align:left;color:var(--fg);font:inherit;opacity:.55;transition:opacity .15s,border-color .15s,transform .12s}
+#dkPhoto .ph-card.on{border-color:#f5c518;opacity:1}
+#dkPhoto .ph-cards.sel .ph-card{cursor:pointer}
+#dkPhoto .ph-cards.sel .ph-card:active{transform:scale(.98)}
+#dkPhoto .ph-card .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#dkPhoto .ph-card .e{font-family:var(--f);font-weight:900;font-size:16px;overflow-wrap:anywhere}
+#dkPhoto .ph-card .j{font-size:13px;color:var(--muted)}
+#dkPhoto .ph-card .ck{display:none;flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);place-items:center;color:transparent}
+#dkPhoto .ph-cards.sel .ph-card .ck{display:grid}
+#dkPhoto .ph-cards.sel .ph-card.on .ck{background:#f5c518;border-color:#f5c518;color:#24222b}
+#dkPhoto .ph-acts{position:static;display:block;margin:6px 0 0}
+#dkPhoto #phAdd,.dk-float{width:100%;height:56px;border-radius:18px;font-size:17px}
+/* the same 追加 button floating over the list while scrolling down */
+.dk-float{position:fixed;left:16px;right:16px;bottom:calc(var(--bnavh,84px) + 12px);width:auto;max-width:560px;margin:0 auto;z-index:62;box-shadow:0 4px 0 #cfa400,0 12px 26px rgba(20,18,30,.2);opacity:0;transform:translateY(24px);pointer-events:none;transition:opacity .22s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+.dk-float.on{opacity:1;transform:none;pointer-events:auto}
+.dk-float:not(.on){opacity:0!important}
+.totop.dk-top{z-index:62}
+@media (prefers-reduced-motion:reduce){.dk-float{transition:none}}
 #dkPhoto .ph-head{gap:8px}
 #dkPhoto .ph-head>span{flex:1;min-width:0}
 #dkPhoto .ph-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer}
@@ -1686,8 +1708,9 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 .dk-nbox{transition:box-shadow .15s}.dk-nbox:focus-within{box-shadow:0 0 0 2px var(--green)}
 #deckv .dk-list{gap:0}
 .dk-row2{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-columns:auto;grid-auto-flow:column;align-items:center;gap:2px;padding:8px 0 8px 2px;border-bottom:1px solid var(--line2);background:var(--surface);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-/* the words made so far: one card, like the input card above */
-#deckv .dk-list:not(:empty){background:var(--surface);border-radius:22px;padding:4px 10px 4px 6px;box-shadow:0 3px 0 var(--line)}
+/* each word made so far is its own card */
+#deckv .dk-list{gap:8px!important}
+#deckv .dk-row2{border-radius:18px;border-bottom:0;padding:8px 6px 8px 4px;box-shadow:0 3px 0 var(--line)}
 #deckv .dk-sep{display:none!important}
 .dk-row2 .limg{color:var(--muted)}
 .dk-row2 .thb{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
@@ -4070,7 +4093,7 @@ function closeDeckEdit(){
     if(d.cards.length||$('dkName').value.trim())toast('<div><strong>単語帳は作られませんでした</strong><span>名前とカード1枚以上が必要です</span></div>')}
   else if(dkId==='gold'){save();if(S.deck==='gold')refreshData()}
   else{const dk=deckOf(dkId); if(dk){dk.name=$('dkName').value.trim()||dk.name||'新しい単語帳'; save(); selectDeck(dk.id)}}
-  const v=$('deckv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); dkId=null;
+  const v=$('deckv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); dkId=null; dkFloat(false); {const t=$('dkTop');if(t)t.classList.remove('on')}
   document.body.classList.remove('sv-lock');
 }
 const deckOpen=()=>$('deckv').classList.contains('open');
@@ -4097,7 +4120,8 @@ function renderDeckEdit(){
   const box=()=>$('deckv'), list=()=>$('dkList');
   function start(row,y,id){const rows=[...list().querySelectorAll('.dk-row2')],i=rows.indexOf(row);if(i<0)return;
     const rects=rows.map(r=>r.getBoundingClientRect());
-    D={row,rows,rects,from:i,to:i,y0:y,id,h:rects[i].height,sc:box().scrollTop,dy:0};lastY=y;
+    const gap=rects.length>1?Math.max(0,rects[1].top-rects[0].bottom):0;
+    D={row,rows,rects,from:i,to:i,y0:y,id,h:rects[i].height+gap,gap,sc:box().scrollTop,dy:0};lastY=y;
     rows.forEach(r=>{if(r!==row)r.style.transition='transform .2s cubic-bezier(.2,.8,.2,1)'});
     row.classList.add('drag');list().classList.add('dragging');tapPon();if(!raf)raf=requestAnimationFrame(tick)}
   function place(y){if(!D)return;const dy=y-D.y0+(box().scrollTop-D.sc),R=D.rects,f=D.from;D.dy=dy;
@@ -4113,7 +4137,7 @@ function renderDeckEdit(){
   function end(){if(!D)return;const d=D;D=null;cancelAnimationFrame(raf);raf=0;list().classList.remove('dragging');
     noClick=true;setTimeout(()=>noClick=false,350);
     const R=d.rects,f=d.from,t=d.to;let fy=0;
-    if(t>f)for(let j=f+1;j<=t;j++)fy+=R[j].height;else for(let j=t;j<f;j++)fy-=R[j].height;
+    if(t>f)for(let j=f+1;j<=t;j++)fy+=R[j].height+d.gap;else for(let j=t;j<f;j++)fy-=R[j].height+d.gap;
     fy+=d.sc-box().scrollTop;
     d.row.classList.add('drop');d.row.classList.remove('drag');d.row.style.translate=`0 ${fy}px`;
     setTimeout(()=>{d.rows.forEach(r=>{r.style.transition='';r.style.transform=''});d.row.classList.remove('drop');d.row.style.translate='';
@@ -4132,11 +4156,27 @@ function renderDeckEdit(){
   document.addEventListener('click',e=>{if(noClick&&e.target.closest&&e.target.closest('#dkList')){e.stopPropagation();e.preventDefault();noClick=false}},true);
   document.addEventListener('contextmenu',e=>{if(D||lp)e.preventDefault()});
 }
+// scrolling the 単語帳 screen: going down over the results brings up the 追加 button from below (it hides on the way up,
+// and once the list's own button at the end of the cards is on screen); going up from far down brings the ↑ to the top
+let dkLastTop=0,dkDir=0;
+function dkFloat(on){const f=$('dkFloat');if(!f)return;f.classList.toggle('on',!!on);f.tabIndex=on?0:-1}
+function dkFloatSync(){const f=$('dkFloat'),a=$('phAdd'),bx=$('dkPhoto');if(!f)return;
+  if(!a||!bx||bx.hidden||!deckOpen()){dkFloat(false);return}
+  f.textContent=a.textContent;f.disabled=a.disabled;
+  const r=a.getBoundingClientRect(),q=bx.getBoundingClientRect(),navTop=innerHeight-((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bnavh'))||84));
+  const ownShows=r.top<navTop-8, over=q.top<navTop&&q.bottom>0;
+  if(ownShows||!over||a.disabled)dkFloat(false);else if(dkDir>0)dkFloat(true);else if(dkDir<0)dkFloat(false)}
+function dkTopSync(){const t=$('dkTop');if(!t)return;const v=$('deckv'),on=deckOpen()&&dkDir<0&&v.scrollTop>320;t.classList.toggle('on',on);t.tabIndex=on?0:-1}
+{const v=$('deckv');
+  v.addEventListener('scroll',()=>{const y=v.scrollTop,d=y-dkLastTop;if(Math.abs(d)>=4){dkDir=d>0?1:-1;dkLastTop=y}if(y<120)dkDir=0;dkFloatSync();dkTopSync()},{passive:true});
+  const f=document.createElement('button');f.className='btn ok dk-float';f.id='dkFloat';f.tabIndex=-1;f.onclick=()=>{const a=$('phAdd');if(a&&!a.disabled)a.click()};document.body.appendChild(f);
+  const t=document.createElement('button');t.className='totop dk-top';t.id='dkTop';t.tabIndex=-1;t.setAttribute('aria-label','いちばん上に戻る');t.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  t.onclick=()=>{v.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});dkDir=0;t.classList.remove('on')};document.body.appendChild(t)}
 const dkLen=()=>{const dk=edDeck();return !dk?0:dk.id==='gold'?goldCards().length:(dk.cards||[]).length};
 // new words land in the list: they fade up one after another; the card count bumps
 function dkLand(from){const rows=[...$('dkList').querySelectorAll('.dk-row2')].filter(r=>+r.dataset.i>=from);if(!rows.length)return;
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)rows.slice(0,24).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:k*35,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
-  const c=$('dkCount');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump');return rows[0]}
+  return rows[0]}
 // ---- card images (saved through the AI server into Cloudflare R2)
 const IMG_PER_DECK=5, IMG_FREE_TOTAL=30;
 function imgTotal(){let n=0;for(const c of S.goldAdd||[])if(c.img)n++;for(const d of S.decks)for(const c of d.cards||[])if(c.img)n++;if(dkDraft)for(const c of dkDraft.cards||[])if(c.img)n++;return n}
@@ -4224,21 +4264,27 @@ async function readPhotos(files){
   phMade=false; renderPhoto();
 }
 function readPhoto(file){return readPhotos([file])}
-let phNote='',phShown=false;
+let phNote='',phShown=false,phSel=false;
+const phAddLabel=()=>{const n=phCards.filter(c=>c.on).length;return n&&n===phCards.length?`すべて追加する（${n}語）`:`${n}語 追加する`};
+// the results: one card per word (like the words already in the deck) with a yellow edge.
+// 選ぶ turns on picking: a tap takes a card out or puts it back (several at once); 完了 ends it
 function renderPhoto(){
   const box=$('dkPhoto'), n=phCards.filter(c=>c.on).length;
-  box.innerHTML=(phNote?`<p class="ph-err soft">${esc(phNote)}</p>`:'')+`<div class="ph-head"><span>${phCards.length}組 ${phMade?'作りました':'見つかりました'}${phCards.some(c=>c.dup)?'（もう入っているものは外しています）':''}</span><button id="phAll">${n===phCards.length?'すべて外す':'すべて選ぶ'}</button><button class="ph-x" id="phCancel" aria-label="やめる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`+
-    phCards.map((c,i)=>`<div class="ph-row ${c.on?'':'off'}" data-i="${i}"><input type="checkbox" ${c.on?'checked':''} aria-label="追加する"><input type="text" class="en" value="${esc(c.en)}" aria-label="英語" autocapitalize="off" spellcheck="false"><span class="jpw"><input type="text" class="jp" value="${esc(c.jp)}" aria-label="日本語${c.ai?'（AIが付けた訳）':''}">${c.ai?'<i class="aitag" aria-hidden="true">AI訳</i>':''}</span></div>`).join('')+(phCards.some(c=>c.ai)?'<p class="ph-ainote"><i class="aitag">AI訳</i> は、写真に訳がなかったり読めなかったりしたので、AIが付けた訳です。違っていたら直してください。</p>':'')+
-    `<div class="ph-acts"><button class="btn ok" id="phAdd" ${n?'':'disabled'}>${n}枚 追加する</button></div>`;
-  // the first time the results show: the rows fade up one after another and the button rises from below
-  if(!phShown){phShown=true;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    [...box.querySelectorAll('.ph-head,.ph-row')].slice(0,16).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,delay:k*30,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
-    box.querySelector('.ph-acts').animate([{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:420,delay:180,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})}}
-  box.querySelectorAll('.ph-row').forEach(r=>{const c=phCards[+r.dataset.i];
-    r.querySelector('[type=checkbox]').onchange=e=>{c.on=e.target.checked;renderPhoto()};
-    r.querySelector('.en').oninput=e=>{c.en=e.target.value};
-    r.querySelector('.jp').oninput=e=>{c.jp=e.target.value;if(c.ai){c.ai=false;const t=r.querySelector('.aitag');if(t)t.remove()}}});
-  $('phAll').onclick=()=>{const on=phCards.some(c=>!c.on);phCards.forEach(c=>c.on=on);renderPhoto()};
+  box.innerHTML=(phNote?`<p class="ph-err soft">${esc(phNote)}</p>`:'')+
+    `<div class="ph-head"><span>${phCards.length}語 ${phMade?'できました':'見つかりました'}${phCards.some(c=>c.dup)?'<small>（もう入っているものは外しています）</small>':''}</span>`+
+    `<button class="ph-sel${phSel?' on':''}" id="phSelBtn" aria-pressed="${phSel}">${phSel?'完了':'選ぶ'}</button><button class="ph-x" id="phCancel" aria-label="やめる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`+
+    (phSel?`<div class="ph-selbar"><span id="phSelN">${n}語 えらんでいます</span><button id="phAll">${n===phCards.length?'すべて外す':'すべて選ぶ'}</button></div>`:'')+
+    `<div class="ph-cards${phSel?' sel':''}">`+phCards.map((c,i)=>`<button class="ph-card${c.on?' on':''}" data-i="${i}" aria-pressed="${c.on}"${phSel?'':' tabindex="-1"'}><span class="t"><b class="e">${esc(c.en)}</b><span class="j">${esc(c.jp)}${c.ai?' <i class="aitag">AI訳</i>':''}</span></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span></button>`).join('')+`</div>`+
+    (phCards.some(c=>c.ai)?'<p class="ph-ainote"><i class="aitag">AI訳</i> は、写真に訳がなかったり読めなかったりしたので、AIが付けた訳です。追加したあとで直せます。</p>':'')+
+    `<div class="ph-acts"><button class="btn ok" id="phAdd" ${n?'':'disabled'}>${phAddLabel()}</button></div>`;
+  // the first time the results show: the cards fade up one after another
+  if(!phShown){phShown=true;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    [...box.querySelectorAll('.ph-head,.ph-card')].slice(0,16).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:k*32,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}))}
+  const upd=()=>{const n=phCards.filter(c=>c.on).length;$('phAdd').disabled=!n;$('phAdd').textContent=phAddLabel();
+    const a=$('phAll');if(a)a.textContent=n===phCards.length?'すべて外す':'すべて選ぶ';const t=$('phSelN');if(t)t.textContent=`${n}語 えらんでいます`;dkFloatSync()};
+  box.querySelectorAll('.ph-card').forEach(r=>r.onclick=()=>{if(!phSel)return;const c=phCards[+r.dataset.i];c.on=!c.on;r.classList.toggle('on',c.on);r.setAttribute('aria-pressed',c.on);tapLight();upd()});
+  $('phSelBtn').onclick=()=>{phSel=!phSel;tapLight();renderPhoto()};
+  const all=$('phAll');if(all)all.onclick=()=>{const on=phCards.some(c=>!c.on);phCards.forEach(c=>c.on=on);box.querySelectorAll('.ph-card').forEach(r=>{r.classList.toggle('on',on);r.setAttribute('aria-pressed',on)});tapLight();upd()};
   $('phCancel').onclick=closePhoto;
   $('phAdd').onclick=()=>{
     const pick=phCards.filter(c=>c.on).map(c=>[c.en.trim(),c.jp.trim()]).filter(([e,j])=>e&&j);
@@ -4246,17 +4292,19 @@ function renderPhoto(){
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches, bx=$('dkPhoto');
     const go=()=>{const before=dkLen(),n=addCards(pick); closePhoto();
       const first=dkLand(before); if(first)first.scrollIntoView({behavior:still?'auto':'smooth',block:'center'});
-      toast(`<div><strong>${n}枚追加しました</strong>${!$('dkName').value.trim()?'<span>単語帳の名前を入れると保存されます</span>':''}</div>`)};
+      toast(`<div><strong>${n}語 追加しました</strong>${!$('dkName').value.trim()?'<span>単語帳の名前を入れると保存されます</span>':''}</div>`)};
+    dkFloat(false);
     if(still){go();return}
-    // the chosen words slide away one after another, the results fold up, then the words appear in the list
+    // the chosen cards slide away one after another, the results fold up, then the words appear in the list
     $('phAdd').disabled=true;tapPon();
-    const rows=[...bx.querySelectorAll('.ph-row:not(.off)')],vis=rows.filter(r=>{const q=r.getBoundingClientRect();return q.bottom>0&&q.top<innerHeight}).slice(0,14);
+    const rows=[...bx.querySelectorAll('.ph-card.on')],vis=rows.filter(r=>{const q=r.getBoundingClientRect();return q.bottom>0&&q.top<innerHeight}).slice(0,14);
     vis.forEach((r,k)=>r.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(40px) scale(.96)'}],{duration:260,delay:k*28,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'}));
-    bx.querySelector('.ph-acts').animate([{opacity:1},{opacity:0,transform:'translateY(30px)'}],{duration:220,fill:'forwards'});
+    bx.querySelector('.ph-acts').animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});
     setTimeout(()=>{const h=bx.offsetHeight;bx.style.overflow='hidden';
-      bx.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',marginTop:'0px'}],{duration:280,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>{bx.getAnimations().forEach(a=>a.cancel());bx.style.overflow='';go()}},vis.length*28+200)};
+      bx.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,marginTop:'0px'}],{duration:280,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>{bx.getAnimations().forEach(a=>a.cancel());bx.style.overflow='';go()}},vis.length*28+200)};
+  dkFloatSync();
 }
-function closePhoto(){phCards=[];phTitle='';phNote='';phShown=false;const b=$('dkPhoto');b.hidden=true;b.innerHTML='';$('dkPhotoIn').value=''}
+function closePhoto(){phCards=[];phTitle='';phNote='';phShown=false;phSel=false;dkFloat(false);const b=$('dkPhoto');b.hidden=true;b.innerHTML='';$('dkPhotoIn').value=''}
 // ---- AI makes a deck
 const GEN_LIMIT=2;
 const GEN_CHIPS=[['toeic600','TOEIC 600点'],['toeic730','TOEIC 730点'],['toeic860','TOEIC 860点'],['bizmail','ビジネスメール'],['meeting','会議の英語'],['eiken2','英検2級'],['eikenp1','英検準1級'],['travel','海外旅行']];
@@ -6337,16 +6385,10 @@ $('libNew').onclick=()=>openDeckEdit('new');
 $('dkName').onchange=()=>{if(dkId==='gold')return;if(dkDraft&&dkDraft.id===dkId){commitDraft();return}const dk=deckOf(dkId);if(dk){dk.name=$('dkName').value.trim();save()}};
 const dkAdd=()=>{const en=$('dkEn').value.trim(),jp=$('dkJp').value.trim(); if(!en){$('dkEn').focus();return} if(!jp){$('dkJp').focus();return}
   {const old=dupCard(en); if(old){toast(`<div><strong>以前同じ単語を入力しました</strong><span>${esc(old.en)}＝${esc(old.jp)}</span></div>`);$('dkEn').select();return}}
-  const before=dkLen(),fr=$('dkEn').getBoundingClientRect();
-  if(addCards([[en,jp,$('dkMemo').value]])){$('dkEn').value='';$('dkJp').value='';$('dkMemo').value='';$('dkEn').focus({preventScroll:true});tapPon();
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      // a small card with the word lifts off the input and flies into the 「◯枚」 count
-      const g=document.createElement('div'),to=$('dkCount').getBoundingClientRect();
-      g.className='dk-fly';g.innerHTML=`<b>${esc(en)}</b><span>${esc(jp)}</span>`;g.style.cssText=`left:${fr.left}px;top:${fr.top}px;width:${fr.width}px`;document.body.appendChild(g);
-      const dx=to.left+to.width/2-(fr.left+fr.width/2),dy=to.top+to.height/2-(fr.top+fr.height/2);
-      g.animate([{transform:'none',opacity:1},{transform:`translate(${dx*.15}px,${dy*.35-24}px) scale(.8)`,opacity:1,offset:.45},{transform:`translate(${dx}px,${dy}px) scale(.12)`,opacity:.2}],{duration:560,easing:'cubic-bezier(.5,0,.3,1)'}).onfinish=()=>g.remove();
-      const card=document.querySelector('#deckv .dk-add');card&&card.animate([{transform:'scale(.98)'},{transform:'none'}],{duration:260,easing:'cubic-bezier(.3,1.6,.5,1)'});
-      setTimeout(()=>dkLand(before),420)}else dkLand(before)}
+  const before=dkLen();
+  if(addCards([[en,jp,$('dkMemo').value]])){$('dkEn').value='';$('dkJp').value='';$('dkMemo').value='';
+    {const el=document.activeElement;if(el&&el.blur)el.blur()}   // the keyboard goes away
+    tapPon();const r=dkLand(before);if(r){const q=r.getBoundingClientRect();if(q.top>innerHeight-120)setTimeout(()=>r.scrollIntoView({behavior:'smooth',block:'nearest'}),250)}}
   else toast('<div><strong>同じカードがもうあります</strong></div>')};
 $('dkAddBtn').onclick=dkAdd;
 document.querySelectorAll('.dk-seg [data-dm]').forEach(b=>b.onclick=()=>{setDm(b.dataset.dm);if(b.dataset.dm==='one')$('dkEn').focus({preventScroll:true})});
