@@ -6824,7 +6824,7 @@ header(); setTab(tab); initSync(); initAcct();
           k--;later(step,820)}
         else{gS('go');cdHap(true);coin.classList.add('cturn');later(()=>coin.classList.remove('cturn'),520);
           later(()=>{if(!R)return;gp.classList.remove('cd');ring.style.transition='none';ring.style.strokeDashoffset=289;
-            showQ();$('gpBub').textContent='がんばろ！';rvFire($('gpFig').querySelector('.mfig'),'cheer');
+            showQ();$('gpBub').textContent='がんばろ！';   // no 'cheer' here: it ends in a waving loop that the answer moves can't break out of
             if(!rmq()){const w=$('gpQ').firstElementChild;w&&w.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.22,1,.36,1)'});
               [...$('gpOpts').children].forEach((b,i)=>b.animate([{opacity:0,transform:'translateX(-6px)'},{opacity:1,transform:'none'}],{duration:280,delay:50+i*45,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}))}
             R.t=performance.now();drawClock();loop()},240)}};
