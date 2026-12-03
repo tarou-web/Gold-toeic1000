@@ -3045,6 +3045,14 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
 .fs-sh .boxes b.cur{border-color:#f5c518}
 .fs-sh .boxes b.fill{animation:fsbx .25s cubic-bezier(.22,1,.36,1)}
 @keyframes fsbx{50%{transform:scale(1.08)}}
+.fs-sh .boxes.chk b{animation:fschk .7s ease-in-out infinite alternate}
+@keyframes fschk{to{opacity:.4}}
+.fs-sh .boxes.bad{animation:fsbad .5s cubic-bezier(.36,.07,.19,.97)}
+.fs-sh .boxes.bad b{border-color:#ff6b4a;color:#ff6b4a}
+@keyframes fsbad{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-9px)}40%,60%{transform:translateX(9px)}}
+.fs-sh p.s.bad{color:#e0533a}
+.fs-sh .kp.wait{pointer-events:none;opacity:.5;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){.fs-sh .boxes.bad{animation:none}.fs-sh .boxes.chk b{animation:none;opacity:.6}}
 .fs-sh .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .fs-sh .kp button{height:52px;border-radius:14px;background:var(--bg);border:0;font-family:var(--f);font-weight:900;font-size:1.4rem;color:var(--fg);cursor:pointer}
 .fs-sh .kp button:active{background:var(--line)}
@@ -3372,7 +3380,7 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
       <button class="opt in" id="fsJoin"><span class="ic" aria-hidden="true">🔑</span><span><b>合言葉を入れる</b><small>友達から聞いた4けたの合言葉で入ります</small></span></button>
     </div>
     <div class="pB">
-      <h3>合言葉を入れる</h3><p class="s">友達の画面に出ている4けたの数字</p>
+      <h3>合言葉を入れる</h3><p class="s" id="fsMsg">友達の画面に出ている4けたの数字</p>
       <div class="boxes" id="fsBoxes" aria-live="polite"><b class="cur"></b><b></b><b></b><b></b></div>
       <div class="kp" id="fsKp"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><span></span><button>0</button><button class="del" aria-label="1文字けす">けす</button></div>
     </div>
@@ -6756,8 +6764,24 @@ header(); setTab(tab); initSync(); initAcct();
   // ---- 友達と: make a code (and wait), or enter a friend's code ----
   const fsSh=$('fsSh'), fsScr=$('fsScrim'); let fsCode=[];
   document.body.appendChild(fsScr); document.body.appendChild(fsSh);   // above the bottom menu
-  function openFS(){tapLight();fsSh.classList.remove('join');fsSh.style.transform='';fsSh.classList.add('on');fsScr.classList.add('on')}
-  function closeFS(){fsSh.classList.remove('on');fsScr.classList.remove('on')}
+  const FS_HINT='友達の画面に出ている4けたの数字';
+  const fsSay=(t,bad)=>{const m=$('fsMsg');m.textContent=t||FS_HINT;m.classList.toggle('bad',!!bad)};
+  function openFS(){tapLight();fsSh.classList.remove('join');fsSay();fsSh.style.transform='';fsSh.classList.add('on');fsScr.classList.add('on')}
+  function closeFS(){if(NET.pre){NET.pre=null;clearTimeout(NET.preT);netKill(true)}$('fsBoxes').classList.remove('chk');$('fsKp').classList.remove('wait');fsSh.classList.remove('on');fsScr.classList.remove('on')}
+  // the code is checked while the keypad stays up: a wrong one shakes the boxes and clears them; a right one goes on to the waiting screen
+  const FS_ERR={noroom:'その合言葉の部屋はありません',full:'その部屋はもう対戦中です',version:'アプリを最新にしてね（友達と同じバージョンで遊べます）',net:'つながりませんでした。通信をたしかめてね',busy:'いま混んでいます。少しあとでためしてね'};
+  function fsCheck(c){const bx=$('fsBoxes'),kp=$('fsKp');bx.classList.add('chk');kp.classList.add('wait');
+    const done=()=>{NET.pre=null;clearTimeout(NET.preT);bx.classList.remove('chk');kp.classList.remove('wait')};
+    NET.pre=m=>{
+      if(m.t==='err'){done();netKill();fsBad(m.code);return true}
+      if(m.t==='joined'){done();NET.buf=[m];closeFS();setTimeout(()=>{tapPon();startOnline('join',c,true,true)},260);return true}
+      return false};
+    NET.preT=setTimeout(()=>{if(NET.pre){done();netKill();fsBad('net')}},9000);
+    netGo({as:'join',code:c})}
+  function fsBad(code){const bx=$('fsBoxes');fsSay(FS_ERR[code]||FS_ERR.net,true);gS('ng');
+    if($('vib').value==='on'){const h=hapN();if(h)h('notification',{type:'ERROR'})}
+    bx.classList.remove('bad');void bx.offsetWidth;bx.classList.add('bad');
+    setTimeout(()=>{bx.classList.remove('bad');fsCode=[];fsDraw()},520)}
   const fsDraw=()=>[...$('fsBoxes').children].forEach((b,i)=>{b.textContent=fsCode[i]||'';b.classList.toggle('cur',i===fsCode.length);b.classList.toggle('fill',i===fsCode.length-1)});
   $('fsX').onclick=closeFS; fsScr.onclick=closeFS;
   $('fsMake').onclick=()=>{closeFS();setTimeout(()=>playOnline('host'),260)};
@@ -6765,7 +6789,8 @@ header(); setTab(tab); initSync(); initAcct();
   $('fsKp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tapLight();
     if(b.classList.contains('del')){fsCode.pop();fsDraw();return}
     if(fsCode.length>=4)return;fsCode.push(b.textContent);fsDraw();
-    if(fsCode.length===4){const c=fsCode.join('');setTimeout(()=>{closeFS();setTimeout(()=>playOnline('join',c),260)},350)}});
+    if(fsCode.length===1&&$('fsMsg').classList.contains('bad'))fsSay();
+    if(fsCode.length===4){const c=fsCode.join('');setTimeout(()=>fsCheck(c),200)}});
   // the sheet follows the finger down; a flick or a long pull closes it
   (function(){let d=null;
     fsSh.addEventListener('pointerdown',e=>{if(e.target.closest('.kp button,.x,.opt'))return;d={y0:e.clientY,y:0,id:e.pointerId,h:[[e.clientY,performance.now()]],on:false}});
@@ -6899,18 +6924,20 @@ header(); setTab(tab); initSync(); initAcct();
   // ---- online (test build: the opponent is a CPU) ----
   const gOn=$('gOn'); let O=null;
   const xSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  function onStop(){netKill(true);if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
-  function oOpen(){stopAll();R=null;onStop();gp.classList.remove('last','lock','hit');gp.classList.add('open');document.body.classList.add('sv-lock')}
+  function onStop(keep){if(!keep)netKill(true);if(O){O.dead=true;if(O.raf)cancelAnimationFrame(O.raf)}O=null;gp.classList.remove('dng','dng-op');gOn.classList.remove('turn-op')}
+  function oOpen(keep){stopAll();R=null;onStop(keep);gp.classList.remove('last','lock','hit');gp.classList.add('open');document.body.classList.add('sv-lock')}
   // ---- the battle server: one WebSocket at a time; a dropped line reconnects with the room's token ----
-  const NET={ws:null,gen:0,ping:0,room:null,tok:null,stage:''};
+  const NET={ws:null,gen:0,ping:0,room:null,tok:null,stage:'',pre:null,preT:0,buf:null};
   function netGo(p,stage){netKill();const g=++NET.gen,c=cur();NET.stage=stage||'room';if(NET.stage==='lobby'){NET.room=NET.tok=null}
     const q=new URLSearchParams({dv:dataVer(),f:JSON.stringify({f:c.face,h:c.hat,n:c.neck}),best:String(G.best[setKey(G.mode,G.lv)]||0),...p});
     let ws;try{ws=new WebSocket(BATTLE_URL+'?'+q)}catch(e){later(onNetDrop,0);return}
     NET.ws=ws;
     ws.onopen=()=>{if(g!==NET.gen)return;clearInterval(NET.ping);NET.ping=setInterval(()=>netSend({t:'ping'}),20000)};
     ws.onmessage=e=>{if(g!==NET.gen)return;let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.t==='pong')return;
-      m._rx=performance.now();if(m.tok){NET.tok=m.tok;NET.room=m.room}onNet(m)};
-    ws.onclose=()=>{if(g!==NET.gen)return;NET.ws=null;clearInterval(NET.ping);onNetDrop()}}
+      m._rx=performance.now();if(m.tok){NET.tok=m.tok;NET.room=m.room}
+      if(NET.pre&&NET.pre(m))return; if(NET.buf){NET.buf.push(m);return} onNet(m)};
+    ws.onclose=()=>{if(g!==NET.gen)return;NET.ws=null;clearInterval(NET.ping);
+      if(NET.pre){NET.pre({t:'err',code:'net'});return} if(NET.buf){NET.buf.push({t:'_drop'});return} onNetDrop()}}
   function netSend(o){try{if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o))}catch(e){}}
   function netKill(bye){NET.gen++;clearInterval(NET.ping);const w=NET.ws;NET.ws=null;if(!w)return;
     try{if(bye&&w.readyState===1)w.send('{"t":"bye"}')}catch(e){}try{w.close()}catch(e){}}
@@ -6947,12 +6974,13 @@ header(); setTab(tab); initSync(); initAcct();
       case 'off':if(gp.dataset.s==='duel'&&!o.ended)dBub('op','通信が切れました…','ng');break;
       case 'back':if(gp.dataset.s==='duel'&&!o.ended)dBub('op','');break;
       case 'again':o.opAgain=true;dResUpd();break;
-      case 'gone':o.gone=true;dResUpd();break}}
+      case 'gone':o.gone=true;dResUpd();break;
+      case '_drop':if(!NET.ws)onNetDrop();break}}
   // the opponent's Mimo in their own hats and glasses (only things this app knows)
   const opFig=f=>{f=f&&typeof f==='object'?f:{};const a=id=>typeof id==='string'&&ACC_SVG[id]?id:'';return `<span class="mfig" data-rv>${fig('',a(f.f),a(f.h),a(f.n))}</span>`};
-  function startOnline(mode,code,fly){
+  function startOnline(mode,code,fly,keep){
     mode=mode||'online';
-    oOpen(); const m=G.mode,lv=G.lv;
+    oOpen(keep); const m=G.mode,lv=G.lv;
     O={m,lv,t0:performance.now(),mode,tag:mode==='online'?'オンライン対戦':'友達と対戦',opn:mode==='online'?'相手':'友達',ready:false};
     O.code=mode==='host'?'':code;
     gp.dataset.s='wait';
@@ -6982,7 +7010,8 @@ header(); setTab(tab); initSync(); initAcct();
     const tick=()=>{if(!O||O.err||gp.dataset.s!=='wait')return;const el=$('goT');if(el)el.textContent=mmss(performance.now()-O.t0+999);later(tick,500)};tick();
     // connect now; a match that comes very fast still lets the waiting screen land and be read for a moment
     const o=O,minAt=performance.now()+(fly?720:0)+900;
-    if(mode==='online')netMatch();else if(mode==='host')netGo({as:'host',m:o.m,lv:String(o.lv)});else netGo({as:'join',code:o.code});
+    if(keep){const b=NET.buf||[];NET.buf=null;b.forEach(onNet)}   // the join was already checked on the keypad: what came since
+    else if(mode==='online')netMatch();else if(mode==='host')netGo({as:'host',m:o.m,lv:String(o.lv)});else netGo({as:'join',code:o.code});
     const ready=()=>{if(O!==o||o.dead)return;o.ready=true;if(o.pend){const p=o.pend;o.pend=null;found(p)}};
     const parts=[...gOn.querySelectorAll('.bt-hd,.bt-fh,.srch-low>*')];
     (fly?flyIn(st,fb,rk,flyLayers(st),parts):Promise.resolve()).then(()=>later(ready,Math.max(0,minAt-performance.now())));
