@@ -3012,7 +3012,8 @@ html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:
 /* ===== play: the lobby's snowy stage flies into the next screen, and back on やめる ===== */
 .gplay.fly{background:transparent!important}
 .gplay.fly .gp-beam,.gplay.fly .g-edge{display:none}
-.fly-st{position:fixed!important;margin:0!important;z-index:6;box-sizing:border-box}
+.fly-st{position:fixed!important;margin:0!important;z-index:6;box-sizing:border-box;transition:none!important}
+.fly-st *{transition:none!important}
 #gamev.flyup{z-index:95!important;background:transparent!important;pointer-events:none}
 #gamev.flyup .gm-hero{visibility:hidden}
 .bnav.flyup{z-index:96!important}
@@ -6721,10 +6722,12 @@ header(); setTab(tab); initSync(); initAcct();
     go(rk,[{transform:rT,transformOrigin:'50% 0'},{transform:'none',transformOrigin:'50% 0'}]);
     // mountains: from the lobby's heights to the stage's own
     (layers||[]).forEach((l,i)=>{const lb=L.layers[i];if(!lb)return;go(l,[{height:lb.offsetHeight+'px'},{height:getComputedStyle(l).height}])});
-    go(L.panel,[{transform:'none'},{transform:'translateY(110%)'}],{duration:400,easing:'cubic-bezier(.4,0,1,1)'});
+    go(L.panel,[{transform:'none'},{transform:'translateY(100vh)'}],{duration:420,easing:'cubic-bezier(.4,0,1,1)'});
     go(L.nav,[{transform:'none'},{transform:'translateY(160%)'}],{duration:360,easing:'cubic-bezier(.4,0,1,1)'});
     L.late.forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:180,easing:'linear'}));
     (parts||[]).forEach((p,i)=>p.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:440,delay:180+i*55,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+    const extra=[...st.querySelectorAll('.gx-ghost,.gx-radar,.bt-bg .rk.l')];
+    extra.forEach(e=>go(e,[{opacity:0},{opacity:0,offset:.6},{opacity:1}],{easing:'linear'}));
     await go(st,[{left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'},
                  {left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc}]);
     A.forEach(a=>a.cancel()); unpin(st,ph); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
@@ -6745,9 +6748,10 @@ header(); setTab(tab); initSync(); initAcct();
     go(fb,[{transform:'none',transformOrigin:'50% 100%'},{transform:fT,transformOrigin:'50% 100%'}]);
     go(rk,[{transform:'none',transformOrigin:'50% 0'},{transform:rT,transformOrigin:'50% 0'}]);
     (layers||[]).forEach((l,i)=>{if(lh[i])go(l,[{height:getComputedStyle(l).height},{height:lh[i]+'px'}])});
-    go(L.panel,[{transform:'translateY(110%)'},{transform:'none'}],{duration:560,delay:140});
+    go(L.panel,[{transform:'translateY(100vh)'},{transform:'none'}],{duration:600,delay:120});
     go(L.nav,[{transform:'translateY(160%)'},{transform:'none'}],{duration:560,delay:160});
     L.late.forEach(e=>go(e,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:340,delay:300,easing:'ease-out'}));
+    st.querySelectorAll('.gx-ghost,.gx-radar,.bt-bg .rk.l').forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:220,easing:'linear'}));
     await go(st,[{left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc},
                  {left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'}]);
     closePlay(); unpin(st,ph); A.forEach(a=>a.cancel()); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
