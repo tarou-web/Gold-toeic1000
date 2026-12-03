@@ -1733,6 +1733,13 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #deckv .gen-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #deckv .gen-chips button{height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:transparent;text-align:left;font-size:14px}
 #deckv .gen-row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px}
+/* after the first use: one row of themes that scrolls sideways */
+#dkGen.compact{gap:8px}
+#dkGen.compact>.gen-h:first-child,#dkGen.compact>.ph-note{display:none}
+#dkGen.compact .gen-chips{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-padding:0 16px}
+#dkGen.compact .gen-chips::-webkit-scrollbar{display:none}
+#dkGen.compact .gen-chips button{flex:none;height:36px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;white-space:nowrap;text-align:center}
+#dkGen.compact .gen-h{margin:0}
 #deckv .gen-row input{height:50px;padding:0 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:15px;min-width:0;box-sizing:border-box}
 #deckv .gen-row .btn{height:50px;padding:0;border-radius:16px}
 #deckv .dk-bulk{border:0;background:none;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -4416,7 +4423,17 @@ function genCount(){try{localStorage.setItem(KEY+'-gen',JSON.stringify({[today()
 function renderGenLeft(){const el=$('genLeft');if(el){const n=Math.max(0,GEN_LIMIT-genUsed());el.textContent=`今日あと${n}回`;el.classList.toggle('zero',!n);$('genRow').hidden=!n;el.parentElement.hidden=!n;limitCard('genLim',!n,'自由に頼む','gen',GEN_LIMIT)}}
 let dkMode='one';
 function setDm(m){dkMode=m;document.querySelectorAll('.dk-seg [data-dm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.dm===m));document.querySelectorAll('#deckv .dk-pane').forEach(p=>p.hidden=p.dataset.pane!==m);if(m==='ai')toggleGen(true)}
-function toggleGen(open){if(open===false)return;{renderGenLeft();$('genChips').innerHTML=GEN_CHIPS.map(([id,l])=>`<button data-gp="${id}">${l}</button>`).join('');$('genChips').querySelectorAll('[data-gp]').forEach(x=>x.onclick=()=>makeDeck(x.dataset.gp,x.textContent))}}
+// AI テーマ: the big two-column list is for the first time; once AI has made words, the themes shrink to one row
+// that scrolls sideways (the headings and the note go), so the words below have the room
+function genCompact(anim){const box=$('dkGen');if(!box||box.classList.contains('compact'))return;
+  if(!anim||box.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){box.classList.add('compact');return}
+  const chips=[...box.querySelectorAll('.gen-chips button')],first=chips.map(c=>c.getBoundingClientRect()),gone=[...box.querySelectorAll('.gen-h:first-child,.ph-note')];
+  const h0=box.offsetHeight;gone.forEach(g=>g.animate([{opacity:1},{opacity:0}],{duration:160}));
+  box.classList.add('compact');const h1=box.offsetHeight;box.style.overflow='hidden';
+  box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:460,easing:'cubic-bezier(.22,1,.36,1)'}).onfinish=()=>box.style.overflow='';
+  chips.forEach((c,i)=>{const a=first[i],b=c.getBoundingClientRect();
+    c.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`,width:a.width+'px',opacity:.5},{transform:'none',width:b.width+'px',opacity:1}],{duration:460,delay:i*18,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
+function toggleGen(open){if(open===false)return;{let used=false;try{used=localStorage.getItem(KEY+'-genc')==='1'}catch(_){}if(used)genCompact(false);renderGenLeft();$('genChips').innerHTML=GEN_CHIPS.map(([id,l])=>`<button data-gp="${id}">${l}</button>`).join('');$('genChips').querySelectorAll('[data-gp]').forEach(x=>x.onclick=()=>makeDeck(x.dataset.gp,x.textContent))}}
 async function makeDeck(preset,label){
   const free=!preset, text=free?$('genIn').value.trim():'';
   if(free&&!text){$('genIn').focus();return}
@@ -4433,6 +4450,7 @@ async function makeDeck(preset,label){
     const have=new Set(mine.map(x=>x.toLowerCase()));
     phCards=d.cards.map(c=>({en:c.en,jp:c.jp,on:!have.has(c.en.toLowerCase()),dup:have.has(c.en.toLowerCase())}));
     phMade=true; phNote=''; phTitle=d.title||label||''; renderPhoto(); if(free)$('genIn').value='';
+    try{localStorage.setItem(KEY+'-genc','1')}catch(_){} genCompact(true);
   }catch(e){box.innerHTML=`<p class="ph-err">作れませんでした（${esc(String(e.message||e))}）。少し待ってからもう一度試してください。</p>`}
   finally{$('dkGenBtn').classList.remove('busy')}
 }
