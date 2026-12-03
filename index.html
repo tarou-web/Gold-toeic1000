@@ -2909,6 +2909,57 @@ header.qh{padding-bottom:6px}
 
 /* avatar a little smaller (about 60px across instead of 70) */
 .mascot.qav{transform:scale(.86);transform-origin:50% 55%;margin:0 2px 0 6px}
+
+/* ===== login sheet: rises over the home on the first launch (and once after the first goal); drag it, flick it away ===== */
+.lsh-scrim{position:fixed;inset:0;z-index:74;background:#000;opacity:0;touch-action:none}
+.lsh{position:fixed;left:0;right:0;bottom:0;z-index:75;height:var(--lshH,780px);border-radius:28px 28px 0 0;transform:translateY(110%);will-change:transform;touch-action:none;
+  -webkit-user-select:none;user-select:none;color:var(--fg);font-family:var(--f-jp);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.lsh::before{content:"";position:absolute;inset:0 0 -200px;border-radius:inherit;background:var(--surface);box-shadow:0 -8px 40px rgba(0,0,0,.14)}
+html.th-dark .lsh::before{box-shadow:0 -1px 0 rgba(255,255,255,.06),0 -8px 40px rgba(0,0,0,.5)}
+.lsh input{-webkit-user-select:text;user-select:text}
+.lsh-grab{position:absolute;left:0;right:0;top:0;height:28px;display:flex;justify-content:center;padding-top:8px;z-index:1}
+.lsh-grab i{width:38px;height:5px;border-radius:3px;background:var(--line)}
+.lsh-x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--muted);z-index:1;padding:0}
+.lsh-x span{width:30px;height:30px;border-radius:50%;background:var(--line);display:grid;place-items:center}
+.lsh-x:active,.lsh-bk:active,.lsh-later:active,.lsh-lnk:active,.lsh-eye:active{transform:scale(.92);opacity:.6;transition:transform .1s ease-out,opacity .1s}
+.lsh-pane{position:absolute;left:0;right:0;top:0;padding:30px 22px 0;transition:opacity .22s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+.lsh-pane.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .22s ease,transform .3s cubic-bezier(.22,1,.36,1),visibility 0s linear .3s}
+#lshA.hide{transform:translateX(-24px)}#lshB.hide{transform:translateX(24px)}
+.lsh-hero{display:flex;align-items:center;gap:12px;margin:6px 34px 14px 0}
+.lsh-hero .mfig{width:84px;height:84px;flex:none;display:block;position:relative}
+.lsh-hero .mfig img{width:100%;height:100%;object-fit:contain}
+.lsh-hero h2{margin:0 0 4px;font-size:1.22rem;line-height:1.35;letter-spacing:-.01em;font-weight:800}
+.lsh-hero p{margin:0;font-size:.86rem;line-height:1.6;color:var(--muted);font-weight:700}
+.lsh-pts{list-style:none;margin:0 0 18px;padding:12px 14px;border-radius:16px;background:var(--bg);display:grid;gap:8px}
+.lsh-pts li{display:flex;gap:10px;align-items:center;font-size:.88rem;font-weight:800}
+.lsh-pts svg{flex:none;color:var(--green-d)}
+html.th-dark .lsh-pts svg{color:var(--green)}
+.lsh-btns{display:grid;gap:10px}
+.lsh-b{display:block;width:100%;height:54px;border:0;border-radius:16px;font:800 1.04rem var(--f-jp);cursor:pointer;color:var(--on-green);background:var(--green);box-shadow:0 5px 0 var(--green-d);transition:transform .08s,box-shadow .08s}
+.lsh-b:active{transform:translateY(4px);box-shadow:0 1px 0 var(--green-d)}
+.lsh-b.w{background:var(--surface);color:var(--fg);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.lsh-b.w:active{box-shadow:0 0 0 var(--line)}
+.lsh-b[disabled]{background:var(--line);color:var(--muted);box-shadow:0 5px 0 var(--line);cursor:default;opacity:.8}
+.lsh-b[disabled]:active{transform:none}
+.lsh-later{display:block;min-height:44px;margin:6px auto 0;padding:0 16px;border:0;background:none;color:var(--muted);font:800 .95rem var(--f-jp);cursor:pointer}
+.lsh-fh{display:flex;align-items:center;height:44px;margin:-6px 0 14px}
+.lsh-bk{width:44px;height:44px;margin-left:-12px;border:0;background:none;color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0}
+.lsh-fh h2{flex:1;text-align:center;margin:0 32px 0 0;font-size:1.06rem;font-weight:800}
+.lsh-lb{display:block;font-weight:800;font-size:.88rem;margin:0 0 6px 4px}
+.lsh-in{display:block;width:100%;height:54px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--fg);padding:0 16px;font:700 1rem var(--f-jp);margin-bottom:10px;outline:none;transition:border-color .15s;-webkit-appearance:none;appearance:none}
+.lsh-in:focus{border-color:var(--green)}
+.lsh-in::placeholder{color:var(--muted);font-weight:600}
+.lsh-in.bad{border-color:#e5333f}
+.lsh-err{min-height:20px;margin:-4px 4px 6px;font-size:.8rem;font-weight:800;color:#d12a36}
+html.th-dark .lsh-err{color:#ff6b74}
+.lsh-pw{position:relative}.lsh-pw .lsh-in{padding-right:52px}
+.lsh-eye{position:absolute;right:4px;top:5px;width:44px;height:44px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0}
+.lsh-msg{min-height:24px;text-align:center;font-weight:800;font-size:.86rem;line-height:1.5;color:var(--muted);margin:2px 0 6px}
+.lsh-msg.bad{color:#d12a36}html.th-dark .lsh-msg.bad{color:#ff6b74}
+.lsh-lnk{display:block;min-height:44px;margin:4px auto 0;border:0;background:none;color:var(--green-ink);font:800 .92rem var(--f-jp);cursor:pointer;padding:0 12px}
+.lsh-terms{font-size:.72rem;line-height:1.6;letter-spacing:.01em;color:var(--muted);text-align:center;margin:8px 4px 0}
+.lsh-terms a{color:var(--fg);font-weight:800;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+@media (prefers-contrast:more){.lsh{--line:#8a8796}}
 </style>
 
 <div class="rotate-msg" aria-live="polite">
@@ -3126,6 +3177,30 @@ header.qh{padding-bottom:6px}
     <label>メモ<input id="ceMemo" maxlength="120" placeholder="例：resume は「履歴書」と「再開する」の2つの意味" autocomplete="off"></label>
     <button class="btn ce-img" id="ceImg" hidden></button>
   </div></div>
+<div class="lsh-scrim" id="lshScrim" hidden></div>
+<section class="lsh" id="lsh" role="dialog" aria-modal="true" aria-label="ログイン" hidden>
+  <div class="lsh-grab" aria-hidden="true"><i></i></div>
+  <button class="lsh-x" id="lshX" aria-label="閉じる"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button>
+  <div class="lsh-pane" id="lshA">
+    <div class="lsh-hero"><span class="mfig" id="lshFig"></span><div><h2 id="lshT"></h2><p id="lshS"></p></div></div>
+    <ul class="lsh-pts"><li><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>機種変更しても、同じ記録で続けられる</li><li><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>連続日数と覚えた単語が自動で保存される</li><li><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>オンライン対戦で名前が表示される</li></ul>
+    <div class="lsh-btns"><button class="lsh-b" id="lshUp">新しく登録する</button><button class="lsh-b w" id="lshIn">ログイン</button></div>
+    <button class="lsh-later" id="lshLater">あとで</button>
+  </div>
+  <div class="lsh-pane hide" id="lshB" aria-hidden="true">
+    <div class="lsh-fh"><button class="lsh-bk" id="lshBk" aria-label="もどる"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lshFT">ログイン</h2></div>
+    <label class="lsh-lb" for="lshMail">メールアドレス</label>
+    <input class="lsh-in" id="lshMail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="example@mail.com">
+    <p class="lsh-err" id="lshErr" role="alert"></p>
+    <label class="lsh-lb" for="lshPass">パスワード</label>
+    <div class="lsh-pw"><input class="lsh-in" id="lshPass" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="6文字以上"><button class="lsh-eye" id="lshEye" type="button" aria-label="パスワードを表示"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <p class="lsh-msg" id="lshMsg" role="status"></p>
+    <button class="lsh-b" id="lshGo" disabled>ログイン</button>
+    <button class="lsh-lnk" id="lshForgot">パスワードを忘れたとき</button>
+    <button class="lsh-lnk" id="lshSwap">はじめての方は新しく登録</button>
+    <p class="lsh-terms" id="lshTerms" hidden>登録すると、<a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>に<br>同意したことになります</p>
+  </div>
+</section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="sheet" id="sheet" role="status" aria-live="polite"><div class="in" id="sheetin"></div></div>
 
@@ -3404,6 +3479,11 @@ async function acctAfterLogin(isNew){
   else{await acctPush();acMsg(has?'この端末の記録のほうが新しいので、アカウントに保存しました。':'この端末の記録をアカウントに保存しました。')}
   S.syncedAt=Date.now(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} syncStatus();
 }
+async function acctAuth(kind,email,password){
+  const d=await authCall(kind==='up'?'accounts:signUp':'accounts:signInWithPassword',{email,password,returnSecureToken:true});
+  AU={uid:d.localId,email:d.email,idToken:d.idToken,refreshToken:d.refreshToken,exp:Date.now()+(+d.expiresIn||3600)*1000}; auSave();
+  renderAcct(); await acctAfterLogin(kind==='up');
+}
 function initContact(){const a=$('contactRow');if(!a)return;const u=window.MEEMORY_CONTACT_URL||'';
   if(u){a.href=u;$('contactSoon').hidden=true}else a.onclick=e=>{e.preventDefault();toast('<div><strong>お問い合わせフォームは準備中です</strong></div>')}}
 function initAcct(){initContact();
@@ -3414,9 +3494,7 @@ function initAcct(){initContact();
     if(password.length<6){acMsg('パスワードは6文字以上にしてください。',1);$('acPass').focus();return}
     $('acLogin').disabled=$('acSignup').disabled=true; acMsg(kind==='up'?'登録しています…':'ログインしています…');
     try{
-      const d=await authCall(kind==='up'?'accounts:signUp':'accounts:signInWithPassword',{email,password,returnSecureToken:true});
-      AU={uid:d.localId,email:d.email,idToken:d.idToken,refreshToken:d.refreshToken,exp:Date.now()+(+d.expiresIn||3600)*1000}; auSave();
-      $('acPass').value=''; renderAcct(); await acctAfterLogin(kind==='up');
+      await acctAuth(kind,email,password); $('acPass').value='';
     }catch(e){acMsg(String(e.message||e),1)}
     finally{$('acLogin').disabled=$('acSignup').disabled=false}
   };
@@ -4304,7 +4382,7 @@ async function burst(name='goal'){
     const an=L.loadAnimation({container:d,renderer:'svg',loop:false,autoplay:true,path:'lib/'+name+'.json'});
     const done=()=>{try{an.destroy()}catch(e){} d.remove()}; an.addEventListener('complete',done); setTimeout(done,4000)}catch(e){}}
 // the rock-climb celebration plays without sound (it buzzes instead); the old toast keeps the fanfare
-function celebrateGoal(){try{streakShow()}catch(e){fanfare();burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`)}}
+function celebrateGoal(){try{window.lshGoal&&lshGoal()}catch(e){}try{streakShow()}catch(e){fanfare();burst('goal');toast(`<div class="badge" style="--c1:#ffb21e;--c2:#e07d00"><b>🔥</b></div><div><strong>今日の目標達成！</strong><span>${S.streak}日連続になりました</span></div>`)}}
 // ---- streak celebration (today's goal met): a rock rises with a grey, unlit flame above it; Mimo hops up the rock and each
 // landing feeds the flame energy; at the top he leaps, the flame lights from its centre with a burst, the count steps up,
 // the bubble types itself, today's circle fills. The flame is lib/flame.riv (inputs level 0-100, ignite, lit)
@@ -4346,7 +4424,7 @@ function streakShow(){
   const humOn=()=>{if($('vib').value!=='on'||humT)return;const h=hapN();if(!h)return;
     humT=setInterval(()=>{if(!run.alive){humOff();return}const lv=fl.level?fl.level.value:0;h('impact',{style:lv<45?'LIGHT':lv<85?'MEDIUM':'HEAVY'})},85)};
   const humOff=()=>{clearInterval(humT);humT=0};
-  const close=()=>{if(!run.alive)return;run.alive=false;humOff();try{fr&&fr.cleanup()}catch(e){}removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock')},280)};
+  const close=()=>{if(!run.alive)return;run.alive=false;humOff();try{fr&&fr.cleanup()}catch(e){}removeEventListener('resize',fit);v.classList.add('out');setTimeout(()=>{v.remove();STK=null;if(!document.querySelector('.sv.open,.bv.open,#mev.open'))document.body.classList.remove('sv-lock');dispatchEvent(new Event('meemory:streakclosed'))},280)};
   q('.stk-go').onclick=close;
   const sh=q('.stk-share'); if(sh)sh.onclick=()=>navigator.share({text:`Meemoryで${n}日連続で勉強中！`}).catch(()=>{});
   // Mimo: the live figure, placed by the bottom of its hooves (at the very bottom of the picture; picture is 96px wide)
@@ -6158,7 +6236,7 @@ header(); setTab(tab); initSync(); initAcct();
     disc.style.transform='scale(0)'; m.style.transform='none'; m.classList.remove('hop'); nm.style.opacity=1; bar.style.opacity=1; bi.style.width='0';
     const f=document.getElementById('spFig');
     try{const c=cur(); f.innerHTML=fig(c.skin,c.face,c.hat,c.neck); rvAttach(f,c.skin)}catch(e){}
-    if(rm){timer=setTimeout(()=>{s.classList.add('hide');timer=setTimeout(()=>{s.hidden=true},450)},600);return}
+    if(rm){timer=setTimeout(()=>{s.classList.add('hide');timer=setTimeout(()=>{s.hidden=true;dispatchEvent(new Event('meemory:ready'))},450)},600);return}
     // 1. loading: Mimo idles while the bar fills; go on once the moving Mimo is up. The very first launch after an install
     // compiles Rive and can be slow on a phone, so wait for it a while (up to 6 s) unless it has failed
     const t0=performance.now(), live=()=>f.classList.contains('rv-on'); let dead=false; rvReady().catch(()=>{dead=true});
@@ -6178,7 +6256,7 @@ header(); setTab(tab); initSync(); initAcct();
     const R=Math.hypot(W,H);
     tapPon();   // pon: the home screen starts to show through
     await tw(560,t=>s.style.setProperty('--r',(t*R)+'px'),easeIn); if(me!==run)return;
-    s.hidden=true;
+    s.hidden=true; dispatchEvent(new Event('meemory:ready'));
   }
   play();
   document.addEventListener('visibilitychange',()=>{
@@ -6194,6 +6272,131 @@ header(); setTab(tab); initSync(); initAcct();
     }
     leftAt=0;
   });
+})();
+
+
+// ===== login sheet (A): over the home on the first launch, and once more after the first goal; never for a signed-in phone =====
+(function(){
+  const el=$('lsh'), scrim=$('lshScrim'), LK=KEY+'-lsh';
+  if(!el)return;
+  let L={}; try{L=JSON.parse(localStorage.getItem(LK)||'{}')||{}}catch(e){}
+  const lSave=()=>{try{localStorage.setItem(LK,JSON.stringify(L))}catch(e){}};
+  const can=()=>AUTH_ON&&FB_ON&&!AU;
+  const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let H=780, MED=320, OFF=900, mode='closed';
+  const S_={y:900,v:0,target:900,raf:0,zeta:1,resp:.38,onRest:null};
+  function inset(side){const p=document.createElement('div');p.style.cssText=`position:fixed;${side}:0;height:env(safe-area-inset-${side},0px);visibility:hidden;pointer-events:none`;document.body.appendChild(p);const h=p.offsetHeight;p.remove();return h}
+  function size(){H=Math.round(innerHeight-Math.max(inset('top'),20)-10); el.style.setProperty('--lshH',H+'px'); OFF=H+40;
+    const a=$('lshA'); MED=Math.max(80,H-(a.offsetHeight+Math.max(24,inset('bottom'))+12))}
+  function render(){
+    el.style.transform=`translateY(${S_.y}px)`;
+    const open=Math.max(0,Math.min(1,(OFF-S_.y)/(OFF-MED))), full=Math.max(0,Math.min(1,(MED-S_.y)/Math.max(1,MED)));
+    scrim.style.opacity=(.22*open+.2*full).toFixed(3);
+  }
+  // a spring that starts from where the sheet is right now, with whatever speed it has (damping 1 = no bounce)
+  function springTo(target,{zeta=1,resp=.38,v}={},onRest){
+    S_.target=target;S_.zeta=zeta;S_.resp=resp;S_.onRest=onRest||null; if(v!==undefined)S_.v=v;
+    if(RM()){cancelAnimationFrame(S_.raf);S_.raf=0;S_.y=target;S_.v=0;render();onRest&&onRest();return}
+    if(S_.raf)return; let last=performance.now();
+    const k=()=>{const now=performance.now(),dt=Math.min(.032,(now-last)/1000);last=now;
+      const w=2*Math.PI/S_.resp,K=w*w,C=2*S_.zeta*w;
+      for(let i=0;i<4;i++){const h=dt/4,a=-K*(S_.y-S_.target)-C*S_.v;S_.v+=a*h;S_.y+=S_.v*h}
+      render();
+      if(Math.abs(S_.y-S_.target)<.3&&Math.abs(S_.v)<8){S_.y=S_.target;S_.v=0;render();S_.raf=0;const f=S_.onRest;S_.onRest=null;f&&f();return}
+      S_.raf=requestAnimationFrame(k)};
+    S_.raf=requestAnimationFrame(k);
+  }
+  const rubber=(o,d,c=.55)=>(o*d*c)/(d+c*Math.abs(o));
+  const project=(v,d=.99)=>(v/1000)*d/(1-d);
+
+  function pane(p,kind){
+    $('lshA').classList.toggle('hide',p!=='A');$('lshB').classList.toggle('hide',p!=='B');
+    $('lshA').setAttribute('aria-hidden',p!=='A');$('lshB').setAttribute('aria-hidden',p!=='B');
+    if(kind){const up=kind==='up';el.dataset.kind=kind;$('lshFT').textContent=up?'新しく登録':'ログイン';$('lshGo').textContent=up?'登録する':'ログイン';
+      $('lshPass').setAttribute('autocomplete',up?'new-password':'current-password');$('lshForgot').hidden=up;$('lshTerms').hidden=!up;
+      $('lshSwap').textContent=up?'アカウントをお持ちの方はログイン':'はじめての方は新しく登録';msg('');chk()}
+  }
+  function msg(t,bad){const m=$('lshMsg');m.textContent=t||'';m.classList.toggle('bad',!!bad)}
+  function open(kind){
+    if(!can()||mode!=='closed')return;
+    if(document.querySelector('.stkv')||document.body.classList.contains('sv-lock')||document.body.classList.contains('testing'))return;
+    const after=kind==='after';
+    $('lshT').innerHTML=after?`今日の${S.goal||10}問クリア！<br>この記録を守ろう`:'ログインして、<br>記録をなくさないように';
+    $('lshS').textContent=after?'ログインで自動保存されます':'登録は無料。あとからでもOK';
+    const f=$('lshFig'); try{const c=cur();f.innerHTML=fig(c.skin,c.face,c.hat,c.neck);rvAttach(f,c.skin)}catch(e){}
+    el.hidden=false; scrim.hidden=false; pane('A'); reset();
+    size(); S_.y=OFF; S_.v=0; render(); mode='half';
+    L[after?'after':'first']=Date.now(); lSave();
+    requestAnimationFrame(()=>{size();springTo(MED,{zeta:1,resp:.42})});
+    setTimeout(()=>{rvFire(f,'wave')},380);
+  }
+  function expand(kind){mode='full';pane('B',kind);tapLight();springTo(0,{zeta:1,resp:.4})}
+  function toHalf(v){mode='half';blur();pane('A');springTo(MED,{zeta:v?.85:1,resp:.38,v})}
+  function close(v,note){
+    if(mode==='closed')return; mode='closed'; blur();
+    springTo(OFF,{zeta:1,resp:.34,v},()=>{el.hidden=true;scrim.hidden=true;pane('A');reset();try{rvDrop($('lshFig'))}catch(e){}});
+    if(note)setTimeout(()=>toast(note),260);
+  }
+  const blur=()=>{const a=document.activeElement;if(a&&el.contains(a))a.blur()};
+  $('lshX').onclick=()=>close();
+  $('lshLater').onclick=()=>close(undefined,'<div><strong>あとでログインできます</strong><span>設定から、いつでも</span></div>');
+  scrim.onclick=()=>{if(mode==='half')close();else if(mode==='full')toHalf()};
+  $('lshIn').onclick=()=>expand('in'); $('lshUp').onclick=()=>expand('up'); $('lshBk').onclick=()=>toHalf();
+  $('lshSwap').onclick=()=>pane('B',el.dataset.kind==='up'?'in':'up');
+
+  // the form: each field is checked as you leave it
+  const okMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  function chk(){$('lshGo').disabled=!(okMail($('lshMail').value.trim())&&$('lshPass').value.length>=6);
+    if($('lshMail').classList.contains('bad')&&okMail($('lshMail').value.trim())){$('lshMail').classList.remove('bad');$('lshErr').textContent=''}}
+  function reset(){['lshMail','lshPass'].forEach(i=>{$(i).value='';$(i).classList.remove('bad')});$('lshPass').type='password';$('lshErr').textContent='';msg('');chk()}
+  $('lshMail').oninput=$('lshPass').oninput=chk;
+  $('lshMail').onblur=()=>{const v=$('lshMail').value.trim(),bad=v&&!okMail(v);$('lshMail').classList.toggle('bad',!!bad);$('lshErr').textContent=bad?'メールアドレスの形がちがいます':''};
+  $('lshMail').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('lshPass').focus()}});
+  $('lshPass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!$('lshGo').disabled)$('lshGo').click()}});
+  $('lshEye').onclick=()=>{const p=$('lshPass'),v=p.type==='password';p.type=v?'text':'password';$('lshEye').setAttribute('aria-label',v?'パスワードを隠す':'パスワードを表示');$('lshEye').style.color=v?'var(--fg)':''};
+  $('lshForgot').onclick=async()=>{const email=$('lshMail').value.trim();if(!okMail(email)){msg('上にメールアドレスを入れてから押してください。',1);$('lshMail').focus();return}
+    try{await authCall('accounts:sendOobCode',{requestType:'PASSWORD_RESET',email});msg('パスワードを決め直すメールを送りました。')}catch(e){msg(String(e.message||e),1)}};
+  $('lshGo').onclick=async()=>{
+    const up=el.dataset.kind==='up', email=$('lshMail').value.trim(), pw=$('lshPass').value;
+    $('lshGo').disabled=true; msg(up?'登録しています…':'ログインしています…');
+    try{await acctAuth(up?'up':'in',email,pw); buzz(true);
+      const note=($('acMsg')&&$('acMsg').textContent)||'';
+      try{header();refresh(false)}catch(e){}
+      close(undefined,`<div><strong>${up?'登録しました':'ログインしました'}</strong><span>${note||'記録は自動で保存されます'}</span></div>`)}
+    catch(e){buzz(false);msg(String(e.message||e).replace(/「新しく登録」を押してください/,'下の「はじめての方は新しく登録」を押してください').replace(/「ログイン」を押してください/,'下の「アカウントをお持ちの方はログイン」を押してください'),1);chk()}
+  };
+
+  // drag: 1:1 with the finger, rubber-band at the top, then hand the release speed to the spring
+  let dr=null;
+  el.addEventListener('pointerdown',e=>{
+    if(mode==='closed'||e.target.closest('input,.lsh-pw'))return;
+    cancelAnimationFrame(S_.raf);S_.raf=0;
+    dr={id:e.pointerId,y0:e.clientY,x0:e.clientX,base:S_.y,on:false,h:[[e.clientY,performance.now()]]};
+  });
+  addEventListener('pointermove',e=>{
+    if(!dr||e.pointerId!==dr.id)return; const dy=e.clientY-dr.y0,dx=e.clientX-dr.x0;
+    if(!dr.on){if(Math.abs(dy)<10&&Math.abs(dx)<10)return; if(Math.abs(dx)>Math.abs(dy)){end(e);return}
+      dr.on=true;dr.y0=e.clientY;dr.base=S_.y;try{el.setPointerCapture(e.pointerId)}catch(_){}blur()}
+    const top=mode==='full'?0:MED; let y=dr.base+(e.clientY-dr.y0); if(y<top)y=top-rubber(top-y,H);
+    S_.y=y;S_.v=0;render(); dr.h.push([e.clientY,performance.now()]); if(dr.h.length>8)dr.h.shift();
+  },{passive:true});
+  function end(e){
+    if(!dr||e.pointerId!==dr.id)return; const d=dr; dr=null;
+    if(!d.on){if(S_.y!==S_.target)springTo(S_.target);return}
+    const now=performance.now(); d.h.push([e.clientY,now]);
+    const [hy,ht]=d.h.find(([,t])=>now-t<=100)||d.h[d.h.length-2];
+    const v=now-ht>0?(e.clientY-hy)/((now-ht)/1000):0, to_=S_.y+project(v);
+    const stops=mode==='full'?[0,MED,OFF]:[MED,OFF], to=stops.reduce((a,b)=>Math.abs(b-to_)<Math.abs(a-to_)?b:a);
+    if(to===OFF)close(v); else if(to===MED&&mode==='full')toHalf(v); else springTo(to,{zeta:Math.abs(v)>400?.85:1,resp:.38,v});
+  }
+  addEventListener('pointerup',end); addEventListener('pointercancel',end);
+  addEventListener('resize',()=>{if(mode==='closed')return;size();springTo(mode==='full'?0:MED)});
+
+  // when to show it
+  addEventListener('meemory:ready',()=>{if(L.first||!can())return; setTimeout(()=>{if(!L.first)open('first')},650)});
+  let pend=false;
+  window.lshGoal=()=>{if(L.after||!can())return; pend=true; setTimeout(()=>{if(pend&&!document.querySelector('.stkv')){pend=false;open('after')}},3200)};
+  addEventListener('meemory:streakclosed',()=>{if(!pend)return;pend=false;setTimeout(()=>open('after'),450)});
 })();
 
 // ===== game: ミーモ・タイムアタック (60 seconds, same questions for everyone each week) =====
