@@ -2987,6 +2987,7 @@ html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:
 .gplay.fly .gp-beam,.gplay.fly .g-edge{display:none}
 .fly-st{position:fixed!important;margin:0!important;z-index:6;box-sizing:border-box;transition:none!important}
 .fly-st *{transition:none!important}
+.fly-done,.fly-done *{transition:none!important}
 #gamev.flyup{z-index:95!important;background:transparent!important;pointer-events:none}
 #gamev.flyup .gm-hero{visibility:hidden}
 .bnav.flyup{z-index:96!important}
@@ -6676,7 +6677,16 @@ header(); setTab(tab); initSync(); initAcct();
     ph.style.cssText=`flex:none;height:${st.offsetHeight}px;margin:${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`;st.before(ph);
     st.classList.add('fly-st');place(st,r);return ph}
   const place=(st,r)=>Object.assign(st.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
-  const unpin=(st,ph)=>{st.classList.remove('fly-st');['left','top','width','height','borderRadius','borderColor'].forEach(k=>st.style[k]='');ph&&ph.remove()};
+  // dropping the pin happens with every transition off for one style pass: otherwise the stage's own height transition
+  // (and Mimo's transform one) would ease back from the lobby size for a moment after landing
+  const unpin=(st,ph,A)=>{st.classList.add('fly-done');(A||[]).forEach(a=>a.cancel());st.classList.remove('fly-st');
+    ['left','top','width','height','borderRadius','borderColor'].forEach(k=>st.style[k]='');ph&&ph.remove();void st.offsetWidth;st.classList.remove('fly-done')};
+  // the stage's sky: rounded and inside the border on the card, square and edge to edge (over the border) at the lobby size
+  const RAD=['borderTopLeftRadius','borderTopRightRadius','borderBottomRightRadius','borderBottomLeftRadius'];
+  function skyEdge(st){const bg=st.querySelector(':scope>.bt-bg,:scope>.snb');if(!bg)return null;const cs=getComputedStyle(st),bs=getComputedStyle(bg),b=k=>'-'+cs[k];
+    const card={top:'0px',right:'0px',bottom:'0px',left:'0px'},lobby={top:b('borderTopWidth'),right:b('borderRightWidth'),bottom:b('borderBottomWidth'),left:b('borderLeftWidth')};
+    RAD.forEach(k=>{card[k]=bs[k];lobby[k]='0px'});return {bg,card,lobby}}
+  const skyAt=(k,v)=>{if(!k)return;if(v){Object.assign(k.bg.style,v);return}['top','right','bottom','left',...RAD].forEach(p=>k.bg.style[p]='')};
   // offsets that put a box (Mimo, rock) over the lobby's one, measured while the stage sits at the lobby size
   const over=(el,to,origin)=>{const a=el.getBoundingClientRect(),sx=to.width/a.width,sy=to.height/a.height;
     return origin==='bottom'?`translate(${(to.left+to.width/2)-(a.left+a.width/2)}px,${to.bottom-a.bottom}px) scale(${sx})`
@@ -6686,11 +6696,13 @@ header(); setTab(tab); initSync(); initAcct();
     const H=L.hero.getBoundingClientRect(), T=st.getBoundingClientRect(), LF=L.fig.getBoundingClientRect(), LR=L.rk.getBoundingClientRect();
     const cs=getComputedStyle(st), rad=cs.borderTopLeftRadius, bc=cs.borderTopColor;
     gp.classList.add('fly'); L.v.classList.add('flyup'); L.nav&&L.nav.classList.add('flyup');
+    const sky=skyEdge(st);
     const ph=pin(st,H); st.style.borderColor='transparent'; st.style.borderRadius='0px';
-    const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top');
+    skyAt(sky,sky&&sky.lobby); const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top'); skyAt(sky);
     const D=720, A=[], go=(el,k,o)=>{if(!el)return;const a=el.animate(k,{duration:D,easing:FLYE,fill:'both',...o});A.push(a);return a.finished};
     go(fb,[{transform:fT,transformOrigin:'50% 100%'},{transform:'none',transformOrigin:'50% 100%'}]);
     go(rk,[{transform:rT,transformOrigin:'50% 0'},{transform:'none',transformOrigin:'50% 0'}]);
+    sky&&go(sky.bg,[sky.lobby,sky.card]);
     // mountains: from the lobby's heights to the stage's own
     (layers||[]).forEach((l,i)=>{const lb=L.layers[i];if(!lb)return;go(l,[{height:lb.offsetHeight+'px'},{height:getComputedStyle(l).height}])});
     go(L.panel,[{transform:'none'},{transform:'translateY(100vh)'}],{duration:420,easing:'cubic-bezier(.4,0,1,1)'});
@@ -6701,7 +6713,7 @@ header(); setTab(tab); initSync(); initAcct();
     extra.forEach(e=>go(e,[{opacity:0},{opacity:0,offset:.6},{opacity:1}],{easing:'linear'}));
     await go(st,[{left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'},
                  {left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc}]);
-    A.forEach(a=>a.cancel()); unpin(st,ph); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
+    unpin(st,ph,A); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
   }
   // やめる on a waiting screen: the stage grows back into the lobby, the panel and menu rise over it, the title fades in on the way
   async function flyBack(st,fb,rk,layers){
@@ -6713,19 +6725,24 @@ header(); setTab(tab); initSync(); initAcct();
     const bt=st.closest('.bt'); if(bt)[...bt.children].forEach(c=>{if(!c.contains(st))c.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'})});
     if(bt)bt.querySelectorAll('.srch-low>*').forEach(c=>c.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}));
     // measure where the Mimo and rock land at the lobby size, then start from the card
-    const ph=pin(st,H); const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top'); const lh=(layers||[]).map((l,i)=>L.layers[i]?L.layers[i].offsetHeight:0);
+    const sky=skyEdge(st);
+    const ph=pin(st,H); skyAt(sky,sky&&sky.lobby); const fT=over(fb,LF,'bottom'), rT=over(rk,LR,'top'); skyAt(sky); const lh=(layers||[]).map((l,i)=>L.layers[i]?L.layers[i].offsetHeight:0);
     place(st,T);
     const D=640, A=[], go=(el,k,o)=>{if(!el)return;const a=el.animate(k,{duration:D,easing:FLYE,fill:'both',...o});A.push(a);return a.finished};
     go(fb,[{transform:'none',transformOrigin:'50% 100%'},{transform:fT,transformOrigin:'50% 100%'}]);
     go(rk,[{transform:'none',transformOrigin:'50% 0'},{transform:rT,transformOrigin:'50% 0'}]);
+    sky&&go(sky.bg,[sky.card,sky.lobby]);
     (layers||[]).forEach((l,i)=>{if(lh[i])go(l,[{height:getComputedStyle(l).height},{height:lh[i]+'px'}])});
-    go(L.panel,[{transform:'translateY(100vh)'},{transform:'none'}],{duration:600,delay:120});
-    go(L.nav,[{transform:'translateY(160%)'},{transform:'none'}],{duration:560,delay:160});
-    L.late.forEach(e=>go(e,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:340,delay:300,easing:'ease-out'}));
+    // the panel and the menu land together with the stage (nothing is cut short at the end)
+    go(L.panel,[{transform:'translateY(100vh)'},{transform:'none'}],{duration:D-100,delay:100});
+    go(L.nav,[{transform:'translateY(160%)'},{transform:'none'}],{duration:D-140,delay:140});
     st.querySelectorAll('.gx-ghost,.gx-radar,.bt-bg .rk.l').forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:220,easing:'linear'}));
-    await go(st,[{left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc},
-                 {left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'}]);
-    closePlay(); unpin(st,ph); A.forEach(a=>a.cancel()); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
+    // as the stage settles, the real lobby top (title, clouds, snow, its own Mimo) fades in over it, so the hand-off has no jump
+    go(L.hero,[{visibility:'visible',opacity:0},{visibility:'visible',opacity:1}],{duration:240,delay:D-200,easing:'ease-out'});
+    go(st,[{left:T.left+'px',top:T.top+'px',width:T.width+'px',height:T.height+'px',borderRadius:rad,borderColor:bc},
+           {left:H.left+'px',top:H.top+'px',width:H.width+'px',height:H.height+'px',borderRadius:'0px',borderColor:'transparent'}]);
+    await Promise.all(A.map(a=>a.finished.catch(()=>{})));
+    closePlay(); unpin(st,ph,A); gp.classList.remove('fly'); L.v.classList.remove('flyup'); L.nav&&L.nav.classList.remove('flyup');
   }
   const flyLayers=st=>[...st.querySelectorAll('.f1,.f2,.nr')];
   function playSolo(){tapPon();start(true)}
