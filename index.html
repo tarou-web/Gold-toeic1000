@@ -6279,6 +6279,8 @@ header(); setTab(tab); initSync(); initAcct();
   // ---- play (M2 → M3 → M5) ----
   const gp=$('gplay'); let R=null, timers=[];
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
+  // the 3-2-1 before a game: a firm tap on each number, a heavier one as it starts
+  const cdHap=go=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:go?'HEAVY':'MEDIUM'})};
   function stopAll(){timers.forEach(clearTimeout);timers=[];if(R&&R.raf)cancelAnimationFrame(R.raf);try{speechSynthesis.cancel()}catch(e){}}
   function closePlay(){stopAll();R=null;onStop();gp.classList.remove('open','last','lock');document.body.classList.remove('sv-lock');renderTop();if($('gamev').classList.contains('open'))document.body.classList.add('sv-lock')}
   function start(){
@@ -6289,8 +6291,8 @@ header(); setTab(tab); initSync(); initAcct();
     $('gpTag').textContent=`${LV[lv]} ・ ${GC?'友達と同じ問題':'今週の問題'}`;
     
     const n=$('grNum'); let k=3;
-    const step=()=>{if(!R)return; if(k>0){n.textContent=k;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');gS('beep');k--;later(step,700)}
-      else{gS('go');gp.dataset.s='play';$('gpBub').textContent='がんばろ！';showQ();R.t=performance.now();loop()}};
+    const step=()=>{if(!R)return; if(k>0){n.textContent=k;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');gS('beep');cdHap(false);k--;later(step,700)}
+      else{gS('go');cdHap(true);gp.dataset.s='play';$('gpBub').textContent='がんばろ！';showQ();R.t=performance.now();loop()}};
     step();
   }
   function loop(){if(!R)return; const now=performance.now(),dt=now-R.t; R.t=now; R.left-=dt; drawClock();
@@ -6418,8 +6420,8 @@ header(); setTab(tab); initSync(); initAcct();
       <div style="margin-top:auto;text-align:center"><div class="gx-sub">まもなく開始</div><div class="gx-cd sm"><span id="gfN" aria-live="assertive">3</span></div><div class="gx-sub" style="margin-top:10px">先攻：あなた ・ 持ち時間 各1:00</div></div>`;
     later(()=>{for(const id of ['gfOp','gfMe']){const f=$(id);if(f)rvFire(f.querySelector('.mfig'),'hop')}},500);
     let k=3; const step=()=>{if(!O)return;const n=$('gfN');
-      if(k>0){n.textContent=k;n.style.animation='none';void n.offsetWidth;n.style.animation='gpop .5s cubic-bezier(.3,1.6,.5,1)';gS('beep');k--;later(step,800)}
-      else{gS('go');duel()}};
+      if(k>0){n.textContent=k;n.style.animation='none';void n.offsetWidth;n.style.animation='gpop .5s cubic-bezier(.3,1.6,.5,1)';gS('beep');cdHap(false);k--;later(step,800)}
+      else{gS('go');cdHap(true);duel()}};
     later(step,900);
   }
   function duel(){
