@@ -2970,6 +2970,45 @@ html.th-dark .lsh-err{color:#ff6b74}
 @keyframes btMyShine{0%{opacity:1;transform:translateX(230%)}100%{opacity:0;transform:translateX(-110%)}}
 @media (prefers-reduced-motion:reduce){.bt.myt .bt-ck::before{animation:btMyRingR .6s ease-out}.bt.myt .bt-g.me::after{animation:none}
   @keyframes btMyRingR{0%,60%{opacity:1;box-shadow:0 0 0 4px rgba(245,197,24,.9)}100%{opacity:0;box-shadow:0 0 0 4px rgba(245,197,24,0)}}}
+
+/* ===== game top (B): the snowy stage fills the top edge to edge; one panel below holds the numbers and choices ===== */
+.gm-b{--b-bg:#18181a;--b-card:#232326;--b-line:#34343a;--b-ink:#f4f4f2;--b-mut:#a1a1a6;--b-seg:#26262a}
+html.th-light .gm-b{--b-bg:#f3f2f7;--b-card:#fff;--b-line:#e1dee9;--b-ink:#24222b;--b-mut:#625f6c;--b-seg:#e7e5ef}
+.gamev .gm-top.gm-b{padding:0 0 calc(max(8px,env(safe-area-inset-bottom,0px) - 14px) + 76px);min-height:0}
+.gm-b .gm-deco{display:none}
+.gm-b .gm-hero{position:relative;flex:none;height:calc(env(safe-area-inset-top,0px) + clamp(220px,38vh,330px))}
+.gamev .gm-b .gm-stage{position:absolute;inset:0;margin:0;min-height:0;border:0;border-radius:0;padding:0;display:block}
+.gm-b .gm-stage .snb{border-radius:0}
+.gm-b .gm-stage .snb .rk{bottom:34px}
+.gamev .gm-b .gm-figw{position:absolute;left:50%;bottom:var(--gm-feet,80px);height:clamp(96px,19vh,150px);transform:translateX(-50%);margin:0;z-index:2}
+.gm-b .gm-bar{position:absolute;left:18px;right:16px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:3;height:52px}
+.gm-b .gm-bar b{font-size:clamp(1.15rem,5.8vw,1.45rem);color:var(--b-ink)}
+.gm-b .gm-st,.gm-b .gm-st b{color:var(--b-ink)}.gm-b .gm-st span,.gm-b .gm-lvh{color:var(--b-mut)}
+.gamev .gm-b .gm-pill{height:38px;padding:0 14px;border:2px solid var(--b-line)!important;border-bottom-width:2px!important;box-shadow:0 3px 0 var(--b-line)!important;background:var(--b-card);font-size:.92rem}
+.gamev .gm-b .gm-hang{position:absolute;right:16px;bottom:50px;z-index:3;width:46px;height:46px;background:var(--b-card);border:2px solid var(--b-line);box-shadow:0 3px 0 var(--b-line);color:var(--b-ink)}
+.gm-b .gm-panel{position:relative;z-index:4;flex:1;margin-top:-34px;border-radius:28px 28px 0 0;background:var(--b-bg);padding:18px 16px 0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:0}
+.gamev .gm-b .gm-stats{margin:0;height:auto;flex:none;display:flex;gap:8px;padding:0;background:none;border:0!important;box-shadow:none!important;border-radius:0}
+.gm-b .gm-st{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;height:42px;border-radius:21px;background:var(--b-card);border:2px solid var(--b-line);box-shadow:0 3px 0 var(--b-line)}
+.gm-b .gm-st+.gm-st{border-left:2px solid var(--b-line)}
+.gm-b .gm-st b{font-size:1rem;line-height:1}
+.gm-b .gm-st span{margin:0;font-size:.7rem;font-weight:800}
+.gamev .gm-b .gm-recb{flex:none;width:42px;height:42px;margin:0;border-radius:21px;border:2px solid var(--b-line);background:var(--b-card);box-shadow:0 3px 0 var(--b-line);color:var(--b-ink)}
+.gm-b .gm-seg2{margin:0;height:auto;padding:4px 4px 7px;border-radius:18px;background:var(--b-seg)}
+.gm-b .gm-seg2 button[aria-checked=true]{color:var(--b-ink)}
+.gm-b .gm-seg2 button{color:var(--b-mut);display:flex;align-items:center;justify-content:center;gap:5px;height:44px;font-size:.92rem;padding:0 4px}
+.gm-b .gm-si{flex:none;opacity:.55;transition:opacity .2s}
+.gm-b .gm-seg2 button[aria-checked=true] .gm-si{opacity:1}
+.gm-b .gm-stars{font-size:.62rem;letter-spacing:-1px;color:#f5c518;opacity:.5;transition:opacity .2s}
+.gm-b .gm-seg2 button[aria-checked=true] .gm-stars{opacity:1;color:#e0a800}
+.gm-b .gm-seg2 .seg-ind{border-radius:14px;background:#3a3a40;box-shadow:inset 0 0 0 2px #4d4d55,0 3px 0 #4d4d55}
+html.th-light .gm-b .gm-seg2 .seg-ind{background:#fff;box-shadow:inset 0 0 0 2px #d6d2e0,0 3px 0 #d6d2e0}
+.gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:#3a3a40;box-shadow:inset 0 0 0 2px #4d4d55,0 3px 0 #4d4d55}
+html.th-light .gm-b .gm-seg2:not(.has-ind) button[aria-checked=true]{background:#fff;box-shadow:inset 0 0 0 2px #d6d2e0,0 3px 0 #d6d2e0}
+.gm-b .gm-lvh{margin:0 4px 6px}
+.gm-b .gm-chal{margin:0}
+.gamev .gm-b .gm-start{margin:4px 0 0;height:64px;flex:none}
+@media (max-height:700px){.gm-b .gm-seg2 button{height:38px}.gm-b .gm-st,.gamev .gm-b .gm-recb{height:38px}.gamev .gm-b .gm-start{height:56px}.gm-b .gm-panel{padding-top:14px;gap:6px}}
+@media (max-height:600px){.gm-b .gm-lvh{display:none}}
 </style>
 
 <div class="rotate-msg" aria-live="polite">
@@ -3257,29 +3296,33 @@ html.th-dark .lsh-err{color:#ff6b74}
 </div>
 
 <section class="bv navv gamev" id="gamev" role="dialog" aria-labelledby="gmTitle" aria-hidden="true">
-  <div class="gm-top">
+  <div class="gm-top gm-b">
     <div class="gm-deco gm-retro" aria-hidden="true">
       <div class="gm-wr" id="gmWr1"></div><div class="gm-wr r sm" id="gmWr2"></div><div class="gm-wr" id="gmWr3"></div>
       <div class="gm-scan"></div><div class="gm-sweep"></div>
     </div>
-    <div class="gm-bar"><b id="gmTitle">ミーモ・タイムアタック</b><button class="gm-pill" id="gmRank" aria-label="今週の順位"><svg viewBox="0 0 24 24" width="15" height="15" fill="#f5c518" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM10 14h4v3h-4zM8 17h8v3H8z"/></svg><span id="gmRankT">--位</span></button></div>
+    <div class="gm-hero">
+      <div class="gm-stage" id="gmStage">
+        <div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="cl" style="top:calc(env(safe-area-inset-top,0px) + 58px);width:56px"></i><i class="cl" style="top:calc(env(safe-area-inset-top,0px) + 92px);width:36px;animation-delay:-12s;animation-duration:34s"></i><i class="sf" style="left:0%;animation-duration:5s;animation-delay:-0.0s"></i><i class="sf" style="left:29%;animation-duration:6s;animation-delay:-0.7s"></i><i class="sf" style="left:58%;animation-duration:7s;animation-delay:-1.4s"></i><i class="sf" style="left:87%;animation-duration:8s;animation-delay:-2.1s"></i><i class="sf" style="left:16%;animation-duration:5s;animation-delay:-2.8s"></i><i class="sf" style="left:45%;animation-duration:6s;animation-delay:-3.5s"></i><i class="sf" style="left:74%;animation-duration:7s;animation-delay:-4.2s"></i><i class="sf" style="left:3%;animation-duration:8s;animation-delay:-4.9s"></i><i class="sf" style="left:32%;animation-duration:5s;animation-delay:-0.6s"></i><i class="sf" style="left:61%;animation-duration:6s;animation-delay:-1.3s"></i><i class="sf" style="left:90%;animation-duration:7s;animation-delay:-2.0s"></i><i class="sf" style="left:19%;animation-duration:8s;animation-delay:-2.7s"></i><i class="sf" style="left:48%;animation-duration:5s;animation-delay:-3.4s"></i><i class="sf" style="left:77%;animation-duration:6s;animation-delay:-4.1s"></i><i class="rk c hi"></i></div>
+        <div class="gm-figw"><div class="gm-fig" id="gmFig"></div></div>
+      </div>
+      <div class="gm-bar"><b id="gmTitle">ミーモ・タイムアタック</b><button class="gm-pill" id="gmRank" aria-label="今週の順位"><svg viewBox="0 0 24 24" width="15" height="15" fill="#f5c518" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM10 14h4v3h-4zM8 17h8v3H8z"/></svg><span id="gmRankT">--位</span></button></div>
+      <button class="gm-hang" id="gmHang" aria-label="着せ替え"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button>
+    </div>
+    <div class="gm-panel">
     <div class="gm-stats">
-      <div class="gm-st"><small><svg viewBox="0 0 24 24" width="13" height="13" fill="#ff9f0a" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-3 1.5-4.5 2.5-6 .3 2 1.3 3 2.5 3 0-3-1-5 0-8z"/></svg>連勝中</small><b id="gmWs">0</b><span>連勝</span></div>
-      <div class="gm-st"><small><svg viewBox="0 0 24 24" width="13" height="13" fill="#f5c518" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.5l7.1-.6z"/></svg>最大</small><b id="gmMax">--</b><span>問</span></div>
-      <div class="gm-st"><small><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38f00" stroke-width="2"/></svg>コイン</small><b id="gmCoin">0</b></div>
-      <button class="gm-recb" id="gmRecB" aria-label="記録を見る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>記録</button>
+      <div class="gm-st"><svg viewBox="0 0 24 24" width="15" height="15" fill="#ff9f0a" aria-hidden="true"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-3 1.5-4.5 2.5-6 .3 2 1.3 3 2.5 3 0-3-1-5 0-8z"/></svg><b id="gmWs">0</b><span>連勝</span></div>
+      <div class="gm-st"><svg viewBox="0 0 24 24" width="15" height="15" fill="#f5c518" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.5l7.1-.6z"/></svg><b id="gmMax">--</b><span>問</span></div>
+      <div class="gm-st"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38f00" stroke-width="2"/></svg><b id="gmCoin">0</b></div>
+      <button class="gm-recb" id="gmRecB" aria-label="記録を見る"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
     </div>
-    <div class="gm-seg2" role="radiogroup" aria-label="モード" id="gmModeSeg"><button role="radio" data-v="read">リーディング</button><button role="radio" data-v="listen">リスニング</button></div>
+    <div class="gm-seg2" role="radiogroup" aria-label="モード" id="gmModeSeg"><button role="radio" data-v="read"><svg class="gm-si" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h12v-3"/></svg>リーディング</button><button role="radio" data-v="listen"><svg class="gm-si" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>リスニング</button></div>
     <div class="gm-chal" id="gmChal" hidden></div>
-    <div class="gm-stage" id="gmStage">
-      <div class="snb" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="cl" style="top:16px;width:56px"></i><i class="cl" style="top:40px;width:36px;animation-delay:-12s;animation-duration:34s"></i><i class="rk c hi"></i></div>
-      <div class="gm-figw"><div class="gm-fig" id="gmFig"></div><button class="gm-hang" id="gmHang" aria-label="着せ替え"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5a2.3 2.3 0 1 1 2.3-2.3c0 1.3-1 1.7-2.3 2.6L3 14.6c-1 .8-.4 2.4.9 2.4h16.2c1.3 0 1.9-1.6.9-2.4L12 8.1"/></svg></button></div>
-      <div class="gm-shadow" aria-hidden="true"></div>
-    </div>
-    <div class="gm-lvh"><span>レベル</span><span id="gmLvS">今週の問題</span></div>
-    <div class="gm-seg2 c3" role="radiogroup" aria-label="レベル" id="gmLvSeg"><button role="radio" data-v="0">初級</button><button role="radio" data-v="1">中級</button><button role="radio" data-v="2">上級</button></div>
-    <div class="gm-seg2 c3" role="radiogroup" aria-label="だれと" id="gmWhoSeg"><button role="radio" data-v="solo">ひとりで</button><button role="radio" data-v="friend">友達と</button><button role="radio" data-v="online">オンライン</button></div>
+    <div class="gm-lvw"><div class="gm-lvh"><span>レベル</span><span id="gmLvS">今週の問題</span></div>
+    <div class="gm-seg2 c3" role="radiogroup" aria-label="レベル" id="gmLvSeg"><button role="radio" data-v="0"><span class="gm-stars">★</span>初級</button><button role="radio" data-v="1"><span class="gm-stars">★★</span>中級</button><button role="radio" data-v="2"><span class="gm-stars">★★★</span>上級</button></div></div>
+    <div class="gm-seg2 c3" role="radiogroup" aria-label="だれと" id="gmWhoSeg"><button role="radio" data-v="solo"><svg class="gm-si" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>ひとりで</button><button role="radio" data-v="friend"><svg class="gm-si" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 13.6a6.5 6.5 0 0 1 3.5 6.4"/></svg>友達と</button><button role="radio" data-v="online"><svg class="gm-si" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>オンライン</button></div>
     <button class="gm-start" id="gmStart">プレイ</button>
+    </div>
     <div class="gm-rec" id="gmRec" hidden><div class="gm-recp" role="dialog" aria-modal="true" aria-labelledby="gmRecT"><div class="gm-rech"><b id="gmRecT">記録</b><button id="gmRecX" aria-label="閉じる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="gmRecBody"></div></div></div>
   </div>
 </section>
