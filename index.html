@@ -943,6 +943,10 @@ header{gap:6px}
 .chip.new{background:var(--chipbg);color:var(--fg);border:0}
 .chip.ok{background:var(--green-s);color:var(--green)}
 .chip.bad{background:var(--red-s);color:var(--red-ink)}
+.cmk{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:28px;min-width:28px;border-radius:999px;font-family:var(--f);font-weight:900;font-size:14px;line-height:1}
+.cmk svg{width:16px;height:16px;flex:none}
+.cmk.ok{background:var(--ysel);color:var(--yink);box-shadow:inset 0 0 0 1.5px var(--ysel-line)}
+.cmk.bad{background:var(--red-s);color:var(--red-ink);padding:0 9px 0 7px}
 .back .tr .chip{background:rgba(40,45,50,.12);color:#1a1a1a}
 .face .shufb,.face .expb,.face .editb{width:44px;height:44px;bottom:14px;border-radius:14px;border:1px solid var(--line);border-bottom-width:1px;background:transparent;color:var(--muted)}
 .face .shufb,.face .editb{left:14px}.face .expb{right:14px}
@@ -4130,6 +4134,11 @@ function renderBadges(){
   requestAnimationFrame(()=>{const n=$('bgrid').querySelector('.bstep.now');if(n&&$('bv').classList.contains('open'))n.scrollIntoView({block:'center'})});
 }
 function status(d){return S.known[d.id]?'ok':(S.miss[d.id]?'bad':'new')}
+// the card's top-left mark: no words — a yellow check for 覚えた, a red warning sign with the miss count for 苦手
+function cardMark(d){const s=status(d);
+  if(s==='ok')return '<span class="cmk ok" role="img" aria-label="覚えた"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+  if(s==='bad')return `<span class="cmk bad" role="img" aria-label="苦手 ${S.miss[d.id]}回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5L21 19.5H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>${S.miss[d.id]||''}</span>`;
+  return ''}
 function chip(d){const s=status(d);return `<span class="chip ${s}">${s==='ok'?'覚えた':s==='bad'?'苦手 ×'+S.miss[d.id]:'未習得'}</span>`}
 function pool(){
   PLABEL=null; clearCustomRange();
@@ -4470,7 +4479,7 @@ function toggleFav(id){S.fav=S.fav||{};const on=!S.fav[id];if(on)S.fav[id]=1;els
 function faceHTML(d,lang,isBack){
   const t=lang==='en'?d.en:d.jp;
   return `<span class="corner">No.${d.no||d.id}</span>
-    <span class="tr"><span class="stchip">${status(d)==='new'?'':chip(d)}</span><span class="trr">${lang==='en'?`<button class="sayb" data-say aria-label="発音を聞く"><svg class="spk" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.3 6.6a7.8 7.8 0 0 1 0 10.8"/></svg></button>`:''}<button class="favb" data-fav aria-label="お気に入り" aria-pressed="${!!(S.fav||{})[d.id]}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button></span></span>
+    <span class="tr"><span class="stchip">${cardMark(d)}</span><span class="trr">${lang==='en'?`<button class="sayb" data-say aria-label="発音を聞く"><svg class="spk" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.3 6.6a7.8 7.8 0 0 1 0 10.8"/></svg></button>`:''}<button class="favb" data-fav aria-label="お気に入り" aria-pressed="${!!(S.fav||{})[d.id]}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button></span></span>
     ${isBack?'':`<button class="shufb cfgb" data-cfg aria-label="出題の設定" title="出題の設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button>`}
     ${isBack?'':`<button class="shufb" data-shuf aria-label="シャッフル" title="シャッフル"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h5"/><path d="M3 17h3c1.5 0 2.7-1.4 3.7-3.2M14.3 10.2C15.3 8.4 16.5 7 18 7h3"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>`}
     <button class="askb" data-ask aria-label="このカードをミーモに聞く"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.7 8.3 15.7 11.3 21.5 12 15.7 12.7 12.7 15.7 12 21.5 11.3 15.7 8.3 12.7 2.5 12 8.3 11.3 11.3 8.3 12 2.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
@@ -4621,7 +4630,7 @@ function mark(ok,fast){
   gone[ci]=ok?1:-1;
   {const r=rdOf();(ok?r.ok:r.ng).add(d.id);(ok?r.ng:r.ok).delete(d.id)}
   review(d.id,ok); if(ok){S.known[d.id]=1;studied(5);credit(d.id,true);earnCoin(d.id)} else {delete S.known[d.id]; S.miss[d.id]=(S.miss[d.id]||0)+1}
-  sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=status(d)==='new'?'':chip(d)); mascotReact(ok,d);
+  sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=cardMark(d)); mascotReact(ok,d);
   if(fast){if(ci<P.length-1){ci++;fillCard()}else showEnd();return}
   const sc=$('scene'); judging=true;
   sc.classList.add(ok?'judge-ok':'judge-ng');
