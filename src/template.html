@@ -1737,7 +1737,9 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #deckv .gen-h b{font-size:12px;color:var(--green)}#deckv .gen-h b.zero{color:var(--red-ink)}
 #deckv .gen-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #deckv .gen-chips button{height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:transparent;text-align:left;font-size:14px}
-#deckv .gen-row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px}
+#deckv .gen-row{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:8px}
+#deckv #genGo{width:50px;display:grid;place-items:center;transition:background .2s,color .2s,box-shadow .2s}
+#deckv #genGo.empty{background:var(--surface);color:var(--muted);box-shadow:0 2px 0 var(--line)}
 /* after the first use: one row of themes that scrolls sideways */
 #dkGen.compact{gap:8px}
 #dkGen.compact>.gen-h:first-child,#dkGen.compact>.ph-note{display:none}
@@ -3333,7 +3335,7 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
         <div class="gen-chips" id="genChips"></div>
         <p class="gen-h">自由に頼む<b id="genLeft"></b></p>
         <div class="lim-box" id="genLim"></div>
-        <div class="gen-row" id="genRow"><input id="genIn" placeholder="例：ホテルの受付の英語" maxlength="300" autocomplete="off" enterkeyhint="go"><button class="btn ok" id="genGo">作る</button></div>
+        <div class="gen-row" id="genRow"><input id="genIn" placeholder="例：ホテルの受付の英語" maxlength="300" autocomplete="off" enterkeyhint="go"><button class="btn ok empty" id="genGo" aria-label="AIで作る"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
         <p class="ph-note">約30語を作ります。できたら選んで追加できます。</p>
       </div>
       <div class="dk-pane dk-bulk" data-pane="paste" id="dkBulkBox" hidden>
@@ -4398,6 +4400,7 @@ function renderPhoto(){
     (phCards.some(c=>c.ai)?'<p class="ph-ainote"><i class="aitag">AI訳</i> は、写真に訳がなかったり読めなかったりしたので、AIが付けた訳です。追加したあとで直せます。</p>':'')+
     `<div class="ph-acts"><button class="btn ok" id="phAdd" ${n?'':'disabled'}>${phAddLabel()}</button></div>`;
   // the first time the results show: the cards fade up one after another
+  if(!phShown){setTimeout(()=>{dkDir=1;dkFloatSync()},460);}
   if(!phShown){phShown=true;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     [...box.querySelectorAll('.ph-head,.ph-card')].slice(0,16).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:k*32,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}))}
   const upd=()=>{const n=phCards.filter(c=>c.on).length;$('phAdd').disabled=!n;$('phAdd').textContent=phAddLabel();
@@ -4459,7 +4462,7 @@ async function makeDeck(preset,label){
     if(free&&!d.cached)genCount();
     const have=new Set(mine.map(x=>x.toLowerCase()));
     phCards=d.cards.map(c=>({en:c.en,jp:c.jp,on:!have.has(c.en.toLowerCase()),dup:have.has(c.en.toLowerCase())}));
-    phMade=true; phNote=''; phTitle=d.title||label||''; renderPhoto(); if(free)$('genIn').value='';
+    phMade=true; phNote=''; phTitle=d.title||label||''; renderPhoto(); if(free){$('genIn').value='';$('genGo').classList.add('empty')}
     try{localStorage.setItem(KEY+'-genc','1')}catch(_){} genCompact(true);
   }catch(e){box.innerHTML=`<p class="ph-err">作れませんでした（${esc(String(e.message||e))}）。少し待ってからもう一度試してください。</p>`}
   finally{$('dkGenBtn').classList.remove('busy')}
@@ -6286,6 +6289,7 @@ function refresh(reset=true){
 $('lsortBtn').onclick=e=>{e.stopPropagation();toggleLsMenu()};
 document.addEventListener('click',e=>{const m=$('lsMenu');if(m&&!m.hidden&&!e.target.closest('.lsearch'))toggleLsMenu(false)});
 $('lsortBtn').classList.toggle('on',lsort!=='no');
+document.body.appendChild($('cedit'));   // above every screen, not inside the home page (hidden while 単語帳 is open)
 $('ceCancel').onclick=closeCardEdit;$('ceImg').onclick=()=>{const c=ceCard;if(!c)return;closeCardEdit();cardImg(c,$('ceImg'))};$('ceSave').onclick=saveCardEdit;
 $('cedit').onclick=e=>{if(e.target.id==='cedit')closeCardEdit()};
 ['ceEn','ceJp','ceMemo'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveCardEdit()}}));
@@ -6528,6 +6532,7 @@ $('dkAddBtn').onclick=dkAdd;
 document.querySelectorAll('.dk-seg [data-dm]').forEach(b=>b.onclick=()=>{setDm(b.dataset.dm);if(b.dataset.dm==='one')$('dkEn').focus({preventScroll:true})});
 $('dkPhotoIn2').onchange=e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length)readPhotos(fs)};
 $('genGo').onclick=()=>makeDeck(null);
+{const sync=()=>$('genGo').classList.toggle('empty',!$('genIn').value.trim());$('genIn').addEventListener('input',sync);sync()}
 $('genIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();makeDeck(null)}});
 $('dkPhotoIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)readPhoto(f)};
 $('dkEn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('dkJp').focus()}});
