@@ -772,7 +772,7 @@ body.cardbig .flip{flex:1 1 auto;height:auto!important;min-height:0!important}
 .qacts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 /* 穴埋め (案A): compact, fixed while typing */
 body.czmode .gzone .tabs,body.czmode .qkind{display:none!important}
-body.czmode .wrap{padding-bottom:300px!important}
+body.czmode .wrap{padding-bottom:120px!important}
 .czq{display:flex;flex-direction:column;gap:10px}
 .czx{width:40px;height:40px;flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .czlab{margin:4px 0 0;font-size:.75rem;font-weight:800;color:var(--muted)}
@@ -809,6 +809,10 @@ html.th-light .czk.del{background:#bdb8cc;color:#24222b;box-shadow:0 3px 0 #9d97
 html.th-light .czk.pr{background:#ebe9f2;box-shadow:0 0 0 #b9b4c9}
 html.th-light .czk.pr[data-k]::after{background:#fff;color:#24222b;box-shadow:0 6px 18px rgba(36,34,43,.28)}
 .czskip{min-height:48px;margin:2px 4px 0}
+.czkb.czfoot{background:var(--bg);border:0;border-radius:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));transition:bottom .3s cubic-bezier(.38,.7,.125,1)}
+html.th-light .czkb.czfoot{background:var(--bg)}
+html.kb-on .czkb.czfoot{bottom:var(--kb);padding-bottom:10px}
+body.czmode::before{display:none}
 .czq.czdone .czkb{display:none}
 .qacts.one{grid-template-columns:1fr}
 .qin{font:inherit;font-size:18px;font-weight:700;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--fg);width:100%;box-sizing:border-box}
@@ -3883,7 +3887,7 @@ function kbChanged(){const h=kbH(),de=document.documentElement;de.style.setPrope
   try{fitAsk()}catch(e){} try{ceFit()}catch(e){} if(KBN!==null)kbReveal(h)}
 // other fields (deck editor, settings, search): give the page room under it and bring the field above the keyboard
 function kbReveal(h){const a=document.activeElement,b=document.body;
-  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit,#v-test,#csSheet')){b.style.paddingBottom='';return}
+  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit,#v-test,#csSheet')||a.classList.contains('cz-in')){b.style.paddingBottom='';return}
   b.style.paddingBottom=h+'px';
   const r=a.getBoundingClientRect(),room=innerHeight-h-16;
   if(r.bottom>room){const box=a.closest('.sv,.bv,[class*="view"]');const sc=box&&box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY!=='visible'?box:null;
@@ -4922,27 +4926,24 @@ function renderQuiz0(){
      <div class="czcard"><div class="czjp">${esc(d.jp)}</div>
        <p class="cloze czs">${esc(cl.pre)}${cl.pre?' ':''}${esc(cl.lead)}<span class="czbx" style="--bw:${bw}px" aria-label="答えのマス ${n}文字">${W.split('').map((c,i)=>`<i class="${fixed(i)?'fx':''}">${fixed(i)?esc(c):''}</i>`).join('')}</span>${esc(cl.trail)}${cl.post?' ':''}${esc(cl.post)}</p>
        <div class="mc-tm" aria-hidden="true"><i></i></div><p class="mc-fb" aria-live="polite"></p></div>
-     <div class="czkb" role="group" aria-label="キーボード">
-       <div class="czr">${keys('qwertyuiop')}</div><div class="czr r2">${keys('asdfghjkl')}</div>
-       <div class="czr r3">${keys('zxcvbnm')}<button class="czk del no-press" id="czdel" aria-label="1文字消す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button></div>
-       <button class="btn czskip" id="qskip">わからない</button></div></div>`;
+     <div class="czkb czfoot"><button class="btn czskip" id="qskip">わからない</button></div></div>`;
     const bx=[...v.querySelectorAll('.czbx i')];
     const draw=()=>{const nx=typed.findIndex(t=>!t);bx.forEach((b,i)=>{if(!fixed(i))b.textContent=typed[i];b.classList.toggle('cur',i===nx)})};
-    const fin=(ok,near)=>{if(answered)return;v.querySelector('.czq').classList.add('czdone');
+    const fin=(ok,near)=>{if(answered)return;v.querySelector('.czq').classList.add('czdone');czType=null;
       bx.forEach((b,i)=>{b.textContent=W[i];b.classList.add(ok?'ok':(normAns(typed[i]||'')===normAns(W[i])?'ok':'ng'))});
       lrJudge(d,ok,ok?(near?`つづりに注意：${esc(cl.word)}`:''):`正解：${clozeAns(cl)}`,true,true)};
     const press=c=>{if(answered)return;const i=typed.findIndex(t=>!t);if(i<0)return;typed[i]=c;draw();bx[i].classList.remove('pop');void bx[i].offsetWidth;bx[i].classList.add('pop');
       if(typed.every(t=>t)){setTimeout(()=>{if(answered)return;const k=clozeOk(typed.join(''),cl);fin(k>0,k===1)},180)}};
     const del=()=>{if(answered)return;for(let i=n-1;i>=0;i--)if(!fixed(i)&&typed[i]){typed[i]='';break}draw()};
-    v.querySelectorAll('.czk[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));
-    $('czdel').onclick=del;
-    // show which key was pressed: a big letter pops up above the key while the finger is on it
-    v.querySelectorAll('.czk').forEach(b=>{let t=0;const up=()=>{clearTimeout(t);t=setTimeout(()=>b.classList.remove('pr'),90)};
-      b.addEventListener('pointerdown',()=>{clearTimeout(t);v.querySelectorAll('.czk.pr').forEach(x=>x!==b&&x.classList.remove('pr'));b.classList.add('pr')});
-      ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,up))});
+    // the iPhone's own keyboard, the same way as the test's 穴埋め: two hidden fields that live outside the page
+    // (so the keyboard can stay up from one question to the next); letters fill the boxes with a pon,
+    // anything but a–z is thrown away with a shake and an error buzz
+    czType={press:c=>{press(c);tapPon()},del:()=>{del();tapPon()},nudge:()=>{const r=v.querySelector('.czbx');if(r)ordFull(r,null);buzz(false)}};
+    czFocus();
+    v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>{if(!answered)czFocus(true)}));
     $('qskip').onclick=()=>{if(answered)return;fin(false)};
     $('czx').onclick=()=>{startQuiz();scrollTo(0,0);renderQuiz()};
-    czKey=e=>{if(tab!=='quiz'||!v.querySelector('.czq')||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
+    czKey=e=>{if(e.target&&e.target.classList&&e.target.classList.contains('cz-in'))return;if(tab!=='quiz'||!v.querySelector('.czq')||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
     draw();
   }
 }
@@ -5389,9 +5390,28 @@ document.querySelectorAll('#deckv .dk-seg button').forEach(b=>b.addEventListener
 {const nb=document.querySelector('.bnav');let was=null;nb&&nb.addEventListener('pointerdown',()=>{was=nb.querySelector('button.on')},true);
  slideBar(nb,b=>{if(!b.classList.contains('on')||b!==was)b.onclick&&b.onclick();else b.classList.add('on')},()=>{nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===was))},b=>nb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)),()=>tapPon());
  nb&&nb.querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',tapPon))}
-var czOn=false, czKey=null;
+var czOn=false, czKey=null, czType=null;
+// the two hidden fields for the review's 穴埋め (made once; see czType in the quiz)
+const czIns=(()=>{const mk=id=>{const t=document.createElement('input');t.className='t-in cz-in';t.id=id;t.type='text';t.setAttribute('inputmode','email');
+    for(const [k,v] of [['autocomplete','off'],['autocorrect','off'],['autocapitalize','off'],['spellcheck','false'],['enterkeyhint','done'],['aria-label','答えの英語を入力']])t.setAttribute(k,v);document.body.appendChild(t);return t};
+  const f=[mk('czIn'),mk('czIn2')],seed=t=>{t.value=' ';try{t.setSelectionRange(1,1)}catch(e){}};
+  let rejAt=0;const nudge=()=>{const n=Date.now();if(n-rejAt<250)return;rejAt=n;czType&&czType.nudge()};
+  const keep=()=>requestAnimationFrame(()=>{if(scrollY)scrollTo(0,0)});
+  const swap=t=>{const o=f[0]===t?f[1]:f[0];o.value=' ';o.focus({preventScroll:true});try{o.setSelectionRange(1,1)}catch(e){}setTimeout(()=>seed(t),0)};
+  f.forEach(t=>{t.addEventListener('focus',()=>{seed(t);keep()});
+    t.addEventListener('compositionstart',()=>{nudge();swap(t)});
+    t.addEventListener('input',e=>{if(document.activeElement!==t)return;if(e.isComposing){nudge();swap(t);return}
+      const val=t.value;keep();if(!czType){seed(t);return}if(val.length<1){czType.del();seed(t);return}
+      const add=val.slice(1).toLowerCase();if(!add){seed(t);return}if(/[^a-z]/.test(add)){nudge();seed(t);return}
+      for(const ch of add)czType&&czType.press(ch);seed(t)});
+    t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault()}})});
+  return f})();
+// keep (or bring up) the keyboard on the review's 穴埋め; a field already focused stays focused so the keyboard doesn't drop
+function czFocus(force){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('cz-in')){if(force)a.focus({preventScroll:true});return}
+  const t=czIns[0];t.value=' ';t.focus({preventScroll:true});try{t.setSelectionRange(1,1)}catch(e){}}
+function czBlur(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains('cz-in'))a.blur()}
 document.addEventListener('keydown',e=>{if(czOn&&czKey&&!e.target.closest('input,textarea,select'))czKey(e)});
-function czSync(on){if(on===czOn)return;czOn=on;document.body.classList.toggle('czmode',on);
+function czSync(on){if(on===czOn)return;czOn=on;document.body.classList.toggle('czmode',on);if(!on){czType=null;czBlur()}
   if(on){document.documentElement.classList.add('noscroll');scrollTo(0,0)}
   else if(!document.body.classList.contains('testing')&&!bigCard)document.documentElement.classList.remove('noscroll')}
 function qmodeSync(){
