@@ -6774,7 +6774,8 @@ header(); setTab(tab); initSync(); initAcct();
   const dq=()=>{if(O.i>=O.qs.length)O.qs=O.qs.concat(makeQs(O.lv,O.seed+O.i));return O.qs[O.i]};
   const hapI=st=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:st})};
   // your turn: a real phone buzz (ブー), not a tap
-  const myTurnBuzz=()=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('vibrate',{duration:400})};
+  // intensity / sharpness need the patched Haptics plugin (Meemory-iOS/patches/haptics-intensity.patch); an unpatched one ignores them and buzzes at full strength
+  const myTurnBuzz=()=>{if($('vib').value!=='on')return;const h=hapN();if(h)h('vibrate',{duration:400,intensity:.55,sharpness:.3})};
   // the "ブー" is kept for when you may have looked away: the game start, or after the opponent took 3 s or more
   const myTurnCue=()=>{const bt=$('bt');if(!bt)return;bt.classList.remove('myt');void bt.offsetWidth;bt.classList.add('myt');clearTimeout(bt._myt);bt._myt=setTimeout(()=>bt.classList.remove('myt'),800)};
   // a ミーモ's bubble: what it says about the game (turn, mistake), or a stamp
