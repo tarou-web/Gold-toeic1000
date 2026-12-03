@@ -565,6 +565,7 @@ body.has-hat .tracklabel{padding-right:80px}
 .ph-row.off input[type=text]{opacity:.4}
 @media (max-width:420px){.ph-row{grid-template-columns:30px 1fr}.ph-row .jp{grid-column:2}.ph-row input[type=checkbox]{grid-row:1/3}}
 .ph-acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#dkPhoto .ph-acts{position:sticky;bottom:6px;z-index:3;margin:0 -6px;padding:8px;border-radius:20px;background:var(--surface);box-shadow:0 6px 22px rgba(20,18,30,.16)}
 .ph-err{color:var(--red-ink);font-size:.88rem;margin:0}
 .dk-empty{color:var(--muted);font-size:.9rem;padding:8px 2px}
 @media (max-width:420px){.dk-row{grid-template-columns:26px 1fr 40px 40px}.dk-row .jp{grid-column:2}.dk-row .memo{grid-column:2;grid-row:3}.dk-row .imgb{grid-row:1/4;grid-column:3}.dk-row .delb{grid-row:1/4;grid-column:4}}
@@ -1209,6 +1210,7 @@ select,input[type=search]{border-width:1px}
 body.qmode header,body.qmode .gzone>:not(.tabs),body.qmode .controls{display:none!important}
 body.qmode .gzone{padding-top:12px}
 body.qmode.qactive .bnav{display:none}
+body.qmode.qactive .gzone .tabs{display:none!important}
 body.qmode.qactive .wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))!important}
 body.qmode.qactive.sheet-open .wrap{padding-bottom:200px!important}
 .qdone{align-items:stretch;text-align:left;padding:4px 0 0;gap:12px}
@@ -1670,7 +1672,12 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #deckv .dk-nbox input:focus,#deckv .dk-nbox input:focus-visible{outline:none!important;box-shadow:none!important}
 .dk-nbox{transition:box-shadow .15s}.dk-nbox:focus-within{box-shadow:0 0 0 2px var(--green)}
 #deckv .dk-list{gap:0}
-.dk-row2{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:2px;padding:8px 0 8px 2px;border-bottom:1px solid var(--line2)}
+.dk-row2{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-columns:auto;grid-auto-flow:column;align-items:center;gap:2px;padding:8px 0 8px 2px;border-bottom:1px solid var(--line2);background:var(--bg)}
+.dk-row2 .no{min-width:28px;margin-right:6px;font-family:var(--f);font-weight:900;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.dk-row2 .lmv{touch-action:none;cursor:grab;color:var(--muted)}
+.dk-row2.drag{position:relative;z-index:5;border-radius:16px;border-bottom-color:transparent;background:var(--surface);box-shadow:0 10px 28px rgba(20,18,30,.18);transition:box-shadow .15s}
+.dk-row2.drag .lmv{cursor:grabbing}
+#dkList.dragging{user-select:none;-webkit-user-select:none}
 .dk-row2:last-child{border-bottom:0}
 .dk-row2 .t{min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer}
 .dk-row2 .e{font-family:var(--f);font-weight:900;font-size:16px;overflow-wrap:anywhere}
@@ -4054,7 +4061,7 @@ function renderDeckEdit(){
   const dk=edDeck(); if(!dk)return; const G=dk.id==='gold', cs=G?goldCards():(dk.cards||[]);
   {const n=cs.filter(c=>c.img).length;const el=$('dkImgNote');if(el)el.textContent=`カードの🖼で画像をつけられます。無料：この単語帳 あと${Math.max(0,IMG_PER_DECK-n)}枚 ・ 全部で あと${Math.max(0,IMG_FREE_TOTAL-imgTotal())}枚`}
   $('dkCount').textContent=`${cs.length}枚`;{const sp=document.querySelector('#deckv .dk-sep');if(sp)sp.hidden=!cs.length}
-  $('dkList').innerHTML=cs.map((c,i)=>[c,i]).reverse().slice(0,dkLim).map(([c,i])=>`<div class="dk-row2" data-i="${i}"><div class="t" data-ed><span class="e">${esc(c.en)}</span><span class="j">${esc(c.jp)}</span>${c.memo?`<span class="m">${esc(c.memo)}</span>`:''}</div>${c.img?`<img class="th" src="${esc(c.img)}" alt="">`:''}<button class="led" data-ed aria-label="直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="led ldel" data-del aria-label="消す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`).join('')+(cs.length>dkLim?`<button class="btn dk-more" id="dkMore">さらに表示（残り${cs.length-dkLim}枚）</button>`:'');
+  $('dkList').innerHTML=cs.map((c,i)=>[c,i]).slice(0,dkLim).map(([c,i])=>`<div class="dk-row2" data-i="${i}"><span class="no" aria-label="${i+1}番目">${i+1}</span><div class="t" data-ed><span class="e">${esc(c.en)}</span><span class="j">${esc(c.jp)}</span>${c.memo?`<span class="m">${esc(c.memo)}</span>`:''}</div>${c.img?`<img class="th" src="${esc(c.img)}" alt="">`:''}<button class="led" data-ed aria-label="直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>${G?'':'<button class="led lmv" aria-label="ドラッグして順番を変える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>'}<button class="led ldel" data-del aria-label="消す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`).join('')+(cs.length>dkLim?`<button class="btn dk-more" id="dkMore">さらに表示（残り${cs.length-dkLim}枚）</button>`:'');
   $('dkList').querySelectorAll('.dk-row2').forEach(r=>{
     const c=cs[+r.dataset.i];
     r.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>openCardEdit(G?(BUILTIN.find(y=>y.id===c.id)||(S.goldAdd||[]).find(y=>y.id===c.id)||c):c,G?'gold':'deck'));
@@ -4065,6 +4072,42 @@ function renderDeckEdit(){
       cs.splice(+r.dataset.i,1);dropImg(c);delete S.known[c.id];delete S.miss[c.id];S.rv&&delete S.rv[c.id];save();renderDeckEdit();if(dkId===S.deck)refreshData()};
   });
   {const m=$('dkMore');if(m)m.onclick=()=>{dkLim+=200;renderDeckEdit()}}
+}
+// ---- the word list: drag a row by its ≡ (or press and hold the word) to change the order; the numbers are the study order
+{let D=null,noClick=false,lp=null,raf=0,lastY=0;
+  const box=()=>$('deckv'), list=()=>$('dkList');
+  function start(row,e){const rows=[...list().querySelectorAll('.dk-row2')],i=rows.indexOf(row);if(i<0)return;
+    const rects=rows.map(r=>r.getBoundingClientRect());
+    D={row,rows,rects,from:i,to:i,y0:e.clientY,id:e.pointerId,h:rects[i].height,sc:box().scrollTop,moved:false};lastY=e.clientY;
+    rows.forEach(r=>{if(r!==row)r.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)'});
+    row.classList.add('drag');list().classList.add('dragging');tapPon();if(!raf)raf=requestAnimationFrame(tick)}
+  function place(y){if(!D)return;const dy=y-D.y0+(box().scrollTop-D.sc),R=D.rects,f=D.from;
+    D.row.style.transform=`translateY(${dy}px)`;if(Math.abs(dy)>4)D.moved=true;
+    const c=R[f].top+R[f].height/2+dy;let to=f;
+    for(let j=f+1;j<R.length&&c>R[j].top+R[j].height/2;j++)to=j;
+    for(let j=f-1;j>=0&&c<R[j].top+R[j].height/2;j--)to=j;
+    if(to!==D.to){D.to=to;tapLight();D.rows.forEach((r,j)=>{if(r===D.row)return;r.style.transform=(f<to&&j>f&&j<=to)?`translateY(${-D.h}px)`:(to<f&&j>=to&&j<f)?`translateY(${D.h}px)`:''})}}
+  // near the top or the bottom (above the menu) the list scrolls by itself
+  function tick(){raf=0;if(!D)return;const v=box(),top=110,bot=innerHeight-((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bnavh'))||84)+60);
+    const sp=lastY<top?-Math.min(14,(top-lastY)/5):lastY>bot?Math.min(14,(lastY-bot)/5):0;if(sp){v.scrollTop+=sp;place(lastY)}raf=requestAnimationFrame(tick)}
+  function end(){if(!D)return;const d=D;D=null;cancelAnimationFrame(raf);raf=0;list().classList.remove('dragging');
+    d.rows.forEach(r=>{r.style.transition='';r.style.transform=''});d.row.classList.remove('drag');
+    if(d.moved)noClick=true,setTimeout(()=>noClick=false,350);
+    if(d.to===d.from)return;const dk=edDeck();if(!dk||dk.id==='gold')return;
+    const [c]=dk.cards.splice(d.from,1);dk.cards.splice(d.to,0,c);commitDraft();save();renderDeckEdit();if(dkId===S.deck)refreshData();tapPon()}
+  document.addEventListener('pointerdown',e=>{const row=e.target.closest&&e.target.closest('#dkList .dk-row2');if(!row||D)return;
+    if(e.target.closest('.lmv')){start(row,e);e.preventDefault();return}
+    if(e.target.closest('button')||!row.querySelector('.lmv'))return;
+    // press and hold the word: the row lifts after a moment, unless the finger moved (a scroll)
+    lp={x:e.clientX,y:e.clientY,id:e.pointerId,t:setTimeout(()=>{const p=lp;lp=null;if(p&&row.isConnected)start(row,{clientY:p.y,pointerId:p.id})},380)}});
+  document.addEventListener('pointermove',e=>{if(lp&&e.pointerId===lp.id&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8){clearTimeout(lp.t);lp=null}
+    if(D&&e.pointerId===D.id){lastY=e.clientY;place(e.clientY)}});
+  const up=e=>{if(lp&&e.pointerId===lp.id){clearTimeout(lp.t);lp=null}if(D&&e.pointerId===D.id)end()};
+  document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+  // while a row is held, the finger moves the row, not the page
+  document.addEventListener('touchmove',e=>{if(D&&e.cancelable)e.preventDefault()},{passive:false});
+  document.addEventListener('click',e=>{if(noClick&&e.target.closest&&e.target.closest('#dkList')){e.stopPropagation();e.preventDefault();noClick=false}},true);
+  document.addEventListener('contextmenu',e=>{if(D||lp)e.preventDefault()});
 }
 // ---- card images (saved through the AI server into Cloudflare R2)
 const IMG_PER_DECK=5, IMG_FREE_TOTAL=30;
@@ -5411,7 +5454,8 @@ function renderQuiz0(){
     return}
   const kind=qKind(d), je=$('dir').value==='je';
   const segs=QP.map(x=>{const st=LR.st[x.id]||0;return `<i class="${st>=MASTER?'d':st>0?'h':''}"></i>`}).join('');
-  const head=`<div class="qhead"><div class="lsegs" style="grid-template-columns:repeat(${QP.length},minmax(0,1fr))">${segs}</div><span class="score">${done} / ${QP.length}</span></div>
+  const czx='<button class="czx" id="czx" aria-label="復習をやめる"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  const head=`<div class="qhead">${czx}<div class="lsegs" style="grid-template-columns:repeat(${QP.length},minmax(0,1fr))">${segs}</div><span class="score">${done} / ${QP.length}</span></div>
    <div class="qkind">${LR.due&&LR.due[d.id]?'<span class="rvtag">復習</span>':''}<span class="${kind==='mc'?'on':''}">4択</span><span class="${kind!=='mc'?'on':''}">${enTiles(d.en).length>=3?'並べ替え':'穴埋め'}</span></div>`;
   const bubble=(t,cls)=>`<div class="bubble"><div class="dot"><svg viewBox="0 0 24 24"><path fill="var(--green)" d="M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a2 2 0 0 1-2-2z"/></svg></div><div class="say-box"><div class="txt ${cls}" style="font-size:1.12rem">${esc(t)}</div></div></div>`;
   const cache=qOpts&&qOpts.step===LR.step&&qOpts.id===d.id?qOpts:null;
@@ -5460,9 +5504,8 @@ function renderQuiz0(){
     const W=cl.word, fixed=i=>i===0||!/[a-z]/i.test(W[i]);
     const typed=W.split('').map((c,i)=>fixed(i)?c:'');
     const n=W.length, bw=Math.max(18,Math.min(30,Math.floor(300/n)-3));
-    const czx='<button class="czx" id="czx" aria-label="復習をやめる"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     const keys=r=>r.split('').map(c=>`<button class="czk no-press" data-k="${c}" aria-label="${c}">${c}</button>`).join('');
-    v.innerHTML=`<div class="quiz czq">${head.replace('<div class="qhead">','<div class="qhead">'+czx)}
+    v.innerHTML=`<div class="quiz czq">${head}
      <p class="czlab">穴埋め ・ 空いているところを英語で（最初の1文字はヒント）</p>
      <div class="czcard"><div class="czjp">${esc(d.jp)}</div>
        <p class="cloze czs">${esc(cl.pre)}${cl.pre?' ':''}${esc(cl.lead)}<span class="czbx" style="--bw:${bw}px" aria-label="答えのマス ${n}文字">${W.split('').map((c,i)=>`<i class="${fixed(i)?'fx':''}">${fixed(i)?esc(c):''}</i>`).join('')}</span>${esc(cl.trail)}${cl.post?' ':''}${esc(cl.post)}</p>
@@ -5483,10 +5526,11 @@ function renderQuiz0(){
     czFocus();
     v.querySelectorAll('.czs').forEach(c=>c.addEventListener('click',()=>{if(!answered)czFocus(true)}));
     $('qskip').onclick=()=>{if(answered)return;fin(false)};
-    $('czx').onclick=()=>{startQuiz();scrollTo(0,0);renderQuiz()};
     czKey=e=>{if(e.target&&e.target.classList&&e.target.classList.contains('cz-in'))return;if(tab!=='quiz'||!v.querySelector('.czq')||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[a-z]$/i.test(e.key)){press(e.key.toLowerCase());e.preventDefault()}else if(e.key==='Backspace'){del();e.preventDefault()}};
     draw();
   }
+  // × : leave the round (back to the first screen of 復習)
+  {const x=$('czx');if(x)x.onclick=()=>{startQuiz();scrollTo(0,0);renderQuiz()}}
 }
 var lrTap=false;
 function lrNext(){clearTimeout(mT);lrTap=false;if(tab==='quiz')renderQuiz()}
