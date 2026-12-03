@@ -6778,7 +6778,7 @@ header(); setTab(tab); initSync(); initAcct();
       return false};
     NET.preT=setTimeout(()=>{if(NET.pre){done();netKill();fsBad('net')}},9000);
     netGo({as:'join',code:c})}
-  function fsBad(code){const bx=$('fsBoxes');fsSay(FS_ERR[code]||FS_ERR.net,true);gS('ng');
+  function fsBad(code){const bx=$('fsBoxes');fsSay(FS_ERR[code]||FS_ERR.net,true);
     if($('vib').value==='on'){const h=hapN();if(h)h('notification',{type:'ERROR'})}
     bx.classList.remove('bad');void bx.offsetWidth;bx.classList.add('bad');
     setTimeout(()=>{bx.classList.remove('bad');fsCode=[];fsDraw()},520)}
@@ -6993,7 +6993,7 @@ header(); setTab(tab); initSync(); initAcct();
     const top=mode==='host'?`<div class="gx-code"><small>合言葉</small><div class="dg" id="goCode" aria-label="合言葉を用意しています"><b></b><b></b><b></b><b></b></div><button id="goShare" aria-label="合言葉を送る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>`
       :`<div style="text-align:center"><span class="gx-pill">待ち時間 <b id="goT" aria-live="off">0:00</b></span></div>`;
     gOn.innerHTML=`<div class="bt srch" data-mode="${mode}">
-      <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${LV[lv]} ・ ${O.tag}</span></div>
+      <div class="bt-hd"><button class="bt-x" aria-hidden="true" tabindex="-1">${xSvg}</button><span class="bt-tag">${mode==='join'?'':LV[lv]+' ・ '}${O.tag}</span></div>
       <div class="bt-fh" id="goH">${head}</div>
       <div class="bt-stage tall"><div class="bt-bg" aria-hidden="true"><i class="f1"></i><i class="f2"></i><i class="nr"></i><i class="rk l"></i><i class="rk r"></i></div>
         <div class="gx-qm gx-ghost" aria-hidden="true"><img src="mascot.png" alt=""><b>？</b></div><div class="gx-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="bt-m me on"><div class="jmp"><div class="fig">${figHTML()}</div></div></div></div>
