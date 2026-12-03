@@ -565,7 +565,20 @@ body.has-hat .tracklabel{padding-right:80px}
 .ph-row.off input[type=text]{opacity:.4}
 @media (max-width:420px){.ph-row{grid-template-columns:30px 1fr}.ph-row .jp{grid-column:2}.ph-row input[type=checkbox]{grid-row:1/3}}
 .ph-acts{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-#dkPhoto .ph-acts{position:sticky;bottom:6px;z-index:3;margin:0 -6px;padding:8px;border-radius:20px;background:var(--surface);box-shadow:0 6px 22px rgba(20,18,30,.16)}
+/* photo / AI results: × in the header, one floating 追加 button that stays on screen */
+#dkPhoto .ph-acts{position:sticky;bottom:6px;z-index:3;display:block;margin:6px 0 0}
+#dkPhoto #phAdd{width:100%;height:56px;border-radius:18px;font-size:17px;box-shadow:0 4px 0 #cfa400,0 12px 26px rgba(20,18,30,.18)}
+#dkPhoto #phAdd:disabled{box-shadow:none}
+#dkPhoto .ph-head{gap:8px}
+#dkPhoto .ph-head>span{flex:1;min-width:0}
+#dkPhoto .ph-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer}
+@keyframes dkin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes dkup{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes dkbump{40%{transform:scale(1.35)}}
+.dk-fly{position:fixed;z-index:300;box-sizing:border-box;display:flex;align-items:baseline;gap:10px;padding:12px 16px;border-radius:16px;background:var(--surface);box-shadow:0 10px 26px rgba(20,18,30,.2);pointer-events:none;font-family:var(--f-jp);white-space:nowrap;overflow:hidden}
+.dk-fly b{font-family:var(--f);font-weight:900;font-size:17px}.dk-fly span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+#dkCount.bump{display:inline-block;animation:dkbump .4s cubic-bezier(.3,1.6,.5,1)}
+@media (prefers-reduced-motion:reduce){#dkCount.bump{animation:none}}
 .ph-err{color:var(--red-ink);font-size:.88rem;margin:0}
 .dk-empty{color:var(--muted);font-size:.9rem;padding:8px 2px}
 @media (max-width:420px){.dk-row{grid-template-columns:26px 1fr 40px 40px}.dk-row .jp{grid-column:2}.dk-row .memo{grid-column:2;grid-row:3}.dk-row .imgb{grid-row:1/4;grid-column:3}.dk-row .delb{grid-row:1/4;grid-column:4}}
@@ -1672,11 +1685,16 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #deckv .dk-nbox input:focus,#deckv .dk-nbox input:focus-visible{outline:none!important;box-shadow:none!important}
 .dk-nbox{transition:box-shadow .15s}.dk-nbox:focus-within{box-shadow:0 0 0 2px var(--green)}
 #deckv .dk-list{gap:0}
-.dk-row2{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-columns:auto;grid-auto-flow:column;align-items:center;gap:2px;padding:8px 0 8px 2px;border-bottom:1px solid var(--line2);background:var(--bg)}
+.dk-row2{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-columns:auto;grid-auto-flow:column;align-items:center;gap:2px;padding:8px 0 8px 2px;border-bottom:1px solid var(--line2);background:var(--surface);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* the words made so far: one card, like the input card above */
+#deckv .dk-list:not(:empty){background:var(--surface);border-radius:22px;padding:4px 10px 4px 6px;box-shadow:0 3px 0 var(--line)}
+#deckv .dk-sep{display:none!important}
+.dk-row2 .limg{color:var(--muted)}
+.dk-row2 .thb{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.dk-row2 .thb .th{margin:0}
 .dk-row2 .no{min-width:28px;margin-right:6px;font-family:var(--f);font-weight:900;font-size:13px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
-.dk-row2 .lmv{touch-action:none;cursor:grab;color:var(--muted)}
-.dk-row2.drag{position:relative;z-index:5;border-radius:16px;border-bottom-color:transparent;background:var(--surface);box-shadow:0 10px 28px rgba(20,18,30,.18);transition:box-shadow .15s}
-.dk-row2.drag .lmv{cursor:grabbing}
+.dk-row2.drag{position:relative;z-index:5;border-radius:16px;border-bottom-color:transparent;scale:1.04;box-shadow:0 12px 30px rgba(20,18,30,.2);transition:scale .16s cubic-bezier(.3,1.4,.5,1),box-shadow .16s}
+.dk-row2.drop{transition:translate .17s cubic-bezier(.2,.8,.2,1),scale .17s,box-shadow .17s}
 #dkList.dragging{user-select:none;-webkit-user-select:none}
 .dk-row2:last-child{border-bottom:0}
 .dk-row2 .t{min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer}
@@ -4061,10 +4079,11 @@ function renderDeckEdit(){
   const dk=edDeck(); if(!dk)return; const G=dk.id==='gold', cs=G?goldCards():(dk.cards||[]);
   {const n=cs.filter(c=>c.img).length;const el=$('dkImgNote');if(el)el.textContent=`カードの🖼で画像をつけられます。無料：この単語帳 あと${Math.max(0,IMG_PER_DECK-n)}枚 ・ 全部で あと${Math.max(0,IMG_FREE_TOTAL-imgTotal())}枚`}
   $('dkCount').textContent=`${cs.length}枚`;{const sp=document.querySelector('#deckv .dk-sep');if(sp)sp.hidden=!cs.length}
-  $('dkList').innerHTML=cs.map((c,i)=>[c,i]).slice(0,dkLim).map(([c,i])=>`<div class="dk-row2" data-i="${i}"><span class="no" aria-label="${i+1}番目">${i+1}</span><div class="t" data-ed><span class="e">${esc(c.en)}</span><span class="j">${esc(c.jp)}</span>${c.memo?`<span class="m">${esc(c.memo)}</span>`:''}</div>${c.img?`<img class="th" src="${esc(c.img)}" alt="">`:''}<button class="led" data-ed aria-label="直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>${G?'':'<button class="led lmv" aria-label="ドラッグして順番を変える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>'}<button class="led ldel" data-del aria-label="消す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`).join('')+(cs.length>dkLim?`<button class="btn dk-more" id="dkMore">さらに表示（残り${cs.length-dkLim}枚）</button>`:'');
+  $('dkList').innerHTML=cs.map((c,i)=>[c,i]).slice(0,dkLim).map(([c,i])=>`<div class="dk-row2${G?'':' mv'}" data-i="${i}"><span class="no" aria-label="${i+1}番目">${i+1}</span><div class="t" data-ed><span class="e">${esc(c.en)}</span><span class="j">${esc(c.jp)}</span>${c.memo?`<span class="m">${esc(c.memo)}</span>`:''}</div>${c.img?`<button class="thb" data-ed aria-label="画像（直す・外す）"><img class="th" src="${esc(c.img)}" alt=""></button>`:G?'':`<button class="led limg" data-img aria-label="画像をつける"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>`}<button class="led" data-ed aria-label="直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="led ldel" data-del aria-label="消す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>`).join('')+(cs.length>dkLim?`<button class="btn dk-more" id="dkMore">さらに表示（残り${cs.length-dkLim}枚）</button>`:'');
   $('dkList').querySelectorAll('.dk-row2').forEach(r=>{
     const c=cs[+r.dataset.i];
     r.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>openCardEdit(G?(BUILTIN.find(y=>y.id===c.id)||(S.goldAdd||[]).find(y=>y.id===c.id)||c):c,G?'gold':'deck'));
+    {const ib=r.querySelector('[data-img]');if(ib)ib.onclick=()=>cardImg(c,ib)}
     const b=r.querySelector('[data-del]');
     b.onclick=()=>{
       if(!b.classList.contains('arm')){$('dkList').querySelectorAll('.ldel.arm').forEach(x=>{x.classList.remove('arm');x.innerHTML=x._svg});b._svg=b.innerHTML;b.classList.add('arm');b.textContent='消す？';clearTimeout(b._t);b._t=setTimeout(()=>{if(b.isConnected&&b.classList.contains('arm')){b.classList.remove('arm');b.innerHTML=b._svg}},3000);return}
@@ -4073,42 +4092,51 @@ function renderDeckEdit(){
   });
   {const m=$('dkMore');if(m)m.onclick=()=>{dkLim+=200;renderDeckEdit()}}
 }
-// ---- the word list: drag a row by its ≡ (or press and hold the word) to change the order; the numbers are the study order
+// ---- the word list: press and hold a word, it lifts; slide it to a new place (the numbers are the study order)
 {let D=null,noClick=false,lp=null,raf=0,lastY=0;
   const box=()=>$('deckv'), list=()=>$('dkList');
-  function start(row,e){const rows=[...list().querySelectorAll('.dk-row2')],i=rows.indexOf(row);if(i<0)return;
+  function start(row,y,id){const rows=[...list().querySelectorAll('.dk-row2')],i=rows.indexOf(row);if(i<0)return;
     const rects=rows.map(r=>r.getBoundingClientRect());
-    D={row,rows,rects,from:i,to:i,y0:e.clientY,id:e.pointerId,h:rects[i].height,sc:box().scrollTop,moved:false};lastY=e.clientY;
-    rows.forEach(r=>{if(r!==row)r.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)'});
+    D={row,rows,rects,from:i,to:i,y0:y,id,h:rects[i].height,sc:box().scrollTop,dy:0};lastY=y;
+    rows.forEach(r=>{if(r!==row)r.style.transition='transform .2s cubic-bezier(.2,.8,.2,1)'});
     row.classList.add('drag');list().classList.add('dragging');tapPon();if(!raf)raf=requestAnimationFrame(tick)}
-  function place(y){if(!D)return;const dy=y-D.y0+(box().scrollTop-D.sc),R=D.rects,f=D.from;
-    D.row.style.transform=`translateY(${dy}px)`;if(Math.abs(dy)>4)D.moved=true;
+  function place(y){if(!D)return;const dy=y-D.y0+(box().scrollTop-D.sc),R=D.rects,f=D.from;D.dy=dy;
+    D.row.style.translate=`0 ${dy}px`;
     const c=R[f].top+R[f].height/2+dy;let to=f;
     for(let j=f+1;j<R.length&&c>R[j].top+R[j].height/2;j++)to=j;
     for(let j=f-1;j>=0&&c<R[j].top+R[j].height/2;j--)to=j;
     if(to!==D.to){D.to=to;tapLight();D.rows.forEach((r,j)=>{if(r===D.row)return;r.style.transform=(f<to&&j>f&&j<=to)?`translateY(${-D.h}px)`:(to<f&&j>=to&&j<f)?`translateY(${D.h}px)`:''})}}
-  // near the top or the bottom (above the menu) the list scrolls by itself
+  // near the top or the bottom (above the menu) the page scrolls by itself
   function tick(){raf=0;if(!D)return;const v=box(),top=110,bot=innerHeight-((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bnavh'))||84)+60);
     const sp=lastY<top?-Math.min(14,(top-lastY)/5):lastY>bot?Math.min(14,(lastY-bot)/5):0;if(sp){v.scrollTop+=sp;place(lastY)}raf=requestAnimationFrame(tick)}
+  // let go: the card glides into its slot, then the list is redrawn in the new order (same places, no jump)
   function end(){if(!D)return;const d=D;D=null;cancelAnimationFrame(raf);raf=0;list().classList.remove('dragging');
-    d.rows.forEach(r=>{r.style.transition='';r.style.transform=''});d.row.classList.remove('drag');
-    if(d.moved)noClick=true,setTimeout(()=>noClick=false,350);
-    if(d.to===d.from)return;const dk=edDeck();if(!dk||dk.id==='gold')return;
-    const [c]=dk.cards.splice(d.from,1);dk.cards.splice(d.to,0,c);commitDraft();save();renderDeckEdit();if(dkId===S.deck)refreshData();tapPon()}
-  document.addEventListener('pointerdown',e=>{const row=e.target.closest&&e.target.closest('#dkList .dk-row2');if(!row||D)return;
-    if(e.target.closest('.lmv')){start(row,e);e.preventDefault();return}
-    if(e.target.closest('button')||!row.querySelector('.lmv'))return;
-    // press and hold the word: the row lifts after a moment, unless the finger moved (a scroll)
-    lp={x:e.clientX,y:e.clientY,id:e.pointerId,t:setTimeout(()=>{const p=lp;lp=null;if(p&&row.isConnected)start(row,{clientY:p.y,pointerId:p.id})},380)}});
+    noClick=true;setTimeout(()=>noClick=false,350);
+    const R=d.rects,f=d.from,t=d.to;let fy=0;
+    if(t>f)for(let j=f+1;j<=t;j++)fy+=R[j].height;else for(let j=t;j<f;j++)fy-=R[j].height;
+    fy+=d.sc-box().scrollTop;
+    d.row.classList.add('drop');d.row.classList.remove('drag');d.row.style.translate=`0 ${fy}px`;
+    setTimeout(()=>{d.rows.forEach(r=>{r.style.transition='';r.style.transform=''});d.row.classList.remove('drop');d.row.style.translate='';
+      if(t===f)return;const dk=edDeck();if(!dk||dk.id==='gold'){renderDeckEdit();return}
+      const [c]=dk.cards.splice(f,1);dk.cards.splice(t,0,c);commitDraft();save();renderDeckEdit();if(dkId===S.deck)refreshData()},180);
+    if(t!==f)setTimeout(tapPon,150)}
+  document.addEventListener('pointerdown',e=>{const row=e.target.closest&&e.target.closest('#dkList .dk-row2.mv');if(!row||D||e.target.closest('button'))return;
+    // a short press lifts the card, unless the finger moved first (that is a scroll)
+    lp={x:e.clientX,y:e.clientY,id:e.pointerId,t:setTimeout(()=>{const p=lp;lp=null;if(p&&row.isConnected)start(row,p.y,p.id)},300)}});
   document.addEventListener('pointermove',e=>{if(lp&&e.pointerId===lp.id&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8){clearTimeout(lp.t);lp=null}
     if(D&&e.pointerId===D.id){lastY=e.clientY;place(e.clientY)}});
   const up=e=>{if(lp&&e.pointerId===lp.id){clearTimeout(lp.t);lp=null}if(D&&e.pointerId===D.id)end()};
   document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
-  // while a row is held, the finger moves the row, not the page
+  // while a card is held, the finger moves the card, not the page
   document.addEventListener('touchmove',e=>{if(D&&e.cancelable)e.preventDefault()},{passive:false});
   document.addEventListener('click',e=>{if(noClick&&e.target.closest&&e.target.closest('#dkList')){e.stopPropagation();e.preventDefault();noClick=false}},true);
   document.addEventListener('contextmenu',e=>{if(D||lp)e.preventDefault()});
 }
+const dkLen=()=>{const dk=edDeck();return !dk?0:dk.id==='gold'?goldCards().length:(dk.cards||[]).length};
+// new words land in the list: they fade up one after another; the card count bumps
+function dkLand(from){const rows=[...$('dkList').querySelectorAll('.dk-row2')].filter(r=>+r.dataset.i>=from);if(!rows.length)return;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)rows.slice(0,24).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,delay:k*35,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+  const c=$('dkCount');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump');return rows[0]}
 // ---- card images (saved through the AI server into Cloudflare R2)
 const IMG_PER_DECK=5, IMG_FREE_TOTAL=30;
 function imgTotal(){let n=0;for(const c of S.goldAdd||[])if(c.img)n++;for(const d of S.decks)for(const c of d.cards||[])if(c.img)n++;if(dkDraft)for(const c of dkDraft.cards||[])if(c.img)n++;return n}
@@ -4196,12 +4224,16 @@ async function readPhotos(files){
   phMade=false; renderPhoto();
 }
 function readPhoto(file){return readPhotos([file])}
-let phNote='';
+let phNote='',phShown=false;
 function renderPhoto(){
   const box=$('dkPhoto'), n=phCards.filter(c=>c.on).length;
-  box.innerHTML=(phNote?`<p class="ph-err soft">${esc(phNote)}</p>`:'')+`<div class="ph-head"><span>${phCards.length}組 ${phMade?'作りました':'見つかりました'}${phCards.some(c=>c.dup)?'（もう入っているものは外しています）':''}</span><button id="phAll">${n===phCards.length?'すべて外す':'すべて選ぶ'}</button></div>`+
+  box.innerHTML=(phNote?`<p class="ph-err soft">${esc(phNote)}</p>`:'')+`<div class="ph-head"><span>${phCards.length}組 ${phMade?'作りました':'見つかりました'}${phCards.some(c=>c.dup)?'（もう入っているものは外しています）':''}</span><button id="phAll">${n===phCards.length?'すべて外す':'すべて選ぶ'}</button><button class="ph-x" id="phCancel" aria-label="やめる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`+
     phCards.map((c,i)=>`<div class="ph-row ${c.on?'':'off'}" data-i="${i}"><input type="checkbox" ${c.on?'checked':''} aria-label="追加する"><input type="text" class="en" value="${esc(c.en)}" aria-label="英語" autocapitalize="off" spellcheck="false"><span class="jpw"><input type="text" class="jp" value="${esc(c.jp)}" aria-label="日本語${c.ai?'（AIが付けた訳）':''}">${c.ai?'<i class="aitag" aria-hidden="true">AI訳</i>':''}</span></div>`).join('')+(phCards.some(c=>c.ai)?'<p class="ph-ainote"><i class="aitag">AI訳</i> は、写真に訳がなかったり読めなかったりしたので、AIが付けた訳です。違っていたら直してください。</p>':'')+
-    `<div class="ph-acts"><button class="btn" id="phCancel">やめる</button><button class="btn ok" id="phAdd" ${n?'':'disabled'}>${n}枚 追加する</button></div>`;
+    `<div class="ph-acts"><button class="btn ok" id="phAdd" ${n?'':'disabled'}>${n}枚 追加する</button></div>`;
+  // the first time the results show: the rows fade up one after another and the button rises from below
+  if(!phShown){phShown=true;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    [...box.querySelectorAll('.ph-head,.ph-row')].slice(0,16).forEach((r,k)=>r.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,delay:k*30,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}));
+    box.querySelector('.ph-acts').animate([{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:420,delay:180,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})}}
   box.querySelectorAll('.ph-row').forEach(r=>{const c=phCards[+r.dataset.i];
     r.querySelector('[type=checkbox]').onchange=e=>{c.on=e.target.checked;renderPhoto()};
     r.querySelector('.en').oninput=e=>{c.en=e.target.value};
@@ -4211,11 +4243,20 @@ function renderPhoto(){
   $('phAdd').onclick=()=>{
     const pick=phCards.filter(c=>c.on).map(c=>[c.en.trim(),c.jp.trim()]).filter(([e,j])=>e&&j);
     if(phTitle&&!$('dkName').value.trim())$('dkName').value=phTitle;
-    const n=addCards(pick); closePhoto();
-    toast(`<div><strong>${n}枚追加しました</strong>${!$('dkName').value.trim()?'<span>単語帳の名前を入れると保存されます</span>':''}</div>`);
-  };
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches, bx=$('dkPhoto');
+    const go=()=>{const before=dkLen(),n=addCards(pick); closePhoto();
+      const first=dkLand(before); if(first)first.scrollIntoView({behavior:still?'auto':'smooth',block:'center'});
+      toast(`<div><strong>${n}枚追加しました</strong>${!$('dkName').value.trim()?'<span>単語帳の名前を入れると保存されます</span>':''}</div>`)};
+    if(still){go();return}
+    // the chosen words slide away one after another, the results fold up, then the words appear in the list
+    $('phAdd').disabled=true;tapPon();
+    const rows=[...bx.querySelectorAll('.ph-row:not(.off)')],vis=rows.filter(r=>{const q=r.getBoundingClientRect();return q.bottom>0&&q.top<innerHeight}).slice(0,14);
+    vis.forEach((r,k)=>r.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(40px) scale(.96)'}],{duration:260,delay:k*28,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'}));
+    bx.querySelector('.ph-acts').animate([{opacity:1},{opacity:0,transform:'translateY(30px)'}],{duration:220,fill:'forwards'});
+    setTimeout(()=>{const h=bx.offsetHeight;bx.style.overflow='hidden';
+      bx.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',marginTop:'0px'}],{duration:280,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).onfinish=()=>{bx.getAnimations().forEach(a=>a.cancel());bx.style.overflow='';go()}},vis.length*28+200)};
 }
-function closePhoto(){phCards=[];phTitle='';phNote='';const b=$('dkPhoto');b.hidden=true;b.innerHTML='';$('dkPhotoIn').value=''}
+function closePhoto(){phCards=[];phTitle='';phNote='';phShown=false;const b=$('dkPhoto');b.hidden=true;b.innerHTML='';$('dkPhotoIn').value=''}
 // ---- AI makes a deck
 const GEN_LIMIT=2;
 const GEN_CHIPS=[['toeic600','TOEIC 600点'],['toeic730','TOEIC 730点'],['toeic860','TOEIC 860点'],['bizmail','ビジネスメール'],['meeting','会議の英語'],['eiken2','英検2級'],['eikenp1','英検準1級'],['travel','海外旅行']];
@@ -6296,7 +6337,17 @@ $('libNew').onclick=()=>openDeckEdit('new');
 $('dkName').onchange=()=>{if(dkId==='gold')return;if(dkDraft&&dkDraft.id===dkId){commitDraft();return}const dk=deckOf(dkId);if(dk){dk.name=$('dkName').value.trim();save()}};
 const dkAdd=()=>{const en=$('dkEn').value.trim(),jp=$('dkJp').value.trim(); if(!en){$('dkEn').focus();return} if(!jp){$('dkJp').focus();return}
   {const old=dupCard(en); if(old){toast(`<div><strong>以前同じ単語を入力しました</strong><span>${esc(old.en)}＝${esc(old.jp)}</span></div>`);$('dkEn').select();return}}
-  if(addCards([[en,jp,$('dkMemo').value]])){$('dkEn').value='';$('dkJp').value='';$('dkMemo').value='';$('dkEn').focus();toast('<div><strong>カードを追加しました</strong></div>')}else toast('<div><strong>同じカードがもうあります</strong></div>')};
+  const before=dkLen(),fr=$('dkEn').getBoundingClientRect();
+  if(addCards([[en,jp,$('dkMemo').value]])){$('dkEn').value='';$('dkJp').value='';$('dkMemo').value='';$('dkEn').focus({preventScroll:true});tapPon();
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      // a small card with the word lifts off the input and flies into the 「◯枚」 count
+      const g=document.createElement('div'),to=$('dkCount').getBoundingClientRect();
+      g.className='dk-fly';g.innerHTML=`<b>${esc(en)}</b><span>${esc(jp)}</span>`;g.style.cssText=`left:${fr.left}px;top:${fr.top}px;width:${fr.width}px`;document.body.appendChild(g);
+      const dx=to.left+to.width/2-(fr.left+fr.width/2),dy=to.top+to.height/2-(fr.top+fr.height/2);
+      g.animate([{transform:'none',opacity:1},{transform:`translate(${dx*.15}px,${dy*.35-24}px) scale(.8)`,opacity:1,offset:.45},{transform:`translate(${dx}px,${dy}px) scale(.12)`,opacity:.2}],{duration:560,easing:'cubic-bezier(.5,0,.3,1)'}).onfinish=()=>g.remove();
+      const card=document.querySelector('#deckv .dk-add');card&&card.animate([{transform:'scale(.98)'},{transform:'none'}],{duration:260,easing:'cubic-bezier(.3,1.6,.5,1)'});
+      setTimeout(()=>dkLand(before),420)}else dkLand(before)}
+  else toast('<div><strong>同じカードがもうあります</strong></div>')};
 $('dkAddBtn').onclick=dkAdd;
 document.querySelectorAll('.dk-seg [data-dm]').forEach(b=>b.onclick=()=>{setDm(b.dataset.dm);if(b.dataset.dm==='one')$('dkEn').focus({preventScroll:true})});
 $('dkPhotoIn2').onchange=e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length)readPhotos(fs)};
