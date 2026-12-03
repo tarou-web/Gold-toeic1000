@@ -4357,6 +4357,8 @@ function fanfare(){
 function hapN(){const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return null;
   return (m,o)=>{try{const H=C.Plugins&&C.Plugins.Haptics;if(H&&H[m])return H[m](o).catch(()=>{});if(C.nativePromise)return C.nativePromise('Haptics',m,o).catch(()=>{})}catch(e){}}}
 // one soft "pon" for a button press (the 振動 setting turns it off)
+// a soft tick, lighter than the button pon: used when a card turns over
+function tapLight(){if($('vib').value!=='on')return;const h=hapN();if(h)h('impact',{style:'LIGHT'})}
 function tapPon(){if($('vib').value!=='on')return;const h=hapN();if(h){h('impact',{style:'MEDIUM'});return}
   try{if(navigator.vibrate&&navigator.vibrate(12))return}catch(e){} try{$('hapt').click()}catch(e){}}
 function buzz(ok){
@@ -4511,7 +4513,7 @@ function flip(){
   const from=turned?180:0, to=turned?0:180, dir=to>from?1:-1;
   turned=!turned; f.classList.toggle('turned',turned);
   const D=640, MID=.4;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!f.animate){f.classList.toggle('showback',turned);return}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!f.animate){f.classList.toggle('showback',turned);tapLight();return}
   flipAnim=f.animate([
     {transform:`rotateY(${from}deg)`,easing:'cubic-bezier(.45,0,.9,.6)'},
     {transform:`rotateY(${from+90*dir}deg)`,offset:MID,easing:'cubic-bezier(.1,.5,.4,1)'},
@@ -4519,7 +4521,7 @@ function flip(){
     {transform:`rotateY(${to}deg)`}
   ],{duration:D});
   // swap faces exactly when the card is edge-on
-  flipTimer=setTimeout(()=>f.classList.toggle('showback',turned),D*MID);
+  flipTimer=setTimeout(()=>{f.classList.toggle('showback',turned);tapLight()},D*MID);   // the light tick lands as the card turns edge-on
   flipAnim.onfinish=()=>{flipAnim=null};
 }
 // where you are in the chosen range: the range on the left, a thin progress bar, and "12 / 100" on the right
