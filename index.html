@@ -7427,8 +7427,11 @@ header(); setTab(tab); initSync(); initAcct();
     if(!t){b.className='bt-bub';return}b.className='bt-bub'+(cls?' '+cls:'');b.textContent=t;void b.offsetWidth;b.classList.add('on');
     if(ms)b._t=setTimeout(()=>{b.classList.remove('on')},ms)}
   function dStamp(w,t){const short=[...t].length<=2;dBub(w,t,'emo'+(short?' big':''),2400);
-    const m=$(w==='me'?'gdMm':'gdMo');rvFire(m.querySelector('.mfig'),t==='👍'?'wave':t==='🔥'?'correct':'tap');   // 👍 waves, 🔥 the right-answer move
-    tapLight()}   // 👍 waves, 🔥 jumps with both arms floating up
+    const m=$(w==='me'?'gdMm':'gdMo');
+    // 👍 waves, 🔥 the right-answer move, 😆 laughs (eyes shut, shaking), 😱 jolts up wide-eyed and trembles, 👏 claps, 🙏 hands together and bows
+    const mv={'👍':'wave','🔥':'correct','😆':'laugh','😱':'shock','👏':'clap','🙏':'pray'}[t]||'tap',f=m.querySelector('.mfig');
+    if(!rvFire(f,mv))rvFire(f,'tap');   // an old cached mimo.riv without the new moves: the old tap
+    tapLight()}
   function dLoop(){if(!O||O.dead)return; const now=performance.now(),dt=now-O.t; O.t=now;
     if(!O.paused&&!O.ended){const s=O[O.turn]; s.left=Math.max(0,s.left-dt);
       if(s.left>10000){const sec=Math.ceil(s.left/1000);if(sec!==O.lastSec){O.lastSec=sec;gS(sec%2?'tick':'tock')}}
