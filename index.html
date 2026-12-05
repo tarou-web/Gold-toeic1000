@@ -280,7 +280,8 @@ html.th-dark .cs-seg button[aria-pressed=true]{background:#3a3a3f}
 .cs-nb input::placeholder{color:var(--yink);opacity:.45}
 .cs-sl,.cs-sl .th{touch-action:none}
 html.kbn .cssheet{transition:transform .45s var(--spring),bottom .3s cubic-bezier(.38,.7,.125,1)}
-html.kbn .cssheet.on{bottom:var(--kb,0px)}
+html.kbn .cssheet.on{bottom:max(0px,calc(var(--kb,0px) - var(--cs-off,0px)))}
+html.kb-on .cssheet.on{padding-bottom:14px}
 @media (max-width:560px){.controls.ctl2{grid-template-columns:1.3fr 1fr 1fr 1fr}}
 label.ctl{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:var(--muted);font-weight:800}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -6390,10 +6391,11 @@ function csOpen(){csFromRange();csD={filter:$('filter').value,dir:$('dir').value
 }
 let csT=0,csY=0;
 // closing the range sheet: drop the keyboard and unpin the page behind it
-function csUnlock(){const a=document.activeElement;if(a&&$('csSheet').contains(a)&&a.blur)a.blur();document.documentElement.classList.remove('cs-open')}
+function csUnlock(){const a=document.activeElement;if(a&&$('csSheet').contains(a)&&a.blur)a.blur();document.documentElement.classList.remove('cs-open');document.documentElement.style.removeProperty('--cs-off')}
 // while the sheet is open the keyboard must not push the page behind it up
-function csPin(){if(document.documentElement.classList.contains('cs-open')&&Math.abs(scrollY-csY)>1)scrollTo(0,csY)}
-addEventListener('scroll',csPin,{passive:true});if(window.visualViewport)visualViewport.addEventListener('scroll',csPin);
+function csPin(){const de=document.documentElement;if(!de.classList.contains('cs-open'))return;if(Math.abs(scrollY-csY)>1)scrollTo(0,csY);
+  const vv=window.visualViewport;de.style.setProperty('--cs-off',(vv?Math.max(0,Math.round(vv.offsetTop)):0)+'px')}
+addEventListener('scroll',csPin,{passive:true});if(window.visualViewport){visualViewport.addEventListener('scroll',csPin);visualViewport.addEventListener('resize',csPin)}
 function csClose(){const sh=$('csSheet');if(!sh.classList.contains('on'))return;csUnlock();sh.classList.add('closing');sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('csDim').classList.remove('on');
   csT=setTimeout(()=>{sh.classList.remove('closing');sh.style.transform='';sh.style.transition='';$('csDim').style.opacity='';$('csDim').style.transition=''},280)}
 function csCommit(){if(!csD||!csV)return;let ch=false;for(const k of ['filter','dir','order'])if($(k).value!==csD[k]){$(k).value=csD[k];ch=true}
