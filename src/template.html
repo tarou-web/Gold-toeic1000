@@ -2809,6 +2809,20 @@ html.th-light #shopnv .sn-box2 .sn-cats button[aria-selected=true]{background:#2
 #shopnv .sn-box2 .sn-shelf .sn-pr .coin{width:16px;height:16px}
 #shopnv .sn-box2 .sn-shelf .sn-it.on{background:var(--green-s);box-shadow:inset 0 0 0 2px var(--green)}
 html.th-light #shopnv .sn-box2 .sn-shelf .sn-it:not(.on){box-shadow:0 3px 0 #e1dee9}
+/* shop cards (v367): tall card = Mimo wearing it, small card = the item alone; with 6 or more left the 3rd card on go in two rows. Text sits bottom-left on both */
+#shopnv .sn-box2 .sn-shelf .sn-it{position:relative;display:block;width:152px;height:218px;padding:0;overflow:hidden;text-align:left}
+#shopnv .sn-box2 .sn-shelf .sn-it .sh-pv{position:absolute;left:26px;top:6px;width:100px;margin:0}
+#shopnv .sn-box2 .sn-shelf .sn-tx{position:absolute;left:12px;right:8px;bottom:11px;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+#shopnv .sn-box2 .sn-shelf .sn-nm{margin:0;white-space:nowrap;line-height:1.15}
+#shopnv .sn-box2 .sn-shelf .sn-pr{color:var(--muted)}
+#shopnv .sn-box2 .sn-shelf.two{display:grid;grid-auto-flow:column dense;grid-template-rows:repeat(2,104px);grid-auto-columns:max-content;gap:10px}
+#shopnv .sn-box2 .sn-shelf.two .sn-it{grid-row:span 2}
+#shopnv .sn-box2 .sn-shelf.two .sn-it.sm{grid-row:auto;width:112px;height:104px}
+#shopnv .sn-box2 .sn-shelf .sn-it.sm .sn-ic{position:absolute;left:10px;right:10px;top:5px;height:56px}
+#shopnv .sn-box2 .sn-shelf .sn-it.sm .sn-tx{left:11px;right:6px;bottom:7px}
+#shopnv .sn-box2 .sn-shelf .sn-it.sm .sn-nm,#shopnv .sn-box2 .sn-shelf .sn-it.sm .sn-pr{font-size:12.5px}
+.sn-icsvg{display:block;width:100%;height:100%;overflow:hidden}
+.sn-empty{flex:1;min-height:104px;display:grid;place-items:center;border-radius:20px;background:var(--surface);color:var(--muted);font-family:var(--f-jp);font-weight:800;font-size:14px}
 .snsheet{position:fixed;inset:0;z-index:64;pointer-events:none;visibility:hidden;transition:visibility 0s linear .38s}
 .snsheet.open{pointer-events:auto;visibility:visible;transition:visibility 0s}
 .sn-dim{position:absolute;inset:0;background:rgba(20,18,30,.45);opacity:0;transition:opacity .28s ease}
@@ -4529,6 +4543,21 @@ function snBarUpd(){
   document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='snItems')snBarUpd()},true);
   if(typeof ResizeObserver!=='undefined')requestAnimationFrame(()=>{const b=$('snBar');b&&new ResizeObserver(snBarUpd).observe(b)});
 }
+// shop (v367): the small cards show the item alone. Crop the 221x320 frame to the item's own box (measured once, off screen)
+const ACC_BOX={};
+function accIcon(id){
+  const v=ACC_SVG[id]; if(!v)return '';
+  let b=ACC_BOX[id];
+  if(!b){
+    const h=document.createElement('div'); h.style.cssText='position:fixed;left:-9999px;top:0;width:300px;height:400px;visibility:hidden;pointer-events:none';
+    h.innerHTML=v; document.body.appendChild(h);
+    try{const g=h.firstElementChild.getBBox(); b=[g.x,g.y,g.width,g.height]}catch(e){b=null}
+    h.remove(); if(!b||!(b[2]>0)||!(b[3]>0))b=[0,0,221,320];
+    ACC_BOX[id]=b;
+  }
+  const p=Math.max(b[2],b[3])*.05;
+  return v.replace(/viewBox="[^"]*"/,`viewBox="${b[0]-p} ${b[1]-p} ${b[2]+2*p} ${b[3]+2*p}"`).replace(/class="m-(acc|glass)"/,'class="sn-icsvg" preserveAspectRatio="xMidYMid meet"')
+}
 function renderShopTab(){
   requestAnimationFrame(snBarUpd);
   $('snCoins').textContent=S.coins||0;
@@ -4548,8 +4577,13 @@ function renderShopTab(){
   {const sh=$('snSheet'),was=sh.classList.contains('open');sh.classList.toggle('open',!!it);sh.setAttribute('aria-hidden',it?'false':'true');if(it&&!was)setTimeout(()=>{const b=$('snBuy')||$('snWear')||$('snOff');b&&b.focus({preventScroll:true})},60)}
   $('snCats').innerHTML=cats.map(([sl,l])=>`<button role="tab" data-cat="${sl}" aria-selected="${sl===snCat}">${l}</button>`).join('');
   const pv=x=>slot==='head'?fig('','',x.id):slot==='neck'?fig('','','',x.id):fig('',x.id,'');
-  $('snItems').innerHTML=list.map(x=>{const o=S.owned[x.id],w=worn===x.id;
-    return `<button class="sn-it ${x.id===snSel?'on':''}" data-it="${x.id}" aria-pressed="${x.id===snSel}" aria-label="${esc(x.name)}"><span class="sh-pv mfig" data-rvm>${pv(x)}</span><span class="sn-nm">${esc(x.short||x.name)}</span><span class="sn-pr">${w?'着ている':o?'持っている':C+x.price}</span></button>`}).join('');
+  // things you already own are gone from the shop. 6 or more left: the 1st and 2nd are tall cards, the 3rd on are small two-row cards
+  const avail=list.filter(x=>!S.owned[x.id]), two=avail.length>=6;
+  $('snItems').classList.toggle('two',two);
+  $('snItems').innerHTML=avail.length?avail.map((x,n)=>{const sm=two&&n>=2,
+    tx=`<span class="sn-tx"><span class="sn-nm">${esc(x.short||x.name)}</span><span class="sn-pr">${C+x.price}</span></span>`,
+    at=`class="sn-it${sm?' sm':''}${x.id===snSel?' on':''}" data-it="${x.id}" aria-pressed="${x.id===snSel}" aria-label="${esc(x.name)}"`;
+    return sm?`<button ${at}><span class="sn-ic" aria-hidden="true">${accIcon(x.id)}</span>${tx}</button>`:`<button ${at}><span class="sh-pv mfig" data-rvm>${pv(x)}</span>${tx}</button>`}).join(''):'<div class="sn-empty">ぜんぶ買いました</div>';
   $('snCats').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{snCat=b.dataset.cat;snSel=null;renderShopTab();$('snItems').scrollLeft=0});
   $('snItems').querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{const sl=$('snItems').scrollLeft;snSel=b.dataset.it;renderShopTab();$('snItems').scrollLeft=sl});
   const no=$('snNo'); if(no)no.onclick=closeSnSheet;
