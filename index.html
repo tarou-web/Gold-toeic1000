@@ -2941,13 +2941,15 @@ button.me-s{cursor:pointer}
 .wdv .me-stage{isolation:isolate}
 .wdv .me-body{flex:1;min-height:0;width:100%;max-width:none;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:-4px;position:relative;z-index:2;background:var(--surface);border-radius:28px 28px 0 0;padding:8px 16px calc(32px + env(safe-area-inset-bottom,0px));gap:12px}
 .wdv .wardrobe.inme,html.th-light .wdv .wardrobe.inme{background:none;padding:0;border-radius:0;box-shadow:none}
+.wardrobe.inme .wd-sticky{position:sticky;top:-8px;z-index:5;background:var(--surface);margin:0 -16px;padding:8px 16px 12px}
+.wardrobe.inme .wd-sticky:has(.wd-chips){padding-bottom:10px}
 .wardrobe.inme .wd-tabs{display:flex;border-bottom:2px solid var(--line)}
 .wardrobe.inme .wd-tabs button{flex:1;display:block;gap:0;text-align:center;justify-content:center;border:0;border-radius:0;background:none;padding:10px 0 9px;margin-bottom:-2px;border-bottom:4px solid transparent;font:inherit;font-family:var(--f-jp);font-weight:900;font-size:1rem;color:var(--muted);cursor:pointer}
 .wardrobe.inme .wd-tabs button[aria-selected=true]{background:none;color:var(--fg);border-bottom-color:var(--green)}
 .wardrobe.inme .wd-chips{display:flex;gap:8px;margin-top:12px}
 .wardrobe.inme .wd-chips button{display:block;padding:7px 18px;border-radius:99px;border:2px solid var(--line);background:var(--bg2);color:var(--muted);font:inherit;font-family:var(--f-jp);font-weight:800;font-size:.88rem;cursor:pointer}
 .wardrobe.inme .wd-chips button[aria-pressed=true]{background:var(--green-s);border-color:var(--green);color:var(--green-ink)}
-.wardrobe.inme .wd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin-top:14px}
+.wardrobe.inme .wd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin-top:4px}
 .wardrobe.inme .wd-c{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;border-radius:0;background:none;color:var(--fg);font:inherit;cursor:pointer;min-width:0}
 .wardrobe.inme .wd-c:active{transform:scale(.96)}
 .wardrobe.inme .wd-ci{position:relative;width:100%;height:164px;box-sizing:border-box;border-radius:20px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:var(--surface2);border:2px solid var(--line)}
@@ -2955,7 +2957,7 @@ button.me-s{cursor:pointer}
 .wardrobe.inme .wd-ci .wthumb{width:88%;flex:none;margin:0}
 .wardrobe.inme .wd-cl{font-family:var(--f-jp);font-weight:800;font-size:.8rem;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
 .wardrobe.inme .wd-c[aria-pressed=true] .wd-cl{color:var(--green-ink)}
-.wardrobe.inme .wd-c.lock .wthumb{opacity:.4;filter:grayscale(.8)}
+.wardrobe.inme .wd-c.lock .wthumb img,.wardrobe.inme .wd-c.lock .wthumb svg{opacity:.45}
 .wardrobe.inme .wd-c.lock .wd-cl{color:var(--muted)}
 .wardrobe.inme .wd-lk{position:absolute;top:8px;right:8px;display:flex;color:var(--muted)}
 .wardrobe.inme .wd-pz{position:absolute;left:0;right:0;bottom:8px;margin:0 auto;width:max-content;display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:var(--surface);border:1.5px solid var(--line);font-family:var(--f);font-weight:800;font-size:.8rem;color:var(--fg)}
@@ -4188,14 +4190,14 @@ function renderWardrobeMe(){
     head='';cards=Array.from({length:6},()=>'<div class="wd-c"><span class="wd-ci wd-ph">?</span><span class="wd-cl">もうすぐ</span></div>').join('');
   }else{
     const isSkin=wdTab==='skin',sub=subs.find(x=>x[0]===wdSub)||subs[0];
-    const list=ITEMS.filter(it=>isSkin?it.type==='skin':it.slot===sub[2]).sort((a,b)=>a.price-b.price);
+    const list=ITEMS.filter(it=>isSkin?it.type==='skin':it.slot===sub[2]).sort((a,b)=>(!!S.owned[b.id]-!!S.owned[a.id])||a.price-b.price);
     const sel=isSkin?c.skin:c[sub[0]];
     const pv=id=>isSkin?fig(id,'',''):sub[0]==='hat'?fig('','',id):sub[0]==='face'?fig('',id,''):fig('','','',id);
     head=isSkin?'':'<div class="wd-chips">'+subs.map(x=>`<button data-ws="${x[0]}" aria-pressed="${x[0]===sub[0]}">${x[1]}</button>`).join('')+'</div>';
     cards=[{id:'',name:'なし'},...list].map(it=>{const own=!it.id||!!S.owned[it.id],on=sel===it.id;
       return `<button class="wd-c${own?'':' lock'}" data-wc="${it.id}" data-own="${own?1:0}" aria-pressed="${on}" aria-label="${esc(it.name)}${own?'':'（ショップで買えます）'}"><span class="wd-ci"><span class="wthumb">${pv(it.id)}</span>${own?'':LK+`<span class="wd-pz">${C}${it.price}</span>`}</span><span class="wd-cl">${esc(it.short||it.name)}</span></button>`}).join('');
   }
-  wd.innerHTML=`<div class="wd-tabs" role="tablist">${[['wear','着せ替え'],['skin','スキン']].map(x=>`<button role="tab" data-wt="${x[0]}" aria-selected="${x[0]===wdTab}">${x[1]}</button>`).join('')}</div>${head}<div class="wd-grid">${cards}</div>`;
+  wd.innerHTML=`<div class="wd-sticky"><div class="wd-tabs" role="tablist">${[['wear','着せ替え'],['skin','スキン']].map(x=>`<button role="tab" data-wt="${x[0]}" aria-selected="${x[0]===wdTab}">${x[1]}</button>`).join('')}</div>${head}</div><div class="wd-grid">${cards}</div>`;
   wd.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{wdTab=b.dataset.wt;renderWardrobeMe()});
   wd.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wdSub=b.dataset.ws;renderWardrobeMe()});
   wd.querySelectorAll('[data-wc]').forEach(b=>b.onclick=()=>{
