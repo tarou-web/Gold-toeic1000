@@ -1527,7 +1527,26 @@ body.testing .czs [data-bx]{cursor:text;border-radius:10px}
 .mcd-t small{font-size:.8rem;color:var(--muted);font-weight:700}.mcd-t small b{color:var(--fg)}
 .mcd-t .rd-c{margin-top:4px}
 .rd-c .r{background:var(--red-s);color:var(--red-ink)}
-.mcdone .rd-list{max-height:min(190px,calc(100dvh - 520px));min-height:138px}
+.mcdone{min-height:340px}
+.mcdone .rd-box{flex:1;min-height:0;display:flex;flex-direction:column}
+.mcdone .rd-list{flex:1;min-height:0;max-height:none;overflow-y:auto}
+.rd-btns.three{grid-template-columns:1fr 56px 2fr;align-items:stretch}
+.rd-btns .rd-ask{width:56px;min-height:52px;padding:0;display:grid;place-items:center;color:#f5c518;border-radius:18px;border:1px solid var(--line);border-bottom-width:1px;background:var(--surface);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rd-btns .rd-ask:active{transform:scale(.94)}
+/* picker: which English to ask the AI about */
+.pk-t{margin:0;font-family:var(--f-jp);font-weight:900;font-size:1.1rem;text-align:center}
+.pk-l{display:flex;flex-direction:column;gap:8px;max-height:min(46dvh,380px);overflow-y:auto;margin:0 -4px;padding:2px 4px}
+.pk-h{margin:4px 2px 0;font-family:var(--f-jp);font-weight:800;font-size:.74rem;color:var(--muted)}
+.pk-r{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);font:inherit;font-family:var(--f-jp);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pk-r:active{transform:scale(.98)}
+.pk-r .pk-d{width:10px;height:10px;border-radius:50%;flex:none;background:var(--red)}.pk-r .pk-d.y{background:var(--green)}
+.pk-r .pk-w{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pk-r b{font-weight:800;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-r small{font-weight:700;font-size:.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-r .pk-c{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;color:transparent;background:var(--surface)}
+.pk-r[aria-pressed=true]{background:var(--green-s);border:2px solid var(--green);padding:10px 13px}
+.pk-r[aria-pressed=true] .pk-c{background:var(--green);border-color:var(--green);color:var(--on-green)}
+#pkGo{height:52px;border-radius:16px;font-size:16px}
 .rd-row .mk.r{background:var(--red);color:#18181a}
 .mc-r.ng{background:var(--red-s);align-items:flex-start;padding-top:8px;padding-bottom:8px}
 .mc-r.ng .mk{margin-top:3px}
@@ -1733,9 +1752,9 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #v-mc .quiz{gap:8px!important}
 #v-mc .ask{padding-top:14px}
 #v-mc .bubble .say-box{padding:4px 16px 16px}
-#v-mc .bubble .txt{font-size:calc(1.3rem*var(--mcf,1))!important}
-#v-mc .opts{gap:calc(8px*var(--mcf,1))}
-#v-mc .opt{font-size:calc(.95rem*var(--mcf,1));padding:calc(11px*var(--mcf,1)) 12px;line-height:1.3}
+#v-mc .bubble .txt{font-size:calc(1.3rem*min(var(--mcf,1),1))!important}
+#v-mc .opts{gap:calc(8px*var(--mcf,1) + var(--mcx,0px)*.3)}
+#v-mc .opt{font-size:calc(.95rem*var(--mcf,1));padding:calc(11px*var(--mcf,1) + var(--mcx,0px)) 12px;line-height:1.3}
 #v-mc .opt .k{width:calc(26px*var(--mcf,1));height:calc(26px*var(--mcf,1))}
 .tabs,.dk-seg,.bnav,.rvg-pills,.tseg,.cs-seg,.gm-seg2{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tabs button{transition:background .15s,color .15s}
@@ -3522,6 +3541,16 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
     <div class="sn-stg2"><span class="sn-tag" id="snTag"></span><div class="mfig" id="snFig"></div></div>
     <div class="sn-nr"><div><b id="snName"></b><small id="snCatL"></small></div><span class="sn-pz" id="snPrice"></span></div>
     <div class="sn-act" id="snAct"></div>
+  </div>
+</div>
+
+<div class="snsheet" id="pkSheet" aria-hidden="true">
+  <div class="sn-dim" id="pkDim"></div>
+  <div class="sn-pane" role="dialog" aria-modal="true" aria-labelledby="pkT">
+    <span class="sn-hd" aria-hidden="true"></span>
+    <h3 class="pk-t" id="pkT">どの英語について聞く？</h3>
+    <div class="pk-l" id="pkL"></div>
+    <div class="sn-act"><button class="sn-buy sub" id="pkNo">やめる</button><button class="sn-buy" id="pkGo">聞く</button></div>
   </div>
 </div>
 
@@ -5936,12 +5965,14 @@ function fitMc(){
   const v=$('v-mc'), nav=document.querySelector('.bnav'); if(!v||v.hidden||!nav)return;
   const dn=v.querySelector('.mcdone');
   if(dn){ // done screen: shrink the scroll box so the buttons stay above the menu bar
-    const L=dn.querySelector('.rd-list'),B=dn.querySelector('.rd-btns'); if(!L||!B)return; L.style.maxHeight='';
-    const over=B.getBoundingClientRect().bottom-(nav.getBoundingClientRect().top-12);
-    if(over>0)L.style.maxHeight=Math.max(138,L.getBoundingClientRect().height-over)+'px'; return}
-  v.style.setProperty('--mcf',1); const last=v.querySelector('.opts .opt:last-child'); if(!last)return;
+    const L=dn.querySelector('.rd-list'),B=dn.querySelector('.rd-btns'); if(!L||!B)return;
+    dn.style.height='';dn.style.height=Math.max(340,nav.getBoundingClientRect().top-12-dn.getBoundingClientRect().top)+'px'; return}
+  v.style.setProperty('--mcf',1); v.style.setProperty('--mcx','0px'); const last=v.querySelector('.opts .opt:last-child'); if(!last)return;
   const lim=nav.getBoundingClientRect().top-10;
-  for(let f=1;f>=.72;f-=.04){v.style.setProperty('--mcf',f.toFixed(2)); if(last.getBoundingClientRect().bottom+scrollY<=lim)break}
+  for(let f=1.16;f>=.72;f-=.04){v.style.setProperty('--mcf',f.toFixed(2)); if(last.getBoundingClientRect().bottom+scrollY<=lim)break}
+  // still room under the choices: spread it into the choices (taller cards, a little more gap) so the bottom isn't empty
+  const free=lim-(last.getBoundingClientRect().bottom+scrollY),n=v.querySelectorAll('.opts .opt').length;
+  if(free>2&&n)v.style.setProperty('--mcx',Math.min(2.5,free/(n*2+(n-1)*.3)).toFixed(1)+'px')
 }
 addEventListener('resize',()=>{if(tab==='mc')fitMc()});
 function renderMc0(){
@@ -5960,9 +5991,9 @@ function renderMc0(){
     v.innerHTML=`<div class="rdone mcdone">
       <div class="mcd-h"><div class="qd-ring sm" style="--p:${acc}"><span>${acc}<small>%</small></span></div><div class="mcd-t"><h2>クイズ完了！</h2><small>${ms.n}問中 <b>${ms.r}問</b> 正解</small><div class="rd-c"><span class="y">正解 ${ms.r}</span>${ng?`<span class="r">まちがえ ${ng}</span>`:''}</div></div></div>
       <div class="rd-box"><div class="rd-bh"><span>このクイズで出た単語 ${list.length}</span><span>${list.length>5?'枠の中をスクロール':''}</span></div><div class="rd-list">${rows}</div></div>
-      <div class="rd-btns"><button class="btn" id="mQuit">おわる</button><button class="btn ok" id="mAgain">次のクイズへ</button></div></div>`;
+      <div class="rd-btns three"><button class="btn" id="mQuit">おわる</button><button class="btn rd-ask" id="mAsk" aria-label="ミーモに聞く"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.7 8.3 15.7 11.3 21.5 12 15.7 12.7 12.7 15.7 12 21.5 11.3 15.7 8.3 12.7 2.5 12 8.3 11.3 11.3 8.3 12 2.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button><button class="btn ok" id="mAgain">次のクイズへ</button></div></div>`;
     v.querySelector('.rd-list').onclick=e=>{const b=e.target.closest('[data-say-id]');if(!b)return;const d=MQ.find(x=>String(x.id)===b.dataset.sayId);d&&speak(d.en)};
-    fanfare(); $('mAgain').onclick=()=>{startMc();scrollTo(0,0);renderMc()}; $('mQuit').onclick=()=>{startMc();scrollTo(0,0);setTab('card')};return}
+    fanfare(); $('mAsk').onclick=()=>openMcPick(list); $('mAgain').onclick=()=>{startMc();scrollTo(0,0);renderMc()}; $('mQuit').onclick=()=>{startMc();scrollTo(0,0);setTab('card')};return}
   const d=MQ[mi], je=$('dir').value==='je';
   let opts=mOpts&&mOpts.mi===mi&&mOpts.id===d.id?mOpts.list:null;
   if(!opts){opts=shuf([d,...trickyOpts(d,je)]);mOpts={mi,id:d.id,list:opts}}
@@ -5977,6 +6008,20 @@ function renderMc0(){
    </div>`;
   v.querySelectorAll('.opt').forEach(b=>b.onclick=()=>mcAnswer(b,d,je));
 }
+// result screen: pick which English to ask Mimo about (or none), then open the chat
+let pkSel='',pkList=[];
+function closePk(){const sh=$('pkSheet');sh.classList.remove('open');sh.setAttribute('aria-hidden','true')}
+function pkRender(){
+  const bad=pkList.filter(d=>!ms.res[d.id]),ok=pkList.filter(d=>ms.res[d.id]);
+  const row=(id,t,sm,dot)=>`<button class="pk-r" data-pk="${esc(String(id))}" aria-pressed="${String(id)===pkSel}">${dot===undefined?'':`<i class="pk-d${dot?' y':''}"></i>`}<span class="pk-w"><b>${esc(t)}</b><small>${esc(sm)}</small></span><span class="pk-c"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></button>`;
+  $('pkL').innerHTML=row('','選択しない','単語は決めずに、自由に質問する')
+    +(bad.length?'<div class="pk-h">まちがえた単語</div>'+bad.map(d=>row(d.id,d.en,d.jp,false)).join(''):'')
+    +(ok.length?'<div class="pk-h">正解した単語</div>'+ok.map(d=>row(d.id,d.en,d.jp,true)).join(''):'');
+  $('pkL').querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pkSel=b.dataset.pk;pkRender()});
+}
+function openMcPick(list){pkList=list;pkSel='';pkRender();const sh=$('pkSheet');sh.classList.add('open');sh.setAttribute('aria-hidden','false')}
+$('pkDim').onclick=closePk;$('pkNo').onclick=closePk;
+$('pkGo').onclick=()=>{const d=pkSel?pkList.find(x=>String(x.id)===pkSel):null;closePk();setTimeout(()=>openAsk(d||ASK_FREE),120)};
 function mcNext(){clearTimeout(mT);if(!manswered)return;manswered=false;mi++;renderMc()}
 function mcAnswer(b,d,je){
   if(manswered){mcNext();return} manswered=true;
