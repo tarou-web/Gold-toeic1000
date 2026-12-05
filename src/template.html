@@ -657,7 +657,7 @@ body.has-hat .tracklabel{padding-right:80px}
 .ask-card .af img{width:100%;display:block}
 .ask-card .af .m-glass,.ask-card .af .m-acc{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ask{overscroll-behavior:none}
-html.ask-open,html.ask-open body{overflow:hidden;overscroll-behavior:none}
+html.ask-open,html.ask-open body,html.cs-open,html.cs-open body{overflow:hidden;overscroll-behavior:none}
 .ask-card .en .w{cursor:pointer;border-radius:6px;transition:background .2s}
 .ask-card .en .w.copied{animation:wpop .9s ease-out}
 @keyframes wpop{0%,30%{background:rgba(255,255,255,.55)}100%{background:transparent}}
@@ -4609,7 +4609,7 @@ function navOn(id){for(const b of document.querySelectorAll('.bnav button'))b.cl
 function closeNavViews(){if(typeof snSel!=='undefined'&&snSel){snSel=null;const sh=$('snSheet');sh.classList.remove('open');sh.setAttribute('aria-hidden','true')}libSel=null;libArm=false;for(const id of ['libv','shopnv','gamev']){const v=$(id);v.classList.remove('open');v.setAttribute('aria-hidden','true')} document.body.classList.remove('sv-lock')}
 function openNavView(id){if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();const v=$(id);v.classList.add('open');v.setAttribute('aria-hidden','false');v.scrollTop=0;document.body.classList.add('sv-lock')}
 function goHome(){const here=$('navHome').classList.contains('on')&&!document.querySelector('.navv.open,#libv.open,#deckv.open,#shopnv.open,#gamev.open,#setv.open');
-  if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();navOn('navHome');scrollTo({top:0,behavior:'smooth'});
+  if(deckOpen())closeDeckEdit();closeNavViews();closeOpt();csClose();navOn('navHome');scrollTo({top:0,behavior:'smooth'});
   if(here&&typeof tab!=='undefined'&&tab!=='card')setTab('card')}   // already on home: back to the cards
 function setLibSel(on){libSel=on?new Set():null;libArm=false;renderLib()}
 function renderLib(){
@@ -6140,7 +6140,7 @@ function renderList(){
 // how much of the bottom the menu bar covers; 0 while the bar is hidden (during a quiz it is), so the answer sheet sits at the very bottom
 function setBnavH(){const n=document.querySelector('.bnav');if(!n)return;const cs=getComputedStyle(n),hidden=cs.display==='none'||cs.visibility==='hidden'||!n.getClientRects().length;
   document.documentElement.style.setProperty('--bnavh',(hidden?0:Math.max(0,Math.min(200,document.documentElement.clientHeight-n.getBoundingClientRect().top)))+'px')}
-function fitCard(){if(document.documentElement.classList.contains('ask-open'))return; // the page is pinned under the chat sheet; measuring now would shrink the card
+function fitCard(){if(document.documentElement.classList.contains('ask-open')||document.documentElement.classList.contains('cs-open'))return; // the page is pinned under the chat sheet; measuring now would shrink the card
   setBnavH();
   if(bigCard){const f=$('flip');if(f){f.style.height='';f.style.minHeight=''}return}
   const f=$('flip'), y=$('yes'), nav=document.querySelector('.bnav'); if(!f||!y||!nav||!f.offsetParent)return;
@@ -6357,10 +6357,15 @@ let csD=null;
 function csDraw(){const sh=$('csSheet');if(!sh)return;if(!csD)return;
   csRangeDraw(false);
   sh.querySelectorAll('.cs-seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===csD[g.dataset.k]))))}
-function csOpen(){csFromRange();csD={filter:$('filter').value,dir:$('dir').value,order:$('order').value};csDraw();const sh=$('csSheet');clearTimeout(csT);sh.classList.remove('closing');sh.style.transform='';$('csDim').style.opacity='';sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('csDim').classList.add('on');
+function csOpen(){csFromRange();csD={filter:$('filter').value,dir:$('dir').value,order:$('order').value};csDraw();const sh=$('csSheet');clearTimeout(csT);sh.classList.remove('closing');sh.style.transform='';$('csDim').style.opacity='';csY=scrollY;document.documentElement.classList.add('cs-open');sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('csDim').classList.add('on');
 }
-let csT=0;
-function csClose(){const sh=$('csSheet');if(!sh.classList.contains('on'))return;sh.classList.add('closing');sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('csDim').classList.remove('on');
+let csT=0,csY=0;
+// closing the range sheet: drop the keyboard and unpin the page behind it
+function csUnlock(){const a=document.activeElement;if(a&&$('csSheet').contains(a)&&a.blur)a.blur();document.documentElement.classList.remove('cs-open')}
+// while the sheet is open the keyboard must not push the page behind it up
+function csPin(){if(document.documentElement.classList.contains('cs-open')&&Math.abs(scrollY-csY)>1)scrollTo(0,csY)}
+addEventListener('scroll',csPin,{passive:true});if(window.visualViewport)visualViewport.addEventListener('scroll',csPin);
+function csClose(){const sh=$('csSheet');if(!sh.classList.contains('on'))return;csUnlock();sh.classList.add('closing');sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('csDim').classList.remove('on');
   csT=setTimeout(()=>{sh.classList.remove('closing');sh.style.transform='';sh.style.transition='';$('csDim').style.opacity='';$('csDim').style.transition=''},280)}
 function csCommit(){if(!csD||!csV)return;let ch=false;for(const k of ['filter','dir','order'])if($(k).value!==csD[k]){$(k).value=csD[k];ch=true}
   const before=rangeVal()+'|'+rs.value;setRange(csV.a,csV.b);if(rangeVal()+'|'+rs.value===before&&ch)$('filter').onchange()}
@@ -6407,7 +6412,7 @@ $('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.targ
   sh.addEventListener('touchmove',e=>{if(!armed)return;dy=e.touches[0].clientY-y0;if(!drag){if(dy>8)drag=true;else if(dy<-4){armed=false;return}else return}
     if(e.cancelable)e.preventDefault();set(Math.max(0,dy),false)},{passive:false});
   const end=()=>{if(!drag){armed=false;return}drag=armed=false;const fast=dy/(Date.now()-t0)>0.6;
-    if(dy>100||(fast&&dy>34)){set(sh.offsetHeight+40,true);setTimeout(()=>{sh.classList.remove('on');sh.setAttribute('aria-hidden','true');dim.classList.remove('on');sh.style.transition='none';sh.style.transform='';dim.style.transition='none';dim.style.opacity='';requestAnimationFrame(()=>{sh.style.transition='';dim.style.transition=''})},240)}
+    if(dy>100||(fast&&dy>34)){csUnlock();set(sh.offsetHeight+40,true);setTimeout(()=>{sh.classList.remove('on');sh.setAttribute('aria-hidden','true');dim.classList.remove('on');sh.style.transition='none';sh.style.transform='';dim.style.transition='none';dim.style.opacity='';requestAnimationFrame(()=>{sh.style.transition='';dim.style.transition=''})},240)}
     else{set(0,'back');setTimeout(()=>{sh.style.transition='';dim.style.transition=''},460)}};
   sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end)})();
 for(const x of ['card','quiz','mc','test','list']) $('t-'+x).onclick=()=>setTab(x);
