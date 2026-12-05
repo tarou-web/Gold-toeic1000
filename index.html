@@ -282,6 +282,11 @@ html.th-dark .cs-seg button[aria-pressed=true]{background:#3a3a3f}
 html.kbn .cssheet{transition:transform .45s var(--spring),bottom .3s cubic-bezier(.38,.7,.125,1)}
 html.kbn .cssheet.on{bottom:max(0px,calc(var(--kb,0px) - var(--cs-off,0px)))}
 html.kb-on .cssheet.on{padding-bottom:14px}
+/* the keyboard's rounded top corners: the sheet's white carries on under the keyboard, so no grey shows in the corners */
+.cssheet::after{content:'';position:absolute;left:0;right:0;top:100%;height:60px;background:inherit;pointer-events:none}
+/* the number field looks focused from the tap on, while the keyboard comes up through the proxy field */
+.cs-nb input.pf{outline:0;background:var(--ysel);color:var(--yink)}
+#csProxy{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;pointer-events:none}
 @media (max-width:560px){.controls.ctl2{grid-template-columns:1.3fr 1fr 1fr 1fr}}
 label.ctl{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:var(--muted);font-weight:800}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -3405,6 +3410,7 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
     <small>AIの回答です。まちがうこともあります。<span id="askLeft"></span></small>
   </div></div>
   <div class="csdim" id="csDim"></div>
+  <input id="csProxy" tabindex="-1" aria-hidden="true" autocomplete="off" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done">
   <div class="cssheet" id="csSheet" role="dialog" aria-modal="true" aria-labelledby="csTitle" aria-hidden="true">
     <div class="cs-grab" aria-hidden="true"><i></i></div>
     <div class="cs-head"><span></span><h3 id="csTitle">出題の設定</h3><button class="cs-done" id="csDone">完了</button></div>
@@ -4760,7 +4766,7 @@ function kbChanged(){const h=kbH(),de=document.documentElement;de.style.setPrope
   try{fitAsk()}catch(e){} try{ceFit()}catch(e){} if(KBN!==null)kbReveal(h)}
 // other fields (deck editor, settings, search): give the page room under it and bring the field above the keyboard
 function kbReveal(h){const a=document.activeElement,b=document.body;
-  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit,#v-test,#csSheet')||a.classList.contains('cz-in')){b.style.paddingBottom='';return}
+  if(h<=60||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||a.closest('#askv,#askFoot,#cedit,#v-test,#csSheet,#csProxy')||a.classList.contains('cz-in')){b.style.paddingBottom='';return}
   b.style.paddingBottom=h+'px';
   const r=a.getBoundingClientRect(),room=innerHeight-h-16;
   if(r.bottom>room){const box=a.closest('.sv,.bv,[class*="view"]');const sc=box&&box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY!=='visible'?box:null;
@@ -6391,7 +6397,7 @@ function csOpen(){csFromRange();csD={filter:$('filter').value,dir:$('dir').value
 }
 let csT=0,csY=0;
 // closing the range sheet: drop the keyboard and unpin the page behind it
-function csUnlock(){const a=document.activeElement;if(a&&$('csSheet').contains(a)&&a.blur)a.blur();document.documentElement.classList.remove('cs-open');document.documentElement.style.removeProperty('--cs-off')}
+function csUnlock(){const a=document.activeElement;if(a&&($('csSheet').contains(a)||a.id==='csProxy')&&a.blur)a.blur();csPx=null;$('csA').classList.remove('pf');$('csB').classList.remove('pf');document.documentElement.classList.remove('cs-open');document.documentElement.style.removeProperty('--cs-off')}
 // while the sheet is open the keyboard must not push the page behind it up
 function csPin(){const de=document.documentElement;if(!de.classList.contains('cs-open'))return;if(Math.abs(scrollY-csY)>1)scrollTo(0,csY);
   const vv=window.visualViewport;de.style.setProperty('--cs-off',(vv?Math.max(0,Math.round(vv.offsetTop)):0)+'px')}
@@ -6434,6 +6440,20 @@ for(const [id,k] of [['csA','a'],['csB','b']]){const el=$(id);
   const commit=()=>{const N=csN();let n=parseInt(el.value,10);el.placeholder='';if(!n){el.value=k==='a'?csV.a:csV.b;csRangeDraw(false);return}
     n=Math.max(1,Math.min(N,n));if(k==='a'){csV.a=n;if(csV.b<n)csV.b=n}else{csV.b=n;if(csV.a>n)csV.a=n}csRangeDraw(false);el.value=k==='a'?csV.a:csV.b;csApply(true)};
   el.addEventListener('blur',commit);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}})}
+// iOS pans the whole page (a white band flashes at the top) when a field gets focus with no keyboard up.
+// So the first tap focuses an invisible field parked at the top (no pan); once the sheet has risen with
+// the keyboard, focus moves to the tapped number field (the keyboard stays up, nothing moves). Like the AI chat's input.
+let csPx=null;
+function csPxMove(){const px=$('csProxy'),el=csPx;csPx=null;if(!el)return;el.classList.remove('pf');
+  if(document.activeElement!==px||!$('csSheet').classList.contains('on'))return;
+  const typed=px.value.replace(/[^0-9]/g,'');px.value='';el.focus({preventScroll:true});if(typed)el.value=typed;csPin()}
+for(const id of ['csA','csB'])$(id).addEventListener('touchend',e=>{const el=$(id),px=$('csProxy'),a=document.activeElement;
+  if(a===el||a===$('csA')||a===$('csB')||a===px||kbH()>60)return;   // the keyboard is already up: just move focus
+  e.preventDefault();if(!csV)csFromRange();el.placeholder=String(id==='csA'?csV.a:csV.b);el.value='';el.classList.add('pf');
+  csPx=el;px.value='';px.focus({preventScroll:true});csPin();setTimeout(csPxMove,420)},{passive:false});
+$('csProxy').addEventListener('input',()=>{const px=$('csProxy'),el=csPx;if(el)el.value=px.value.replace(/[^0-9]/g,'')});
+$('csProxy').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();csPxMove();const a=document.activeElement;if(a&&a.blur)a.blur()}});
+$('csProxy').addEventListener('blur',()=>{if(csPx){const el=csPx;csPx=null;el.classList.remove('pf');el.dispatchEvent(new Event('blur'))}});   // closed before the move: apply what was typed
 $('csSheet').querySelectorAll('.cs-seg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b||!csD)return;csD[g.dataset.k]=b.dataset.v;csDraw()});
 // pull the sheet down to close it
 (function(){const sh=$('csSheet'),dim=$('csDim');let y0=0,t0=0,dy=0,armed=false,drag=false;
