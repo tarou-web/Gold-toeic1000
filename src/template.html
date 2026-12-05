@@ -1085,10 +1085,14 @@ body.cardbig .row .btn{height:58px}
 .tile:active{transform:scale(.96);border-bottom-width:1px}
 .ordans{border:2px dashed var(--line);border-radius:20px;min-height:68px;padding:12px;gap:8px}
 .ordans .tile{background:transparent;color:var(--fg);border:2px solid var(--fg);padding:9px 13px}
-.ordans .tile:active{border-bottom-width:2px}
+.ordans .tile{--sh:var(--fg);box-shadow:0 3px 0 var(--sh);transition:margin .2s ease,transform .12s ease,box-shadow .12s ease}
+.ordans.ok .tile{--sh:#d9a800}.ordans.ng .tile{--sh:#8f1b12}
+.ordpool .tile:not(.used){box-shadow:0 3px 0 var(--line),0 6px 10px rgba(0,0,0,.06);transition:transform .12s ease,box-shadow .12s ease}
+.ordans .tile:active,.ordpool .tile:not(.used):active{transform:translateY(3px);box-shadow:0 0 0 var(--sh,var(--line))}
+.tile.tfly.gdrag{box-shadow:0 3px 0 var(--line),0 12px 22px rgba(0,0,0,.22)}.tile.tfly.gdrag.gans{box-shadow:0 3px 0 var(--fg),0 12px 22px rgba(0,0,0,.22)}
 .ordans.ok .tile{border-color:#f5c518}.ordans.ng .tile{border-color:var(--red-ink)}
 .ordans .tile,.ordpool .tile{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ordans .tile{transition:margin .16s ease}.ordans .tile.dgb{margin-left:28px}.ordans .tile.dga{margin-right:28px}
+.ordans .tile.dgb{margin-left:28px}.ordans .tile.dga{margin-right:28px}
 .tile.tfly.gans{background:var(--bg);border:2px solid var(--fg);padding:9px 13px}
 .qin{border:2px solid var(--line);background:var(--surface2);border-radius:18px;padding:14px 16px}
 .qacts .btn,.tbtns .btn{min-height:52px}
@@ -5716,14 +5720,15 @@ function bindRvg(root){
 // its hole in the pool), the words and empty slots glide to their new places, and the answer box eases to its new height
 const ORD_FLY=new Set(), ordStill=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function ordFly(from,to,key,done){
-  if(ordStill()||!from||!to){done&&done();return}
+  if(ordStill()||!from||!to){if(from&&from.classList&&from.classList.contains('gdrag'))from.remove();done&&done();return}
   const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),g=to.cloneNode(true);
   g.classList.add('tfly'); g.removeAttribute('data-k'); Object.assign(g.style,{left:a.left+'px',top:a.top+'px',width:b.width+'px',height:b.height+'px',visibility:'visible'});
   document.body.appendChild(g); ORD_FLY.add(key); to.style.visibility='hidden';
+  const sc0=from.classList.contains('gdrag')?1.06:1; if(from.classList.contains('gdrag'))from.remove();
   const dx=b.left-a.left,dy=b.top-a.top,lift=Math.min(36,14+Math.abs(dx)*.06);
-  const an=g.animate([{transform:'translate(0,0) scale(1)'},{transform:`translate(${dx*.5}px,${dy*.5-lift}px) scale(1.08)`,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(1)`}],{duration:300,easing:'cubic-bezier(.4,0,.2,1)'});
+  const an=g.animate([{transform:`translate(0,0) scale(${sc0})`},{transform:`translate(${dx*.5}px,${dy*.5-lift}px) scale(1.08)`,offset:.5},{transform:`translate(${dx}px,${dy}px) scale(1)`}],{duration:340,easing:'cubic-bezier(.33,.9,.4,1)'});
   an.onfinish=an.oncancel=()=>{g.remove();ORD_FLY.delete(key);const cur=to.isConnected?to:document.querySelector(`[data-ft="${key}"]`);
-    if(cur){cur.style.visibility='';cur.animate([{transform:'scale(1.1,.88)'},{transform:'scale(.97,1.04)'},{transform:'none'}],{duration:220,easing:'ease-out'})}done&&done()}};
+    if(cur){cur.style.visibility='';cur.animate([{transform:'scale(1.08,.9)'},{transform:'scale(.98,1.03)',offset:.55},{transform:'none'}],{duration:300,easing:'cubic-bezier(.25,1,.5,1)'})}done&&done()}};
 // redraw the answer line: picked words (data-t) then one empty slot per word still missing (data-p; need = words in the answer,
 // not tiles, which include decoys); whatever stayed glides from where it was
 // the answer line is full: the tapped word and the line give a short shake, the empty-looking line flashes red
@@ -5742,8 +5747,8 @@ function ordLayout(box,tiles,picked,ns,need){
   box.querySelectorAll('.tile').forEach(b=>{if(ORD_FLY.has(`${ns}-${b.dataset.t}`))b.style.visibility='hidden'});
   if(!live)return;
   box.querySelectorAll('.tile,.oslot').forEach(el=>{const r0=before.get(key(el));if(!r0)return;const r1=el.getBoundingClientRect(),dx=r0.left-r1.left,dy=r0.top-r1.top;
-    if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.25,1,.5,1)'})});
-  const h1=box.offsetHeight; if(Math.abs(h1-h0)>.5)box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:260,easing:'cubic-bezier(.25,1,.5,1)'});
+    if(Math.abs(dx)+Math.abs(dy)>.5)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'})});
+  const h1=box.offsetHeight; if(Math.abs(h1-h0)>.5)box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 // a word leaving the answer line: remember where it was, so it can fly back after the line is redrawn
 function ordGhost(b){const r=b.getBoundingClientRect(),g=b.cloneNode(true);g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;margin:0;pointer-events:none;visibility:hidden`;document.body.appendChild(g);return g}
@@ -5771,11 +5776,11 @@ function ordDrag(root,ctx){
   function mv(e){
     if(!st||e.pointerId!==st.id)return;
     if(!st.drag){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<8)return;
-      st.drag=true;const r=st.el.getBoundingClientRect(),g=st.el.cloneNode(true);g.classList.add('tfly');if(st.ans)g.classList.add('gans');g.removeAttribute('data-k');g.removeAttribute('data-ft');
-      Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transform:'scale(1.06)'});document.body.appendChild(g);
-      st.g=g;st.ox=st.x-r.left;st.oy=st.y-r.top;st.w=r.width;st.h=r.height;
+      st.drag=true;const r=st.el.getBoundingClientRect(),g=st.el.cloneNode(true);g.classList.add('tfly','gdrag');if(st.ans)g.classList.add('gans');g.removeAttribute('data-k');g.removeAttribute('data-ft');
+      Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transform:'scale(1.06)',willChange:'transform'});document.body.appendChild(g);
+      st.g=g;st.r0=r;g.animate([{transform:'scale(1)'},{transform:'scale(1.06)'}],{duration:140,easing:'ease-out'});
       if(st.ans)st.el.style.display='none';else st.el.style.opacity='.35';try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
-    st.g.style.left=(e.clientX-st.ox)+'px';st.g.style.top=(e.clientY-st.oy)+'px';
+    st.g.style.transform=`translate(${e.clientX-st.x}px,${e.clientY-st.y}px) scale(1.06)`;
     const box=st.c.box,over=near(box.getBoundingClientRect(),e.clientX,e.clientY,14);
     st.idx=over?idxAt(box,e.clientX,e.clientY,st.el):null;mark(box,st.idx,st.el);
     if(e.cancelable)e.preventDefault()}
@@ -5791,7 +5796,7 @@ function ordDrag(root,ctx){
     else if(idx!=null){did=c.add(t,idx,g)!==false}
     if(did){try{typeof sTick==='function'&&sTick(!ans);typeof tapPon==='function'&&tapPon()}catch(_){}}
     else{if(idx!=null&&!ans)c.full(el);
-      const r=el.getBoundingClientRect();g.style.transition='left .2s ease,top .2s ease';g.style.left=r.left+'px';g.style.top=r.top+'px';setTimeout(()=>g.remove(),210)}}}
+      const r=el.getBoundingClientRect();g.style.transition='transform .24s cubic-bezier(.22,1,.36,1)';g.style.transform=`translate(${r.left-s0.r0.left}px,${r.top-s0.r0.top}px) scale(1)`;setTimeout(()=>g.remove(),250)}}}
 // ---- 学習: each card goes 4択 → 並べ替え (phrases) or 書く (words); both right = 覚えた
 const ROUND=7, MASTER=2;
 let LR=null; // {st:{id:stage}, q:[ids still to ask, in order], miss:{id:1}, step}
