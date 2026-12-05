@@ -620,7 +620,7 @@ body.has-hat .tracklabel{padding-right:80px}
 /* the yellow ✓ at the top right: makes the deck (dim until it has a name and a word) */
 .dk-done{width:46px;height:46px;border:0;border-radius:50%;background:#f5c518;color:#24222b;display:grid;place-items:center;box-shadow:0 3px 0 #cfa400;cursor:pointer;transition:opacity .2s,transform .12s}
 .dk-done:active{transform:translateY(2px);box-shadow:0 1px 0 #cfa400}
-.dk-done.off{opacity:.4}
+.dk-done.off{opacity:.4;cursor:default;pointer-events:none}
 .dk-nbox.bad{box-shadow:0 0 0 2px #e0533a!important}
 @keyframes dknope{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 .dk-nbox.nope{animation:dknope .42s}
@@ -1745,7 +1745,7 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 .dk-nbox{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;border-radius:16px;background:var(--surface)}
 #deckv .dk-nbox input{flex:1;min-width:0;height:52px;padding:0!important;border:0!important;background:transparent!important;border-radius:0;font-size:18px;color:var(--fg)}
 .dk-nbox span{font-family:var(--f);font-weight:900;font-size:13px;color:var(--muted)}
-.dk-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--surface)}
+.dk-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--seg)}
 .dk-seg button{height:40px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:inherit;font-family:var(--f-jp);font-weight:800;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
 .dk-seg button[aria-selected=true]{background:var(--fg);color:var(--bg)}
 .dk-pane[hidden]{display:none!important}
@@ -2997,6 +2997,11 @@ html.th-light .rvg-pills button{background:#ebe9f2;color:#625f6c}
 html.th-light .rvg-pills button[aria-selected=true]{background:#fff;color:var(--fg)}
 html.th-light .dk-seg .seg-ind,html.th-light .tabs .seg-ind{background:#fff;box-shadow:0 2px 0 #d9d5e3}
 html.th-light .dk-seg button[aria-selected=true]{color:var(--fg)}
+/* home card: a slightly raised look, and a clearer outline on まだ (light theme) */
+html.th-light .front{border:2px solid var(--line);border-bottom:6px solid #dcd8e8;box-shadow:0 8px 14px -8px rgba(80,60,140,.2)}
+html.th-light .back{box-shadow:0 8px 14px -8px rgba(80,60,140,.2)}
+html.th-light #v-card .row .btn.bad{background:#fff;border:2px solid #bdb9cc;box-shadow:0 4px 0 #bdb9cc;color:var(--fg)}
+html.th-light #v-card .row .btn.bad:active:not(:disabled){box-shadow:none;transform:translateY(4px)}
 html.th-light .tnum.tkinds button{border-color:var(--line)}
 html.th-light .bnav .seg-ind{background:#ebe9f2}
 html.th-light .li-cur{color:#7a5d00}
@@ -4193,7 +4198,7 @@ function closeDeckEdit(){
 const deckOpen=()=>$('deckv').classList.contains('open');
 // ✓ : a new deck is made only with a name (and at least one word); an existing deck is saved and closed
 function dkDoneSync(){const b=$('dkDone'),dk=edDeck();if(!b||!dk)return;const isNew=!!(dkDraft&&dkDraft.id===dkId)||!S.decks.includes(dk);
-  const n=dk.id==='gold'?1:(dk.cards||[]).length;b.classList.toggle('off',dk.id!=='gold'&&(!$('dkName').value.trim()||!n));b.setAttribute('aria-label',isNew?'単語帳を作る':'保存して閉じる')}
+  const n=dk.id==='gold'?1:(dk.cards||[]).length;{const off=dk.id!=='gold'&&(!$('dkName').value.trim()||!n);b.classList.toggle('off',off);b.disabled=off;}b.setAttribute('aria-label',isNew?'単語帳を作る':'保存して閉じる')}
 $('dkName').addEventListener('input',()=>{dkDoneSync();$('dkName').closest('.dk-nbox').classList.remove('bad')});
 $('dkDone').onclick=()=>{const dk=edDeck();if(!dk)return;const name=$('dkName').value.trim(),n=dk.id==='gold'?1:(dk.cards||[]).length,box=$('dkName').closest('.dk-nbox');
   const nope=(msg,el)=>{buzz(false);if(el){el.classList.remove('nope');void el.offsetWidth;el.classList.add('nope');el.classList.add('bad')}
