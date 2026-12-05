@@ -2942,7 +2942,6 @@ button.me-s{cursor:pointer}
 .wdv .me-body{flex:1;min-height:0;width:100%;max-width:none;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:-4px;position:relative;z-index:2;background:var(--surface);border-radius:28px 28px 0 0;padding:8px 16px calc(32px + env(safe-area-inset-bottom,0px));gap:12px}
 .wdv .wardrobe.inme,html.th-light .wdv .wardrobe.inme{background:none;padding:0;border-radius:0;box-shadow:none}
 .wardrobe.inme .wd-sticky{position:sticky;top:-8px;z-index:5;background:var(--surface);margin:0 -16px;padding:8px 16px 12px}
-.wardrobe.inme .wd-sticky:has(.wd-chips){padding-bottom:10px}
 .wardrobe.inme .wd-tabs{display:flex;border-bottom:2px solid var(--line)}
 .wardrobe.inme .wd-tabs button{flex:1;display:block;gap:0;text-align:center;justify-content:center;border:0;border-radius:0;background:none;padding:10px 0 9px;margin-bottom:-2px;border-bottom:4px solid transparent;font:inherit;font-family:var(--f-jp);font-weight:900;font-size:1rem;color:var(--muted);cursor:pointer}
 .wardrobe.inme .wd-tabs button[aria-selected=true]{background:none;color:var(--fg);border-bottom-color:var(--green)}
@@ -4197,12 +4196,14 @@ function renderWardrobeMe(){
     cards=[{id:'',name:'なし'},...list].map(it=>{const own=!it.id||!!S.owned[it.id],on=sel===it.id;
       return `<button class="wd-c${own?'':' lock'}" data-wc="${it.id}" data-own="${own?1:0}" aria-pressed="${on}" aria-label="${esc(it.name)}${own?'':'（ショップで買えます）'}"><span class="wd-ci"><span class="wthumb">${pv(it.id)}</span>${own?'':LK+`<span class="wd-pz">${C}${it.price}</span>`}</span><span class="wd-cl">${esc(it.short||it.name)}</span></button>`}).join('');
   }
-  wd.innerHTML=`<div class="wd-sticky"><div class="wd-tabs" role="tablist">${[['wear','着せ替え'],['skin','スキン']].map(x=>`<button role="tab" data-wt="${x[0]}" aria-selected="${x[0]===wdTab}">${x[1]}</button>`).join('')}</div>${head}</div><div class="wd-grid">${cards}</div>`;
+  wd.innerHTML=`<div class="wd-sticky"><div class="wd-tabs" role="tablist">${[['wear','着せ替え'],['skin','スキン']].map(x=>`<button role="tab" data-wt="${x[0]}" aria-selected="${x[0]===wdTab}">${x[1]}</button>`).join('')}</div></div>${head}<div class="wd-grid">${cards}</div>`;
   wd.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{wdTab=b.dataset.wt;renderWardrobeMe()});
   wd.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wdSub=b.dataset.ws;renderWardrobeMe()});
   wd.querySelectorAll('[data-wc]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.wc;
-    if(b.dataset.own==='0'){const it=ITEMS.find(x=>x.id===id);if(it)toast(`<div><strong>${esc(it.name)}はショップで買えます</strong><span>${it.price}コイン。下のボタンからショップへ行けます</span></div>`);return}
+    if(b.dataset.own==='0'){const it=ITEMS.find(x=>x.id===id);if(!it)return;
+      if(SHOP_CATS.some(c=>c[0]===it.slot)){snCat=it.slot;snSel=it.id;renderShopTab();return} // same bottom sheet as the shop
+      toast(`<div><strong>${esc(it.name)}はショップで買えます</strong><span>${it.price}コイン。下のボタンからショップへ行けます</span></div>`);return}
     if(wdTab==='skin')S.skin=id;else if(wdSub==='face')S.wear=id;else if(wdSub==='neck')S.neck=id;else S.hat=id;
     save();applyWear();renderWardrobeMe();mascotSay('tap')});
 }
@@ -4690,7 +4691,8 @@ function renderShopTab(){
   const bu=$('snBuy'); if(bu)bu.onclick=keep(()=>{
     if(S.owned[it.id]||(S.coins||0)<it.price)return;
     S.coins-=it.price; S.owned[it.id]=1; wear(it.id); save(); header(); applyWear(); fanfare&&fanfare(); snSel=null;
-    toast(`<div><strong>${esc(it.name)}を買いました！</strong><span>そのまま着せたよ</span></div>`)});
+    toast(`<div><strong>${esc(it.name)}を買いました！</strong><span>そのまま着せたよ</span></div>`);
+    if($('wdv').classList.contains('open'))renderWardrobeMe()});
 }
 let pmPlan='y';
 function openPrem(){const v=$('premv');v.classList.add('open');v.setAttribute('aria-hidden','false');document.body.classList.add('sv-lock');renderPrem();setTimeout(()=>$('pmClose').focus({preventScroll:true}),50)}
