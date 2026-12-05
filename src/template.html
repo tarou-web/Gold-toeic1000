@@ -2541,6 +2541,11 @@ html.th-dark .bt-bg .f1{background:#344255}html.th-dark .bt-bg .f2{background:#2
 .bt-bg .rk{width:120px;height:26px;background:#a89c8f;border-radius:14px 18px 0 0;box-shadow:inset 0 5px 0 #c4b8aa;right:auto}
 .bt-bg .rk.r{left:auto;right:4px}.bt-bg .rk.l{left:4px}
 html.th-dark .bt-bg .rk{background:#5e5650;box-shadow:inset 0 5px 0 #756c64}
+/* battle / waiting stage: the same mountains-and-meadow picture as the game top, so the stage grows back into the lobby
+   (やめる) and out of it (start) with one continuous picture instead of the drawn layers handing over to it */
+.bt-bg{background:#dff1fa url(lib/gm-bg-light.jpg) center bottom/cover no-repeat}
+html.th-dark .bt-bg{background:#171e2c url(lib/gm-bg-dark.jpg) center bottom/cover no-repeat}
+.bt-bg .f1,.bt-bg .f2,.bt-bg .nr{display:none}
 .bt-m{position:relative;z-index:1;width:78px}
 .bt-m .fig{position:relative;width:100%;aspect-ratio:221/320;transition:filter .3s,transform .3s,opacity .3s;transform-origin:50% 100%}
 .bt-m.op .fig .mfig{transform:scaleX(-1)}
