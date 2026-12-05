@@ -4606,10 +4606,10 @@ function renderShopTab(){
   {const sh=$('snSheet'),was=sh.classList.contains('open');sh.classList.toggle('open',!!it);sh.setAttribute('aria-hidden',it?'false':'true');if(it&&!was)setTimeout(()=>{const b=$('snBuy')||$('snWear')||$('snOff');b&&b.focus({preventScroll:true})},60)}
   $('snCats').innerHTML=cats.map(([sl,l])=>`<button role="tab" data-cat="${sl}" aria-selected="${sl===snCat}">${l}</button>`).join('');
   const pv=x=>slot==='head'?fig('','',x.id):slot==='neck'?fig('','','',x.id):fig('',x.id,'');
-  // things you already own are gone from the shop. 6 or more left: the 1st and 2nd are tall cards, the 3rd on are small two-row cards
+  // things you already own are gone from the shop. 6 or more left: the 1st and 2nd are tall cards, then a stacked pair of small cards, a tall card, a pair, a tall card... (a lone last one stays tall)
   const avail=list.filter(x=>!S.owned[x.id]), two=avail.length>=6;
   $('snItems').classList.toggle('two',two);
-  $('snItems').innerHTML=avail.length?avail.map((x,n)=>{const sm=two&&n>=2,
+  $('snItems').innerHTML=avail.length?avail.map((x,n)=>{const sm=two&&n>=2&&((n-2)%3<2)&&!((n-2)%3===0&&n===avail.length-1),
     tx=`<span class="sn-tx"><span class="sn-nm">${esc(x.short||x.name)}</span><span class="sn-pr">${C+x.price}</span></span>`,
     at=`class="sn-it${sm?' sm':''}${x.id===snSel?' on':''}" data-it="${x.id}" aria-pressed="${x.id===snSel}" aria-label="${esc(x.name)}"`;
     return sm?`<button ${at}><span class="sn-ic" aria-hidden="true">${accIcon(x.id)}</span>${tx}</button>`:`<button ${at}><span class="sh-pv mfig" data-rvm>${pv(x)}</span>${tx}</button>`}).join(''):'<div class="sn-empty">ぜんぶ買いました</div>';
