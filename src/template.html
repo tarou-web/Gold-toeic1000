@@ -1084,7 +1084,12 @@ body.cardbig .row .btn{height:58px}
 .tile{border:1px solid var(--line);border-bottom-width:1px;background:var(--surface);padding:10px 14px;border-radius:14px;font-size:1.05rem;font-weight:900}
 .tile:active{transform:scale(.96);border-bottom-width:1px}
 .ordans{border:2px dashed var(--line);border-radius:20px;min-height:68px;padding:12px;gap:8px}
-.ordans .tile{background:var(--fg);color:var(--bg);border:0}
+.ordans .tile{background:transparent;color:var(--fg);border:2px solid var(--fg);padding:9px 13px}
+.ordans .tile:active{border-bottom-width:2px}
+.ordans.ok .tile{border-color:#f5c518}.ordans.ng .tile{border-color:var(--red-ink)}
+.ordans .tile,.ordpool .tile{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ordans .tile{transition:margin .16s ease}.ordans .tile.dgb{margin-left:28px}.ordans .tile.dga{margin-right:28px}
+.tile.tfly.gans{background:var(--bg);border:2px solid var(--fg);padding:9px 13px}
 .qin{border:2px solid var(--line);background:var(--surface2);border-radius:18px;padding:14px 16px}
 .qacts .btn,.tbtns .btn{min-height:52px}
 .cloze .blank{border-bottom-color:var(--green)}
@@ -5281,7 +5286,7 @@ function sPage(fwd){if($('sound').value!=='on')return;const c=ac();if(!c)return;
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.11);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12)}
 const SOUNDS=[['#tNext',()=>sPage(true)],['#tPrev',()=>sPage(false)],['.ordans .tile',()=>sTick(false)],['.tile,.tq .opt',()=>sTick(true)],
   ['.wd-c,.wd-tabs button,.wd-chips button,.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.pill.gear',uiClick]];
-document.addEventListener('click',e=>{if(!e.target.closest)return;if(document.body.classList.contains('testing')&&e.target.closest('#v-test'))return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
+document.addEventListener('click',e=>{if(!e.target.closest||ordBlock)return;if(document.body.classList.contains('testing')&&e.target.closest('#v-test'))return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
 // opening the parrot chat: a cheerful two-note chirp
 function sAsk(){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.01;
   [[1400,1900,0],[1700,2400,0.09]].forEach(([f1,f2,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';
@@ -5742,6 +5747,51 @@ function ordLayout(box,tiles,picked,ns,need){
 }
 // a word leaving the answer line: remember where it was, so it can fly back after the line is redrawn
 function ordGhost(b){const r=b.getBoundingClientRect(),g=b.cloneNode(true);g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;margin:0;pointer-events:none;visibility:hidden`;document.body.appendChild(g);return g}
+// 復習: right = the frames turn yellow and the words hop one after another; wrong = the frames turn red and the words shake
+function ordResult(box,ok){
+  if(!box||ordStill())return;
+  box.querySelectorAll('.tile').forEach((t,i)=>{
+    if(ok)t.animate([{transform:'translateY(0)'},{transform:'translateY(-18px) scale(1.06,.95)',offset:.35},{transform:'translateY(0) scale(.97,1.05)',offset:.7},{transform:'none'}],{duration:520,delay:i*70,easing:'ease-out',fill:'backwards'});
+    else t.animate([{transform:'none'},{transform:'translateX(-7px)'},{transform:'translateX(6px)'},{transform:'translateX(-5px)'},{transform:'translateX(4px)'},{transform:'translateX(-2px)'},{transform:'none'}],{duration:420,easing:'ease-out'})})}
+// drag a word (test and 復習): out of the answer line to put it back, into the line between other words, or along the line to
+// re-order it. A short touch is still a tap. ctx(tile) gives {box,enabled(),add(t,idx,ghost),move(k,idx,ghost),remove(k,ghost),full(tile)} or null
+var ordBlock=false;
+function ordDrag(root,ctx){
+  let st=null;
+  const near=(r,x,y,m)=>x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m;
+  const idxAt=(box,x,y,skip)=>{let n=0;for(const t of box.querySelectorAll('.tile')){if(t===skip)continue;const r=t.getBoundingClientRect();if(r.bottom<y||(y>=r.top&&x>r.left+r.width/2))n++}return n};
+  const mark=(box,idx,skip)=>{const ts=[...box.querySelectorAll('.tile')].filter(t=>t!==skip);ts.forEach(t=>t.classList.remove('dgb','dga'));
+    if(idx==null||!ts.length)return;if(idx>=ts.length)ts[ts.length-1].classList.add('dga');else ts[idx].classList.add('dgb')};
+  root.addEventListener('click',e=>{if(ordBlock){e.stopPropagation();e.preventDefault()}},true);
+  root.addEventListener('pointerdown',e=>{
+    if(e.button>0||st)return;const el=e.target.closest&&e.target.closest('.tile');if(!el||el.disabled||el.classList.contains('used'))return;
+    const c=ctx(el);if(!c||!c.enabled())return;
+    st={el,c,x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,ans:!!el.closest('.ordans')};
+    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)});
+  function mv(e){
+    if(!st||e.pointerId!==st.id)return;
+    if(!st.drag){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<8)return;
+      st.drag=true;const r=st.el.getBoundingClientRect(),g=st.el.cloneNode(true);g.classList.add('tfly');if(st.ans)g.classList.add('gans');g.removeAttribute('data-k');g.removeAttribute('data-ft');
+      Object.assign(g.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',transform:'scale(1.06)'});document.body.appendChild(g);
+      st.g=g;st.ox=st.x-r.left;st.oy=st.y-r.top;st.w=r.width;st.h=r.height;
+      if(st.ans)st.el.style.display='none';else st.el.style.opacity='.35';try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
+    st.g.style.left=(e.clientX-st.ox)+'px';st.g.style.top=(e.clientY-st.oy)+'px';
+    const box=st.c.box,over=near(box.getBoundingClientRect(),e.clientX,e.clientY,14);
+    st.idx=over?idxAt(box,e.clientX,e.clientY,st.el):null;mark(box,st.idx,st.el);
+    if(e.cancelable)e.preventDefault()}
+  function up(e){
+    if(!st||e.pointerId!==st.id)return;
+    document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+    const s0=st;st=null;if(!s0.drag)return;
+    const {el,c,g,ans}=s0;mark(c.box,null,el);ordBlock=true;setTimeout(()=>{ordBlock=false},120);
+    const idx=s0.idx;el.style.display='';el.style.opacity='';
+    const k=ans?+el.dataset.k:-1,t=+el.dataset.t;let did=false;
+    if(e.type==='pointercancel'){}
+    else if(ans){if(idx!=null){c.move(k,idx,g);did=true}else{c.remove(k,g);did=true}}
+    else if(idx!=null){did=c.add(t,idx,g)!==false}
+    if(did){try{typeof sTick==='function'&&sTick(!ans);typeof tapPon==='function'&&tapPon()}catch(_){}}
+    else{if(idx!=null&&!ans)c.full(el);
+      const r=el.getBoundingClientRect();g.style.transition='left .2s ease,top .2s ease';g.style.left=r.left+'px';g.style.top=r.top+'px';setTimeout(()=>g.remove(),210)}}}
 // ---- 学習: each card goes 4択 → 並べ替え (phrases) or 書く (words); both right = 覚えた
 const ROUND=7, MASTER=2;
 let LR=null; // {st:{id:stage}, q:[ids still to ask, in order], miss:{id:1}, step}
@@ -5853,7 +5903,12 @@ function renderQuiz0(){
     v.querySelectorAll('#ordPool .tile').forEach(b=>b.onclick=()=>{if(answered)return;if(picked.length>=words.length){ordFull($('ordAns'),b);return}const t=+b.dataset.t;if(picked.includes(t))return;picked.push(t);draw();
       ordFly(b,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`)});
     draw();
-    const fin=ok=>{if(answered)return;v.querySelectorAll('.tile,#qskip').forEach(x=>x.disabled=true);$('ordAns').classList.add(ok?'ok':'ng');lrJudge(d,ok,ok?'':`正解：${esc(d.en)}`,true,true)};
+    ordDrag(v.querySelector('.quiz'),el=>(!el.closest('#ordPool,#ordAns'))?null:{box:$('ordAns'),enabled:()=>!answered,
+      add:(t,idx,g)=>{if(picked.includes(t))return false;if(picked.length>=words.length){ordFull($('ordAns'),null);return false}picked.splice(idx,0,t);draw();ordFly(g,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`,()=>g.remove())},
+      move:(k,idx,g)=>{const t=picked.splice(k,1)[0];picked.splice(idx,0,t);draw();ordFly(g,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`,()=>g.remove())},
+      remove:(k,g)=>{const t=picked.splice(k,1)[0];draw();ordFly(g,v.querySelector(`#ordPool .tile[data-t="${t}"]`),`rp-${t}`,()=>g.remove())},
+      full:el=>ordFull($('ordAns'),el)});
+    const fin=ok=>{if(answered)return;v.querySelectorAll('.tile,#qskip').forEach(x=>x.disabled=true);$('ordAns').classList.add(ok?'ok':'ng');ordResult($('ordAns'),ok);lrJudge(d,ok,ok?'':`正解：${esc(d.en)}`,true,true)};
     $('qskip').onclick=()=>{if(answered)return;fin(false)};
   }else{
     const cl=clozeOf(d);
@@ -6140,6 +6195,12 @@ function renderTest(){
   const placeOrd=(i,t,fromBtn)=>{const a=TT.ans[i]||[];if(a.includes(t))return;if(a.length>=enTiles(TT.qs[i].d.en).length){ordFull(v.querySelector(`[data-ans="${i}"]`),fromBtn);return}a.push(t);TT.ans[i]=a;
     drawOrd(i);count();ordFly(fromBtn,v.querySelector(`[data-ans="${i}"] .tile[data-t="${t}"]`),`q${i}-${t}`)};
   TT.qs.forEach((q,i)=>{if(q.k==='order')drawOrd(i)});
+  ordDrag(v.querySelector('.ttest'),el=>{const pb=el.closest('[data-pool]'),ab=el.closest('[data-ans]');if(!pb&&!ab)return null;const i=+(pb||ab).dataset[pb?'pool':'ans'],box=v.querySelector(`[data-ans="${i}"]`),need=enTiles(TT.qs[i].d.en).length;
+    return {box,enabled:()=>!!TT&&!TT.graded,
+      add:(t,idx,g)=>{const a=TT.ans[i]||[];if(a.includes(t))return false;if(a.length>=need){ordFull(box,null);return false}a.splice(idx,0,t);TT.ans[i]=a;drawOrd(i);count();ordFly(g,box.querySelector(`.tile[data-t="${t}"]`),`q${i}-${t}`,()=>g.remove())},
+      move:(k,idx,g)=>{const a=TT.ans[i]||[],t=a.splice(k,1)[0];a.splice(idx,0,t);TT.ans[i]=a;drawOrd(i);count();ordFly(g,box.querySelector(`.tile[data-t="${t}"]`),`q${i}-${t}`,()=>g.remove())},
+      remove:(k,g)=>{const a=TT.ans[i]||[],t=a.splice(k,1)[0];TT.ans[i]=a;drawOrd(i);count();ordFly(g,v.querySelector(`[data-pool="${i}"] .tile[data-t="${t}"]`),`qp${i}-${t}`,()=>g.remove())},
+      full:el=>ordFull(box,el)}});
   const drawWr=i=>{const w=TT.qs[i].cl.word,t=wrOf(i),bx=[...v.querySelectorAll(`[data-bx="${i}"] i`)],nx=t.findIndex(x=>!x);
     bx.forEach((b,j)=>{if(!fx(w,j))b.textContent=t[j];b.classList.toggle('cur',j===nx)});
     TT.ans[i]=t.some((x,j)=>!fx(w,j)&&x)?t.map(x=>x||'').join(''):''};
@@ -6193,7 +6254,7 @@ function renderTest(){
     const setX=(el,x,tr)=>{if(el){el.style.transition=tr||'none';el.style.transform=`translateX(${x}px)`}};
     const clean=el=>{if(el){el.style.transition='';el.style.transform='';el.style.position='';el.style.top='';el.style.left='';el.style.right=''}};
     const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-    area.addEventListener('touchstart',e=>{st=null;if(busy||e.touches.length!==1||e.target.closest('.tkb,.tbar2,input,textarea'))return;
+    area.addEventListener('touchstart',e=>{st=null;if(busy||e.touches.length!==1||e.target.closest('.tkb,.tbar2,.tile,input,textarea'))return;
       const p=e.touches[0];st={x0:p.clientX,y0:p.clientY,lock:null,dx:0,hist:[[p.clientX,performance.now()]]}},{passive:true});
     area.addEventListener('touchmove',e=>{if(!st)return;const p=e.touches[0],dx=p.clientX-st.x0,dy=p.clientY-st.y0;
       if(!st.lock){if(Math.hypot(dx,dy)<10)return;if(Math.abs(dx)<Math.abs(dy)*1.2){st=null;return}
