@@ -2932,11 +2932,35 @@ button.me-s{cursor:pointer}
 .setv{z-index:62}
 #setv .bv-hero{position:sticky;top:0;z-index:5}
 /* dressing-up screen: ✕ / 着せ替え / 完了 on the page above the stage; the stage shows Mimo head to toe */
-.wdv .wd-top{position:static;padding:max(6px,calc(env(safe-area-inset-top,0px) - 6px)) 12px 6px}
-.wdv .me-stage{height:280px;margin:0 16px;border-radius:28px}
-.wdv .me-stage>.mfig{top:auto;bottom:-1px;width:176px;margin-left:-88px}
-.wdv .me-stage::after{content:"";position:absolute;left:50%;bottom:14px;width:180px;height:24px;margin-left:-90px;border-radius:50%;background:rgba(0,0,0,.08);z-index:-1}
+/* new look: Mimo head to toe on top (feet on the shadow), a white sheet below with tabs and tall cards */
+.wdv{display:flex;flex-direction:column;overflow:hidden}
+.wdv .wd-top{position:absolute;z-index:3;padding:0;left:12px;right:12px;top:max(6px,calc(env(safe-area-inset-top,0px) - 6px))}
+.wdv .me-stage{flex:none;height:calc(300px + env(safe-area-inset-top,0px));margin:0;border-radius:0 0 32px 32px}
+.wdv .me-stage>.mfig{top:auto;bottom:6px;width:150px;margin-left:-75px}
+.wdv .me-stage::after{content:"";position:absolute;left:50%;bottom:24px;width:150px;height:20px;margin-left:-75px;border-radius:50%;background:rgba(0,0,0,.08);z-index:-1}
 .wdv .me-stage{isolation:isolate}
+.wdv .me-body{flex:1;min-height:0;width:100%;max-width:none;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:-4px;position:relative;z-index:2;background:var(--surface);border-radius:28px 28px 0 0;padding:8px 16px calc(32px + env(safe-area-inset-bottom,0px));gap:12px}
+.wdv .wardrobe.inme,html.th-light .wdv .wardrobe.inme{background:none;padding:0;border-radius:0;box-shadow:none}
+.wardrobe.inme .wd-tabs{display:flex;border-bottom:2px solid var(--line)}
+.wardrobe.inme .wd-tabs button{flex:1;display:block;gap:0;text-align:center;justify-content:center;border:0;border-radius:0;background:none;padding:10px 0 9px;margin-bottom:-2px;border-bottom:4px solid transparent;font:inherit;font-family:var(--f-jp);font-weight:900;font-size:1rem;color:var(--muted);cursor:pointer}
+.wardrobe.inme .wd-tabs button[aria-selected=true]{background:none;color:var(--fg);border-bottom-color:var(--green)}
+.wardrobe.inme .wd-chips{display:flex;gap:8px;margin-top:12px}
+.wardrobe.inme .wd-chips button{display:block;padding:7px 18px;border-radius:99px;border:2px solid var(--line);background:var(--bg2);color:var(--muted);font:inherit;font-family:var(--f-jp);font-weight:800;font-size:.88rem;cursor:pointer}
+.wardrobe.inme .wd-chips button[aria-pressed=true]{background:var(--green-s);border-color:var(--green);color:var(--green-ink)}
+.wardrobe.inme .wd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin-top:14px}
+.wardrobe.inme .wd-c{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;border-radius:0;background:none;color:var(--fg);font:inherit;cursor:pointer;min-width:0}
+.wardrobe.inme .wd-c:active{transform:scale(.96)}
+.wardrobe.inme .wd-ci{position:relative;width:100%;height:164px;box-sizing:border-box;border-radius:20px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:var(--surface2);border:2px solid var(--line)}
+.wardrobe.inme .wd-c[aria-pressed=true] .wd-ci{background:var(--green-s);border-color:var(--green)}
+.wardrobe.inme .wd-ci .wthumb{width:88%;flex:none;margin:0}
+.wardrobe.inme .wd-cl{font-family:var(--f-jp);font-weight:800;font-size:.8rem;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
+.wardrobe.inme .wd-c[aria-pressed=true] .wd-cl{color:var(--green-ink)}
+.wardrobe.inme .wd-c.lock .wthumb{opacity:.4;filter:grayscale(.8)}
+.wardrobe.inme .wd-c.lock .wd-cl{color:var(--muted)}
+.wardrobe.inme .wd-lk{position:absolute;top:8px;right:8px;display:flex;color:var(--muted)}
+.wardrobe.inme .wd-pz{position:absolute;left:0;right:0;bottom:8px;margin:0 auto;width:max-content;display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:var(--surface);border:1.5px solid var(--line);font-family:var(--f);font-weight:800;font-size:.8rem;color:var(--fg)}
+.wardrobe.inme .wd-pz .coin{width:14px;height:14px}
+.wardrobe.inme .wd-ph{border:2px dashed var(--line);background:none;align-items:center;justify-content:center;font-family:var(--f);font-weight:900;font-size:1.8rem;color:var(--line)}
 html.th-dark .wdv .me-stage::after{background:rgba(0,0,0,.3)}
 .me-shop{margin-top:4px}
 .me-body{display:flex;flex-direction:column;gap:14px;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
@@ -4152,7 +4176,36 @@ function renderShop(){
 }
 function openShop(){renderShop();const v=$('shopv');v.classList.add('open');v.setAttribute('aria-hidden','false');document.body.classList.add('sv-lock');setTimeout(()=>$('shopClose').focus({preventScroll:true}),50)}
 function closeShop(){const v=$('shopv');v.classList.remove('open');v.setAttribute('aria-hidden','true');const tabOpen=$('shopnv').classList.contains('open');if(tabOpen)renderShopTab();else{document.body.classList.remove('sv-lock');$('bagBtn').focus({preventScroll:true})}}
+// the dressing-up screen (inside Mimo's page): tabs 着せ替え / スキン, chips 頭 / 顔 / 首, tall cards that show Mimo head to toe
+let wdTab='wear',wdSub='hat';
+function renderWardrobeMe(){
+  const wd=$('wardrobe'),c=cur();
+  const C='<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38b00" stroke-width="1.6"/></svg>';
+  const LK='<svg class="wd-lk" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
+  const subs=[['hat','頭','head'],['face','顔','face'],['neck','首','neck']];
+  let head,cards;
+  if(wdTab==='skin'&&!SKINS_READY){
+    head='';cards=Array.from({length:6},()=>'<div class="wd-c"><span class="wd-ci wd-ph">?</span><span class="wd-cl">もうすぐ</span></div>').join('');
+  }else{
+    const isSkin=wdTab==='skin',sub=subs.find(x=>x[0]===wdSub)||subs[0];
+    const list=ITEMS.filter(it=>isSkin?it.type==='skin':it.slot===sub[2]).sort((a,b)=>a.price-b.price);
+    const sel=isSkin?c.skin:c[sub[0]];
+    const pv=id=>isSkin?fig(id,'',''):sub[0]==='hat'?fig('','',id):sub[0]==='face'?fig('',id,''):fig('','','',id);
+    head=isSkin?'':'<div class="wd-chips">'+subs.map(x=>`<button data-ws="${x[0]}" aria-pressed="${x[0]===sub[0]}">${x[1]}</button>`).join('')+'</div>';
+    cards=[{id:'',name:'なし'},...list].map(it=>{const own=!it.id||!!S.owned[it.id],on=sel===it.id;
+      return `<button class="wd-c${own?'':' lock'}" data-wc="${it.id}" data-own="${own?1:0}" aria-pressed="${on}" aria-label="${esc(it.name)}${own?'':'（ショップで買えます）'}"><span class="wd-ci"><span class="wthumb">${pv(it.id)}</span>${own?'':LK+`<span class="wd-pz">${C}${it.price}</span>`}</span><span class="wd-cl">${esc(it.short||it.name)}</span></button>`}).join('');
+  }
+  wd.innerHTML=`<div class="wd-tabs" role="tablist">${[['wear','着せ替え'],['skin','スキン']].map(x=>`<button role="tab" data-wt="${x[0]}" aria-selected="${x[0]===wdTab}">${x[1]}</button>`).join('')}</div>${head}<div class="wd-grid">${cards}</div>`;
+  wd.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{wdTab=b.dataset.wt;renderWardrobeMe()});
+  wd.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{wdSub=b.dataset.ws;renderWardrobeMe()});
+  wd.querySelectorAll('[data-wc]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.wc;
+    if(b.dataset.own==='0'){const it=ITEMS.find(x=>x.id===id);if(it)toast(`<div><strong>${esc(it.name)}はショップで買えます</strong><span>${it.price}コイン。下のボタンからショップへ行けます</span></div>`);return}
+    if(wdTab==='skin')S.skin=id;else if(wdSub==='face')S.wear=id;else if(wdSub==='neck')S.neck=id;else S.hat=id;
+    save();applyWear();renderWardrobeMe();mascotSay('tap')});
+}
 function renderWardrobe(){
+  if($('wardrobe').classList.contains('inme'))return renderWardrobeMe();
   const c=cur(), own=it=>S.owned[it.id];
   const groups=[
     ['スキン','skin',[{id:'',name:'ふつう'},...ITEMS.filter(it=>SKINS_READY&&it.type==='skin'&&own(it))],id=>fig(id,'',''),c.skin],
@@ -4969,7 +5022,7 @@ function closeMe(){
 // the hanger: a dressing-up screen over Mimo's page (the shop's wardrobe list moves in while it is open)
 function openWd(){
   const c=cur(); $('wdFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck); rvAttach($('wdFig'),c.skin); rvRun($('wdFig'),true); rvRun($('meFig'),false); $('wdCoins').textContent='持っているコイン '+(S.coins||0);
-  const wd=$('wardrobe'); $('meWd').appendChild(wd); wd.classList.add('inme'); renderWardrobe(); wd.hidden=!Object.keys(S.owned).length; $('meNone').hidden=!wd.hidden;
+  const wd=$('wardrobe'); $('meWd').appendChild(wd); wd.classList.add('inme'); wdTab='wear'; renderWardrobe(); wd.hidden=false; $('meNone').hidden=true;
   const v=$('wdv'); v.classList.add('open'); v.setAttribute('aria-hidden','false'); v.scrollTop=0; setTimeout(()=>$('wdClose').focus({preventScroll:true}),50)}
 function closeWd(quiet){
   const v=$('wdv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); setTimeout(()=>{if(!v.classList.contains('open'))rvRun($('wdFig'),false)},400);
@@ -5219,7 +5272,7 @@ function sPage(fwd){if($('sound').value!=='on')return;const c=ac();if(!c)return;
   const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(fwd?520:700,t);o.frequency.exponentialRampToValueAtTime(fwd?700:520,t+0.08);
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.11);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12)}
 const SOUNDS=[['#tNext',()=>sPage(true)],['#tPrev',()=>sPage(false)],['.ordans .tile',()=>sTick(false)],['.tile,.tq .opt',()=>sTick(true)],
-  ['.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.pill.gear',uiClick]];
+  ['.wd-c,.wd-tabs button,.wd-chips button,.tnum button,#tStart,#tQuit,#tNew,#tLearn,#again,#mAgain,#qnext,#lsortBtn,#lsMenu button,.item .led,.ceacts button,#dkAddBtn,#dkBulkBtn,.dk-seg button,.editb,.dk-row .delb,.dk-row .imgb,#tGrade:not([data-arm])',uiClick],['#hangerBtn,.wardrobe button[data-skin],.wardrobe button[data-wear]',sClothes],['#bagBtn',sShop],['#fireBtn',sFire],['#ptsBtn',sBadge],['.sv-x,.pill.gear',uiClick]];
 document.addEventListener('click',e=>{if(!e.target.closest)return;if(document.body.classList.contains('testing')&&e.target.closest('#v-test'))return;for(const [sel,fn] of SOUNDS){const b=e.target.closest(sel);if(b){if(!b.disabled)fn();return}}},true);
 // opening the parrot chat: a cheerful two-note chirp
 function sAsk(){if($('sound').value!=='on')return;const c=ac();if(!c)return;const t=c.currentTime+0.01;
