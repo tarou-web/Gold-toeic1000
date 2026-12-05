@@ -1123,6 +1123,7 @@ body.cardbig .row .btn{height:58px}
 .ordans.ok .tile{border-color:#f5c518}.ordans.ng .tile{border-color:var(--red-ink)}
 .ordans .tile,.ordpool .tile{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ordans .tile.dgb{margin-left:28px}.ordans .tile.dga{margin-right:28px}
+.ordans .tile.dgout{transform:translateY(8px);opacity:.4;transition:margin .2s ease,transform .2s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .tile.tfly.gans{background:var(--bg);border:2px solid var(--tl);padding:9px 13px}
 .qin{border:2px solid var(--line);background:var(--surface2);border-radius:18px;padding:14px 16px}
 .qacts .btn,.tbtns .btn{min-height:52px}
@@ -5812,8 +5813,11 @@ function ordDrag(root,ctx){
   let st=null;
   const near=(r,x,y,m)=>x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m;
   const idxAt=(box,x,y,skip)=>{let n=0;for(const t of box.querySelectorAll('.tile')){if(t===skip)continue;const r=t.getBoundingClientRect();if(r.bottom<y||(y>=r.top&&x>r.left+r.width/2))n++}return n};
-  const mark=(box,idx,skip)=>{const ts=[...box.querySelectorAll('.tile')].filter(t=>t!==skip);ts.forEach(t=>t.classList.remove('dgb','dga'));
-    if(idx==null||!ts.length)return;if(idx>=ts.length)ts[ts.length-1].classList.add('dga');else ts[idx].classList.add('dgb')};
+  const mark=(box,idx,skip,out)=>{const ts=[...box.querySelectorAll('.tile')].filter(t=>t!==skip);ts.forEach(t=>t.classList.remove('dgb','dga','dgout'));
+    if(idx==null||!ts.length)return;
+    // full line + a new word: the last word sinks (it will go back to the pool); the gap opens among the words that stay
+    let keep=ts;if(out){ts[ts.length-1].classList.add('dgout');keep=ts.slice(0,-1);if(!keep.length)return}
+    if(idx>=keep.length)keep[keep.length-1].classList.add('dga');else keep[idx].classList.add('dgb')};
   root.addEventListener('click',e=>{if(ordBlock){e.stopPropagation();e.preventDefault()}},true);
   root.addEventListener('pointerdown',e=>{
     if(e.button>0||st)return;const el=e.target.closest&&e.target.closest('.tile');if(!el||el.disabled||el.classList.contains('used'))return;
@@ -5829,7 +5833,7 @@ function ordDrag(root,ctx){
       if(st.ans)st.el.style.display='none';else st.el.style.opacity='.35';try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
     st.g.style.transform=`translate(${e.clientX-st.x}px,${e.clientY-st.y}px) scale(1.06)`;
     const box=st.c.box,over=near(box.getBoundingClientRect(),e.clientX,e.clientY,14);
-    st.idx=over?idxAt(box,e.clientX,e.clientY,st.el):null;mark(box,st.idx,st.el);
+    st.idx=over?idxAt(box,e.clientX,e.clientY,st.el):null;mark(box,st.idx,st.el,!st.ans&&over&&!box.querySelector('.oslot'));
     if(e.cancelable)e.preventDefault()}
   function up(e){
     if(!st||e.pointerId!==st.id)return;
@@ -5960,7 +5964,11 @@ function renderQuiz0(){
       ordFly(b,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`)});
     draw();
     ordDrag(v.querySelector('.quiz'),el=>(!el.closest('#ordPool,#ordAns'))?null:{box:$('ordAns'),enabled:()=>!answered,
-      add:(t,idx,g)=>{if(picked.includes(t))return false;if(picked.length>=words.length){ordFull($('ordAns'),null);return false}picked.splice(idx,0,t);draw();ordFly(g,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`,()=>g.remove())},
+      add:(t,idx,g)=>{if(picked.includes(t))return false;
+        // line full: the dropped word takes its place and the last word goes back down to the pool
+        let out=null,og=null;if(picked.length>=words.length){out=picked[picked.length-1];const ol=$('ordAns').querySelector(`.tile[data-t="${out}"]`);og=ol&&ordGhost(ol);picked.pop();idx=Math.min(idx,picked.length)}
+        picked.splice(idx,0,t);draw();ordFly(g,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`,()=>g.remove());
+        if(og)ordFly(og,v.querySelector(`#ordPool .tile[data-t="${out}"]`),`rp-${out}`,()=>og.remove())},
       move:(k,idx,g)=>{const t=picked.splice(k,1)[0];picked.splice(idx,0,t);draw();ordFly(g,$('ordAns').querySelector(`.tile[data-t="${t}"]`),`r-${t}`,()=>g.remove())},
       remove:(k,g)=>{const t=picked.splice(k,1)[0];draw();ordFly(g,v.querySelector(`#ordPool .tile[data-t="${t}"]`),`rp-${t}`,()=>g.remove())},
       full:el=>ordFull($('ordAns'),el)});
@@ -6253,7 +6261,11 @@ function renderTest(){
   TT.qs.forEach((q,i)=>{if(q.k==='order')drawOrd(i)});
   ordDrag(v.querySelector('.ttest'),el=>{const pb=el.closest('[data-pool]'),ab=el.closest('[data-ans]');if(!pb&&!ab)return null;const i=+(pb||ab).dataset[pb?'pool':'ans'],box=v.querySelector(`[data-ans="${i}"]`),need=enTiles(TT.qs[i].d.en).length;
     return {box,enabled:()=>!!TT&&!TT.graded,
-      add:(t,idx,g)=>{const a=TT.ans[i]||[];if(a.includes(t))return false;if(a.length>=need){ordFull(box,null);return false}a.splice(idx,0,t);TT.ans[i]=a;drawOrd(i);count();ordFly(g,box.querySelector(`.tile[data-t="${t}"]`),`q${i}-${t}`,()=>g.remove())},
+      add:(t,idx,g)=>{const a=TT.ans[i]||[];if(a.includes(t))return false;
+        // line full: the dropped word takes its place and the last word goes back down to the pool
+        let out=null,og=null;if(a.length>=need){out=a[a.length-1];const ol=box.querySelector(`.tile[data-t="${out}"]`);og=ol&&ordGhost(ol);a.pop();idx=Math.min(idx,a.length)}
+        a.splice(idx,0,t);TT.ans[i]=a;drawOrd(i);count();ordFly(g,box.querySelector(`.tile[data-t="${t}"]`),`q${i}-${t}`,()=>g.remove());
+        if(og)ordFly(og,v.querySelector(`[data-pool="${i}"] .tile[data-t="${out}"]`),`qp${i}-${out}`,()=>og.remove())},
       move:(k,idx,g)=>{const a=TT.ans[i]||[],t=a.splice(k,1)[0];a.splice(idx,0,t);TT.ans[i]=a;drawOrd(i);count();ordFly(g,box.querySelector(`.tile[data-t="${t}"]`),`q${i}-${t}`,()=>g.remove())},
       remove:(k,g)=>{const a=TT.ans[i]||[],t=a.splice(k,1)[0];TT.ans[i]=a;drawOrd(i);count();ordFly(g,v.querySelector(`[data-pool="${i}"] .tile[data-t="${t}"]`),`qp${i}-${t}`,()=>g.remove())},
       full:el=>ordFull(box,el)}});
