@@ -3167,6 +3167,10 @@ html.th-light .gm-b{--b-bg:#f3f2f7;--b-card:#fff;--b-line:#e1dee9;--b-ink:#24222
 .gamev .gm-b .gm-stage{position:absolute;inset:0;margin:0;min-height:0;border:0;border-radius:0;padding:0;display:block}
 .gm-b .gm-stage .snb{border-radius:0}
 .gm-b .gm-stage .snb .rk{bottom:34px}
+/* game top: the painted mountains-and-meadow picture (day / night) replaces the drawn mountain and grass layers; ミーモ, the rock, clouds and snow stay */
+.gm-b .gm-stage .snb{background:#dff1fa url(lib/gm-bg-light.jpg) center bottom/cover no-repeat}
+html.th-dark .gm-b .gm-stage .snb{background:#171e2c url(lib/gm-bg-dark.jpg) center bottom/cover no-repeat}
+.gm-b .gm-stage .snb .f1,.gm-b .gm-stage .snb .f2,.gm-b .gm-stage .snb .nr{display:none}
 .gamev .gm-b .gm-figw{position:absolute;left:50%;bottom:var(--gm-feet,80px);height:clamp(96px,19vh,150px);transform:translateX(-50%);margin:0;z-index:2}
 .gm-b .gm-bar{position:absolute;left:18px;right:16px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:3;height:52px}
 .gm-b .gm-bar b{font-size:clamp(1.15rem,5.8vw,1.45rem);color:var(--b-ink)}
