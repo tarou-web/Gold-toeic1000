@@ -5987,15 +5987,16 @@ function renderMc0(){
 // result screen: pick which English to ask Mimo about (or none), then open the chat
 let pkSel='',pkList=[];
 function closePk(){const sh=$('pkSheet');sh.classList.remove('open');sh.setAttribute('aria-hidden','true')}
+let pkRes=null;
 function pkRender(){
-  const bad=pkList.filter(d=>!ms.res[d.id]),ok=pkList.filter(d=>ms.res[d.id]);
+  const R=pkRes||ms.res,bad=pkList.filter(d=>!R[d.id]),ok=pkList.filter(d=>R[d.id]);
   const row=(id,t,sm,dot)=>`<button class="pk-r" data-pk="${esc(String(id))}" aria-pressed="${String(id)===pkSel}">${dot===undefined?'':`<i class="pk-d${dot?' y':''}"></i>`}<span class="pk-w"><b>${esc(t)}</b><small>${esc(sm)}</small></span><span class="pk-c"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></button>`;
   $('pkL').innerHTML=row('','選択しない','単語は決めずに、自由に質問する')
     +(bad.length?'<div class="pk-h">まちがえた単語</div>'+bad.map(d=>row(d.id,d.en,d.jp,false)).join(''):'')
     +(ok.length?'<div class="pk-h">正解した単語</div>'+ok.map(d=>row(d.id,d.en,d.jp,true)).join(''):'');
   $('pkL').querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pkSel=b.dataset.pk;pkRender()});
 }
-function openMcPick(list){pkList=list;pkSel='';pkRender();const sh=$('pkSheet');sh.classList.add('open');sh.setAttribute('aria-hidden','false')}
+function openMcPick(list,res){pkRes=res||null;pkList=list;pkSel='';pkRender();const sh=$('pkSheet');sh.classList.add('open');sh.setAttribute('aria-hidden','false')}
 $('pkDim').onclick=closePk;$('pkNo').onclick=closePk;
 // swipe the sheet down to close it (same feel as the 出題の設定 sheet); the list scrolls first, so a drag that starts on it only counts at its top
 (function(){const sh=$('pkSheet'),pane=sh.querySelector('.sn-pane'),dim=$('pkDim'),L=$('pkL');let y0=0,t0=0,dy=0,armed=false,drag=false;
@@ -6102,9 +6103,10 @@ function renderTest(){
       <div class="mcd-h"><div class="qd-ring sm" style="--p:${pct}"><span>${pct}<small>点</small></span></div><div class="mcd-t"><h2>${pct}点 ${msg}</h2><small>${n}問中 <b>${okN}問</b> 正解${prev!=null?` ・ 前回 ${prev}点`:''}</small><div class="rd-c"><span class="y">正解 ${okN}</span>${ng?`<span class="r">まちがえ ${ng}</span>`:''}</div></div></div>
       <div class="rd-box"><div class="rd-bh"><span>問題ごとの結果</span><span>${n>5?'枠の中をスクロール':''}</span></div><div class="rd-list">${rows}</div></div>
       ${ng?`<button class="btn ok tlearn" id="tLearn">まちがえた${ng}問を復習する</button>`:''}
-      <div class="rd-btns two"><button class="btn" id="tEnd">おわる</button><button class="btn${ng?'':' ok'}" id="tNew">もう一度テスト</button></div></div>`;
+      <div class="rd-btns three"><button class="btn" id="tEnd">おわる</button><button class="btn rd-ask" id="tAsk" aria-label="ミーモに聞く"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12.7 8.3 15.7 11.3 21.5 12 15.7 12.7 12.7 15.7 12 21.5 11.3 15.7 8.3 12.7 2.5 12 8.3 11.3 11.3 8.3 12 2.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button><button class="btn${ng?'':' ok'}" id="tNew">もう一度テスト</button></div></div>`;
     $('tNew').onclick=()=>{startTest();renderTest();scrollTo(0,0)};
     $('tEnd').onclick=()=>{TT=null;renderTest();scrollTo(0,0)};
+    $('tAsk').onclick=()=>{const res={};openMcPick(order.map(i=>{const d=TT.qs[i].d;res[d.id]=testOk(TT.qs[i]);return d}),res)};
     const l=$('tLearn'); if(l)l.onclick=()=>{const w=TT.qs.filter(q=>!testOk(q)).map(q=>q.d);QP=w.slice(0,ROUND*3);qi=0;qOpts=null;LR={st:{},q:QP.map(d=>d.id),miss:{},step:0,started:true};if(DATA.length<4)for(const d of QP)LR.st[d.id]=1;setTab('quiz');scrollTo(0,0)};
     testFit();requestAnimationFrame(testFit);setTimeout(testFit,400);
     return}
