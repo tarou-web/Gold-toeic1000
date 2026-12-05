@@ -5997,6 +5997,18 @@ function pkRender(){
 }
 function openMcPick(list){pkList=list;pkSel='';pkRender();const sh=$('pkSheet');sh.classList.add('open');sh.setAttribute('aria-hidden','false')}
 $('pkDim').onclick=closePk;$('pkNo').onclick=closePk;
+// swipe the sheet down to close it (same feel as the 出題の設定 sheet); the list scrolls first, so a drag that starts on it only counts at its top
+(function(){const sh=$('pkSheet'),pane=sh.querySelector('.sn-pane'),dim=$('pkDim'),L=$('pkL');let y0=0,t0=0,dy=0,armed=false,drag=false;
+  const set=(y,anim)=>{pane.style.transition=anim==='back'?'transform .45s var(--spring)':anim?'transform .24s cubic-bezier(.2,.8,.2,1)':'none';pane.style.transform=y?`translateY(${y}px)`:'';
+    dim.style.transition=anim?'opacity .24s':'none';dim.style.opacity=y?String(Math.max(0,1-y/(pane.offsetHeight||400))):''};
+  const reset=()=>{pane.style.transition='';pane.style.transform='';dim.style.transition='';dim.style.opacity=''};
+  pane.addEventListener('touchstart',e=>{if(!sh.classList.contains('open')||e.touches.length!==1)return;armed=!e.target.closest('#pkL')||L.scrollTop<=0;drag=false;dy=0;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+  pane.addEventListener('touchmove',e=>{if(!armed)return;dy=e.touches[0].clientY-y0;if(!drag){if(dy>8)drag=true;else if(dy<-4){armed=false;return}else return}
+    if(e.cancelable)e.preventDefault();set(Math.max(0,dy),false)},{passive:false});
+  const end=()=>{if(!drag){armed=false;return}drag=armed=false;const fast=dy/(Date.now()-t0)>0.6;
+    if(dy>100||(fast&&dy>34)){set(pane.offsetHeight+40,true);setTimeout(()=>{closePk();pane.style.transition='none';dim.style.transition='none';pane.style.transform='';dim.style.opacity='';requestAnimationFrame(reset)},240)}
+    else{set(0,'back');setTimeout(reset,460)}};
+  pane.addEventListener('touchend',end);pane.addEventListener('touchcancel',end)})();
 $('pkGo').onclick=()=>{const d=pkSel?pkList.find(x=>String(x.id)===pkSel):null;closePk();setTimeout(()=>openAsk(d||ASK_FREE),120)};
 function mcNext(){clearTimeout(mT);if(!manswered)return;manswered=false;mi++;renderMc()}
 function mcAnswer(b,d,je){
