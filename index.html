@@ -1457,6 +1457,10 @@ body.navopen .wrap .bv.open,body.sw-anim .wrap{visibility:visible}
 .tset{background:var(--surface);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:6px}
 .tset-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tset-h h2{margin:0;font-size:1.25rem;font-weight:900}
 .tset-h span{font-size:.75rem;font-weight:800;color:var(--muted)}
+.cfgbtn{width:40px;height:40px;border-radius:12px;border:2px solid var(--line);border-bottom-width:4px;background:var(--surface);color:var(--accent-ink);display:grid;place-items:center;padding:0;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+.cfgbtn svg{width:20px;height:20px}
+.cfgbtn:active{transform:translateY(2px);border-bottom-width:2px}
+.tset-h{align-items:center}
 .tlab2{margin-top:10px;font-size:.75rem;font-weight:800;color:var(--muted)}.tlab2 small{font-weight:700}
 .tseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:12px;background:var(--bg)}
 .tseg button{min-height:36px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:900;font-size:.9rem;cursor:pointer}
@@ -5999,7 +6003,7 @@ function renderMc0(){
   if(!opts){opts=shuf([d,...trickyOpts(d,je)]);mOpts={mi,id:d.id,list:opts}}
   manswered=false;
   v.innerHTML=`<div class="quiz" style="display:flex;flex-direction:column;gap:10px">
-   <div class="qhead"><div class="track"><i style="width:${mi/MQ.length*100}%"></i></div><span class="score">${mi+1} / ${MQ.length}</span></div>
+   <div class="qhead"><div class="track"><i style="width:${mi/MQ.length*100}%"></i></div><span class="score">${mi+1} / ${MQ.length}</span><button class="cfgbtn" id="mCfg" aria-label="出題の設定" title="出題の設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button></div>
    <h2 class="ask">${je?'正しい英語を選んでください':'正しい意味を選んでください'}</h2>
    <div class="bubble"><div class="dot"><svg viewBox="0 0 24 24"><path fill="var(--green)" d="M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4a2 2 0 0 1-2-2z"/></svg></div>
      <div class="say-box"><div class="txt ${je?'jp':'en'}" style="font-size:1.12rem">${esc(je?d.jp:d.en)}</div></div></div>
@@ -6007,6 +6011,7 @@ function renderMc0(){
    <div class="mc-tm" aria-hidden="true"><i></i></div><p class="mc-fb" aria-live="polite"></p>
    </div>`;
   v.querySelectorAll('.opt').forEach(b=>b.onclick=()=>mcAnswer(b,d,je));
+  $('mCfg').onclick=e=>{e.stopPropagation();tapPon();csOpen()};
 }
 // result screen: pick which English to ask Mimo about (or none), then open the chat
 let pkSel='',pkList=[];
@@ -6087,7 +6092,7 @@ function renderTest(){
   if(!TT){
     const n=pool().length,[a0]=rangeVal().split('-').map(Number);
     v.innerHTML=`<div class="tset">
-      <div class="tset-h"><h2>テスト</h2><span>範囲 ${a0+1}〜${a0+n}（${n}枚）</span></div>
+      <div class="tset-h"><h2>テスト</h2><button class="cfgbtn" id="tCfg" aria-label="出題の設定" title="出題の設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button></div>
       <div class="tlab2">問題数</div>
       <div class="tseg" role="radiogroup" aria-label="問題数">${[10,20,30].map(k=>`<button role="radio" data-n="${k}" aria-checked="${k===testN}">${k}問</button>`).join('')}</div>
       <div class="tlab2">問題の形<small>（押して入れる・外す）</small></div>
@@ -6095,6 +6100,7 @@ function renderTest(){
       ${testKinds.length===1&&testKinds[0]==='order'?'<p class="tnote2">並べ替えは3語以上のフレーズだけで出ます</p>':''}
       <div class="tmeta"><span>めやす 約${Math.max(1,Math.round(testN/4))}分</span>${testLast?`<span>前回 <b>${testLast.p}点</b>（${esc(testLast.d)}）</span>`:''}</div>
       <button class="btn ok" id="tStart">${testN}問のテストを始める</button></div>`;
+    $('tCfg').onclick=()=>{tapPon();csOpen()};
     v.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{testN=+b.dataset.n;savePrefs();renderTest()});
     v.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
       if(testKinds.includes(k)){if(testKinds.length===1){toast('<div><strong>1つは選んでください</strong></div>');return}testKinds=testKinds.filter(x=>x!==k)}
