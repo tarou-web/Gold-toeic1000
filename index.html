@@ -3888,7 +3888,7 @@ if(prefs.range)ensureRange(prefs.range);
 for(const k of ['range','filter','dir','order','sound','vib','theme']) if(prefs[k]) $(k).value=prefs[k];
 applyTheme();
 for(const k of ['range','filter']) if($(k).selectedIndex<0) $(k).selectedIndex=0; // a saved choice that no longer exists
-let tab=prefs.tab||'card';
+let tab='card';   // after the launch screen always open the home cards (the last tab is not restored)
 
 function dkey(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 function today(){return dkey(new Date())}
@@ -6707,6 +6707,7 @@ header(); setTab(tab); initSync(); initAcct();
       try{if(typeof closeStreak==='function'&&document.getElementById('sv').classList.contains('open'))closeStreak()}catch(e){}
       try{if(typeof closeBadges==='function'&&document.getElementById('bv').classList.contains('open'))closeBadges()}catch(e){}
       try{if(typeof hideSheet==='function')hideSheet()}catch(e){}
+      try{if(typeof setTab==='function'&&tab!=='card')setTab('card')}catch(e){}
       try{if(typeof header==='function')header();if(typeof refresh==='function')refresh(false)}catch(e){}
       window.scrollTo(0,0);
       play();
