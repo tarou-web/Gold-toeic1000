@@ -6972,6 +6972,16 @@ header(); setTab(tab); initSync(); initAcct();
       try{if(typeof closeStreak==='function'&&document.getElementById('sv').classList.contains('open'))closeStreak()}catch(e){}
       try{if(typeof closeBadges==='function'&&document.getElementById('bv').classList.contains('open'))closeBadges()}catch(e){}
       try{if(typeof hideSheet==='function')hideSheet()}catch(e){}
+      // also leave the other bottom-nav screens (library / new deck / shop / games / settings) and any sheet on top of them
+      try{const op=id=>{const v=document.getElementById(id);return v&&v.classList.contains('open')};
+        if(op('askv')&&typeof closeAsk==='function')closeAsk();
+        if(op('shopv')&&typeof closeShop==='function')closeShop();
+        if(op('premv')&&typeof closePrem==='function')closePrem();
+        if(op('setv')&&typeof closeSet==='function')closeSet();
+        if(typeof deckOpen==='function'&&deckOpen()&&typeof closeDeckEdit==='function')closeDeckEdit();
+        if(typeof closeNavViews==='function')closeNavViews();
+        if(typeof csClose==='function')csClose();
+        if(typeof navOn==='function')navOn('navHome')}catch(e){}
       try{if(typeof setTab==='function'&&tab!=='card')setTab('card')}catch(e){}
       try{if(typeof header==='function')header();if(typeof refresh==='function')refresh(false)}catch(e){}
       window.scrollTo(0,0);
