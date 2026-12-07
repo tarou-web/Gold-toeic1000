@@ -1269,6 +1269,44 @@ select,input[type=search]{border-width:1px}
 .askfoot{border-top:1px solid var(--line2)}
 .askfoot input{border-radius:99px;border:1px solid var(--line);padding:12px 16px}
 #askSend{width:48px;height:48px;border-radius:99px;padding:0;display:grid;place-items:center;flex:0 0 auto}
+/* ---- chat motion: chips pop in, messages rise and settle, Mimo thinks (dots wave, line shimmers, sways), the answer's words fade in ---- */
+:root{--soft:cubic-bezier(.25,1.12,.4,1);--bout:cubic-bezier(.2,.8,.2,1)}
+.qchips button{transition:transform .2s var(--bout),background .2s}
+.qchips.pop button{animation:chipIn .5s var(--spring) both;animation-delay:calc(var(--i)*60ms)}
+@keyframes chipIn{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
+.qchips.gone{overflow:hidden;max-height:0;opacity:0;margin:-12px 0 0;transition:max-height .45s var(--soft),opacity .3s,margin .45s var(--soft)}
+.qchips.gone button{pointer-events:none}
+.msg.me.nin{animation:meIn .5s var(--spring) both;transform-origin:100% 100%}
+@keyframes meIn{from{opacity:0;transform:translateY(26px) scale(.82)}to{opacity:1;transform:none}}
+.msg.ai.nin{animation:aiIn .5s var(--spring) both;transform-origin:0 100%}
+@keyframes aiIn{from{opacity:0;transform:translateY(14px) scale(.8)}to{opacity:1;transform:none}}
+.msg.ai.nin::before{animation:goatIn .6s var(--spring) both}
+@keyframes goatIn{0%{opacity:0;transform:translateY(16px) scale(.7)}60%{transform:translateY(-4px) scale(1.04)}100%{opacity:1;transform:none}}
+.msg.ai::before{transform-origin:50% 100%}
+.msg.ai.think::before{animation:sway 1.6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}}
+.msg .dots span{animation:wave 1.1s var(--soft) infinite}
+.msg .dots span:nth-child(2){animation-delay:.14s}.msg .dots span:nth-child(3){animation-delay:.28s}
+@keyframes wave{0%,60%,100%{transform:translateY(0);background:var(--muted)}30%{transform:translateY(-6px);background:#fff}}
+.msg .shim{margin-left:8px;font-size:.85rem;color:transparent;background:linear-gradient(100deg,#6c6c74 30%,#fff 50%,#6c6c74 70%) 0/250% 100%;-webkit-background-clip:text;background-clip:text;animation:shim 1.6s linear infinite}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.msg .dots,.msg .shim{vertical-align:middle}
+.msg.ai.ans-in{animation:ansIn .35s var(--bout) both}
+@keyframes ansIn{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:none}}
+.msg .aw{opacity:0;animation:awIn .45s var(--bout) forwards;animation-delay:var(--d)}
+@keyframes awIn{from{opacity:0;filter:blur(4px);transform:translateY(3px)}to{opacity:1;filter:none;transform:none}}
+.msg.ai.ans-in .aiby{opacity:0;animation:awIn .5s var(--bout) forwards;animation-delay:var(--by)}
+#askSend{position:relative;transition:transform .25s var(--spring),background .3s,opacity .3s}
+#askSend:active{transform:scale(.88)}
+#askSend svg{grid-area:1/1;transition:transform .4s var(--spring),opacity .25s}
+#askSend .stop{opacity:0;transform:scale(.4) rotate(-90deg)}
+.askfoot.busy #askSend .go{opacity:0;transform:scale(.4) rotate(90deg)}
+.askfoot.busy #askSend .stop{opacity:1;transform:none}
+.askfoot.busy #askSend{background:#3a3a40;color:#fff;opacity:1}
+.askfoot input{transition:border-color .25s,box-shadow .25s}
+.askfoot input:focus{border-color:#6a6a72;box-shadow:0 0 0 4px rgba(255,255,255,.05)}
+.ask-card .af .mfig{display:block}
+@media (prefers-reduced-motion:reduce){.qchips.pop button,.msg.nin,.msg.nin::before,.msg.ai.think::before,.msg.ai.ans-in,.msg .aiby,#askSend svg{animation:none!important;transition:none!important}.msg .aw{opacity:1;animation:none}}
 /* streak */
 .sv-top{background:var(--surface);border-radius:22px;padding:16px;margin-bottom:8px;flex-direction:row-reverse;justify-content:flex-end}
 .sv-num{font-size:3rem;color:var(--green);text-shadow:none}
@@ -3485,7 +3523,7 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
   <input id="askProxy" tabindex="-1" aria-hidden="true" autocomplete="off">
   <div class="askfoot" id="askFoot"><div class="in">
     <div class="lim-box" id="askLim"></div>
-    <form id="askForm"><input id="askIn" placeholder="このフレーズについて質問する" autocomplete="off" enterkeyhint="send"><button class="btn ok" id="askSend" aria-label="送る"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+    <form id="askForm"><input id="askIn" placeholder="このフレーズについて質問する" autocomplete="off" enterkeyhint="send"><button class="btn ok" id="askSend" aria-label="送る"><svg class="go" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><svg class="stop" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/></svg></button></form>
     <small>AIの回答です。まちがうこともあります。<span id="askLeft"></span></small>
   </div></div>
   <div class="csdim" id="csDim"></div>
@@ -4805,7 +4843,7 @@ function renderAiStats(){
     (since?`<p class="ais-note">${since.replace(/-/g,'/')} から数えています${Object.keys(a.by).length?' ・ '+Object.entries(a.by).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${AI_NAME[k]||esc(k)} ${v}回`).join(' ・ '):''}</p>`:'');
 }
 const AI_NAME={gemini:'Gemini',groq:'Groq',workersAI:'Cloudflare Workers AI'};
-let askY=0, askCard=null, askMsgs=[], askBusy=false; const askCache={};
+let askY=0, askCard=null, askMsgs=[], askBusy=false, askShown=0, askWasBusy=false; const askCache={};
 const ASK_FREE={id:'__free',en:'',jp:'',free:1};
 function screenCard(){return (tab==='quiz'&&lrCard())||(tab==='mc'&&MQ[mi])||P[ci]||null}
 function mdLite(t){
@@ -4820,20 +4858,35 @@ function mdLite(t){
     else{if(inList){out+='</ul>';inList=false}out+=l.trim()?`${l}<br>`:'<br>'}}
   if(inList)out+='</ul>'; return out.replace(/(<br>)+$/,'');
 }
+// the words of an answer fade in one after another (the whole answer comes from the server at once, so this is just the reveal)
+function askReveal(el,total){
+  const tn=[],t=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.aiby')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  while(t.nextNode())tn.push(t.currentNode);
+  const parts=tn.map(x=>x.nodeValue.match(/[A-Za-z0-9'’.,!?]+\s*|[^A-Za-z0-9'’.,!?]{1,2}/g)||[]);
+  let all=0;parts.forEach(p=>all+=p.length); const step=Math.min(34,total/Math.max(1,all)); let k=0;
+  tn.forEach((x,i)=>{const f=document.createDocumentFragment();parts[i].forEach(str=>{const sp=document.createElement('span');sp.className='aw';sp.style.setProperty('--d',(k++*step)+'ms');sp.textContent=str;f.appendChild(sp)});x.replaceWith(f)});
+  el.style.setProperty('--by',(k*step+200)+'ms');
+}
 function renderAsk(){
   const log=$('askLog');
   const sc=askCard.free&&screenCard();
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const n=askMsgs.length, last=askMsgs[n-1];
+  const gotAnswer=!askBusy&&last&&last.role!=='user'&&!last.err&&n>askShown&&(askWasBusy||!!last.saved);
   log.innerHTML=(askCard.free?''
-    :`<div class="qchips">${ASK_CHIPS.map(([l],i)=>`<button data-q="${i}">${l}</button>`).join('')}</div>`)+
+    :`<div class="qchips pop${askMsgs.length?' gone':''}">${ASK_CHIPS.map(([l],i)=>`<button data-q="${i}" style="--i:${i}">${l}</button>`).join('')}</div>`)+
 
-    askMsgs.map(m=>`<div class="msg ${m.role==='user'?'me':'ai'} ${m.err?'err':''}">${m.role==='user'?esc(m.text):mdLite(m.text)}${m.by?`<small class="aiby">${m.saved?'保存した答え ・ ':''}${AI_NAME[m.by]||esc(m.by)}${m.model?` ・ ${esc(m.model.replace(/^@cf\//,''))}`:''}</small>`:''}</div>`).join('')+
-    (askBusy?'<div class="msg ai"><span class="dots"><span></span><span></span><span></span></span></div>':'');
+    askMsgs.map((m,i)=>`<div class="msg ${m.role==='user'?'me':'ai'} ${m.err?'err':''}${i>=askShown&&!calm?(gotAnswer&&i===n-1?' ans-in':' nin'):''}">${m.role==='user'?esc(m.text):mdLite(m.text)}${m.by?`<small class="aiby">${m.saved?'保存した答え ・ ':''}${AI_NAME[m.by]||esc(m.by)}${m.model?` ・ ${esc(m.model.replace(/^@cf\//,''))}`:''}</small>`:''}</div>`).join('')+
+    (askBusy?`<div class="msg ai think${askWasBusy&&askShown>=n?'':' nin'}"><span class="dots"><span></span><span></span><span></span></span><span class="shim">ミーモが考えています…</span></div>`:'');
   log.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>askSend(ASK_CHIPS[+b.dataset.q][1]));
   const oc=log.querySelector('[data-oncard]'); if(oc)oc.onclick=()=>{const d=screenCard();if(d)openAsk(d)};
-  $('askSend').disabled=askBusy; renderAskLeft();
+  $('askSend').disabled=askBusy; $('askFoot').classList.toggle('busy',askBusy); renderAskLeft();
+  if(gotAnswer&&!calm){const el=log.querySelector('.msg.ai.ans-in');if(el)askReveal(el,Math.min(2600,Math.max(700,(last.text||'').length*(last.saved?10:26))));
+    try{rvFire($('askFig').querySelector('.mfig'),'wave')}catch(e){}}   // Mimo softly raises a hand as the answer starts
+  askShown=n; askWasBusy=askBusy;
   // keep the newest question at the top of the screen so the answer can be read from its first line
   if(askMsgs.length||askBusy)requestAnimationFrame(()=>{const v=$('askv');const qs=log.querySelectorAll('.msg.me');const q=qs[qs.length-1];
-    if(q)v.scrollTop=Math.max(0,q.offsetTop-12);});
+    if(q)v.scrollTo?v.scrollTo({top:Math.max(0,q.offsetTop-12),behavior:calm?'auto':'smooth'}):(v.scrollTop=Math.max(0,q.offsetTop-12));});
 }
 // answers to a first question are kept on this phone, so asking the same thing again is instant and free
 const AI_LIMIT=10, PHOTO_LIMIT=3, ANS_KEY=KEY+'-ans';
@@ -4871,7 +4924,8 @@ async function askSend(q){
 function openAsk(d){
   tapPon();
   if(!d)return; sAsk(); askCard=d; askMsgs=askCache[d.id]||[];
-  {const c=cur(); $('askFig').innerHTML=fig(c.skin,c.face,c.hat,c.neck);}
+  {const c=cur(); $('askFig').innerHTML='<span class="mfig">'+fig(c.skin,c.face,c.hat,c.neck)+'</span>'; const mf=$('askFig').querySelector('.mfig'); rvAttach(mf,c.skin); rvRun(mf,true)}   // the same live (idle) Mimo as the home icon
+  askShown=askMsgs.length; askWasBusy=askBusy;
   if(d.free){$('askEn').textContent='ミーモ';$('askJp').textContent='英語のこと、なんでも聞いてね';}
   else{$('askEn').innerHTML=d.en.split(/(\s+)/).map(w=>/\S/.test(w)?`<span class="w">${esc(w)}</span>`:w).join(''); $('askJp').textContent=d.jp;}
   $('askv').classList.toggle('free',!!d.free);
