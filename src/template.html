@@ -6747,8 +6747,8 @@ $('navGame').onclick=()=>{renderGameTop();openNavView('gamev');navOn('navGame')}
   const ORDER=['navHome','navLib','navNew','navShop','navGame'];
   const viewOf=id=>({navHome:document.querySelector('.wrap'),navLib:$('libv'),navNew:$('deckv'),navShop:$('shopnv'),navGame:$('gamev'),navSet:$('setv')})[id];
   const curNav=()=>{const b=document.querySelector('.bnav button.on');return b?b.id:'navHome'};
-  const overlayOpen=()=>['askv','shopv','premv','bv','gplay'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
-  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,.rvg-pills,.tseg,.gm-seg2,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,.wardrobe,.modal,.sheet,#csSheet,#csDim,#cedit';
+  const overlayOpen=()=>['askv','shopv','premv','bv','gplay','mev','wdv','sv'].some(id=>{const v=$(id);return v&&v.classList.contains('open')})||($('wardrobe')&&!$('wardrobe').hidden)||($('gmRec')&&!$('gmRec').hidden)||document.querySelector('.sheet.open,.optsheet.open,dialog[open]');
+  const SKIP='#gplay,#scene,.tabs,.bnav,.dk-seg,.rvg-pills,.tseg,.gm-seg2,input,textarea,select,[contenteditable],.sn-shelf,.sn-bar,.ph-thumbs,#askv,#shopv,#bv,#mev,#wdv,#sv,.wardrobe,.modal,.sheet,#csSheet,#csDim,#cedit';
   const scrollsX=el=>{for(let e=el;e&&e!==document.body;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll)/.test(cs.overflowX)&&e.scrollWidth>e.clientWidth+2)return true}return false};
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W=()=>innerWidth;
