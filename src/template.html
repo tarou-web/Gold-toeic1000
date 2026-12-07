@@ -6988,7 +6988,7 @@ $('askIn').addEventListener('touchend',e=>{
   setTimeout(()=>{if(document.activeElement===px){fitAsk();i.focus({preventScroll:true});fitAsk()}},500);
 },{passive:false});
 $('askProxy').addEventListener('blur',()=>setTimeout(fitAsk,60));
-$('askIn').addEventListener('focus',()=>{[0,100,300,600].forEach(t=>setTimeout(()=>{fitAsk();if(askMsgs.length){const v=$('askv');v.scrollTop=v.scrollHeight}},t))});
+$('askIn').addEventListener('focus',()=>{[0,100,300,600].forEach(t=>setTimeout(fitAsk,t))});
 $('askIn').addEventListener('blur',()=>setTimeout(fitAsk,100));
 $('askForm').onsubmit=e=>{e.preventDefault();const v=$('askIn').value;$('askIn').value='';askSend(v)};
 $('bagBtn').onclick=()=>toast('<div><strong>ランキングは準備中です</strong><span>使う人が増えたら、ミーモと一緒に順位が出るようになります</span></div>'); $('shopClose').onclick=closeShop;
