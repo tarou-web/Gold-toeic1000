@@ -4885,7 +4885,7 @@ function renderAsk(){
   askShown=n; askWasBusy=askBusy;
 }
 // answers to a first question are kept on this phone, so asking the same thing again is instant and free
-const AI_LIMIT=20, PHOTO_LIMIT=3, ANS_KEY=KEY+'-ans';
+const AI_LIMIT=10, PHOTO_LIMIT=3, ANS_KEY=KEY+'-ans';
 function photoUsed(){try{const m=JSON.parse(localStorage.getItem(KEY+'-ph')||'{}');return m[today()]||0}catch(e){return 0}}
 function photoCount(){try{localStorage.setItem(KEY+'-ph',JSON.stringify({[today()]:photoUsed()+1}))}catch(e){}renderPhotoLeft()}
 function renderPhotoLeft(){const el=$('phLeft');if(!el)return;const n=Math.max(0,PHOTO_LIMIT-photoUsed());el.textContent=`今日あと${n}回`;el.classList.toggle('zero',!n);const t=document.querySelector('#deckv .dk-two2');if(t)t.hidden=!n;limitCard('phLim',!n,'写真の読み取り','photo',PHOTO_LIMIT)}
