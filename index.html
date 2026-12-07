@@ -306,7 +306,7 @@ html.th-dark .splash{--sb:#18181a;--sw:#f2f2f3;--se:#f5c518;--sbar:rgba(255,255,
 .splash .sp-bar i{display:block;height:100%;width:0;border-radius:3px;background:#f5c518}
 .stat.fire{font:inherit;font-weight:900;background:none;border:0;padding:4px 6px;margin:-4px -6px;border-radius:10px;cursor:pointer}
 .stat.fire:active{transform:scale(.94)}
-.sv{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(100%);transition:transform .38s cubic-bezier(.3,1.1,.4,1);visibility:hidden}
+.sv{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transform:translateY(100%);transition:transform .38s cubic-bezier(.3,1.1,.4,1);visibility:hidden}
 .sv.open{transform:none;visibility:visible}
 body.sv-lock{overflow:hidden}
 .sv-devanim{width:100%;min-height:48px;margin:4px 0 2px} /* DEV_STREAK_ANIM: temporary */
@@ -697,7 +697,7 @@ html.ask-open,html.ask-open body,html.cs-open,html.cs-open body{overflow:hidden;
 .ask-card .en{font-family:var(--f);font-weight:900;font-size:1.25rem;line-height:1.3}
 .ask-card .jp{font-family:var(--f-jp);font-size:.95rem;opacity:.9;margin-top:2px}
 .ask-body{display:flex;flex-direction:column;gap:12px;padding-block:16px 24px}
-.ask{overscroll-behavior:contain}
+.ask{overscroll-behavior:none}
 .qchips{display:flex;flex-wrap:wrap;gap:8px}
 .qchips button{font:inherit;font-family:var(--f-jp);font-weight:800;font-size:.85rem;padding:8px 12px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
 .qchips button:active{transform:scale(.96)}
@@ -1033,7 +1033,7 @@ header{gap:6px}
 .chip.bad{background:var(--red-s);color:var(--red-ink)}
 .cmk{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:28px;min-width:28px;border-radius:999px;font-family:var(--f);font-weight:900;font-size:14px;line-height:1}
 .cmk svg{width:16px;height:16px;flex:none}
-.cmk.ok{background:var(--ysel);color:var(--yink);box-shadow:inset 0 0 0 1.5px var(--ysel-line)}
+.cmk.ok{background:var(--ysel);color:var(--yink);box-shadow:inset 0 0 0 1.5px var(--ysel-line);padding:0 9px 0 7px}
 .cmk.bad{background:var(--red-s);color:var(--red-ink);padding:0 9px 0 7px}
 .back .tr .chip{background:rgba(40,45,50,.12);color:#1a1a1a}
 .face .shufb,.face .expb,.face .editb{width:44px;height:44px;bottom:14px;border-radius:14px;border:1px solid var(--line);border-bottom-width:1px;background:transparent;color:var(--muted)}
@@ -3744,7 +3744,7 @@ applyTheme(); darkMQ.addEventListener&&darkMQ.addEventListener('change',applyThe
 for(const t of [100,500,1500])setTimeout(applyTheme,t); addEventListener('load',applyTheme); addEventListener('pageshow',applyTheme); document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyTheme()});
 let S={known:{},miss:{},fav:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.known) S=s;}catch(e){}
-S.xp=S.xp||0; S.streak=S.streak||0; S.days=S.days||{}; S.points=S.points||0; S.goal=S.goal||10; S.td=S.td||{d:'',pts:{},done:{}}; S.coins=S.coins||0; S.owned=S.owned||{}; S.wear=S.wear||''; S.skin=S.skin||''; S.hat=S.hat||''; S.neck=S.neck||''; S.cpd=S.cpd||{d:'',ids:{}};
+S.xp=S.xp||0; S.streak=S.streak||0; S.days=S.days||{}; S.points=S.points||0; S.goal=S.goal||10; S.td=S.td||{d:'',pts:{},done:{}}; S.coins=S.coins||0; S.owned=S.owned||{}; S.wear=S.wear||''; S.skin=S.skin||''; S.hat=S.hat||''; S.neck=S.neck||''; S.cpd=S.cpd||{d:'',ids:{}}; S.kc=S.kc||{}; S.mc=S.mc||{};
 S.edits=S.edits&&typeof S.edits==='object'?S.edits:{};
 S.decks=(Array.isArray(S.decks)?S.decks:[]).filter(d=>d&&(d.cards||[]).length); S.deck=S.deck||'gold'; if(S.deck!=='gold'&&!S.decks.some(d=>d.id===S.deck))S.deck='gold';
 var dkId=null, dkDraft=null, libSel=null, libArm=false; S.nid=S.nid||100001; S.goldAdd=Array.isArray(S.goldAdd)?S.goldAdd.filter(Boolean):[];
@@ -3753,7 +3753,7 @@ if(!S.bcoin){S.bcoin={};}
 if(!S.bcoinInit){for(const b of [0,10,30,50,100,150,200,250,300,350,400,450,500,600,700,800,900,1000,1500,2000,2500,3000,3500,4000,4500,5000,6000,7000,8000,9000,10000])if(b<=(S.points||0))S.bcoin[b]=1;S.bcoinInit=1}
 // one-time gift: answers made before the shop existed
 if(!S.coinGift1){S.coins+=117;S.coinGift1=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function resetProgress(){S.known={};S.miss={};S.points=0;S.xp=0;S.td={d:'',pts:{},done:{}};}
+function resetProgress(){S.known={};S.miss={};S.kc={};S.mc={};S.points=0;S.xp=0;S.td={d:'',pts:{},done:{}};}
 if(!S.reset1){resetProgress();S.reset1=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // fill in days from an existing streak recorded before the calendar existed
 if(S.last&&!Object.keys(S.days).length){const [y,m,d]=S.last.split('-').map(Number);for(let i=0;i<Math.max(1,S.streak);i++){const x=new Date(y,m-1,d-i);S.days[dkey(x)]=1}}
@@ -3765,7 +3765,7 @@ function newKey(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [.
 var syncTimer=null,syncBusy=false,syncDirty=false;
 function syncPayload(){
   const td=todayState();
-  return {points:S.points||0,goal:S.goal||10,todayKey:td.d,todayDone:Object.keys(td.done).length,todayPts:td.pts,todayDoneMap:td.done,streak:S.streak||0,last:S.last||'',xp:S.xp||0,known:S.known||{},miss:S.miss||{},fav:S.fav||{},days:S.days||{},
+  return {points:S.points||0,goal:S.goal||10,todayKey:td.d,todayDone:Object.keys(td.done).length,todayPts:td.pts,todayDoneMap:td.done,streak:S.streak||0,last:S.last||'',xp:S.xp||0,known:S.known||{},miss:S.miss||{},kc:S.kc||{},mc:S.mc||{},fav:S.fav||{},days:S.days||{},
     decks:S.decks||[],goldAdd:S.goldAdd||[],edits:S.edits||{},rv:S.rv||{},deck:S.deck||'gold',nid:S.nid||100001,ai:S.ai||{n:0,by:{},days:{}},coins:S.coins||0,bcoin:S.bcoin||{},bcoinInit:S.bcoinInit||0,coinGift1:S.coinGift1||0,owned:S.owned||{},wear:S.wear||'',skin:S.skin||'',hat:S.hat||'',neck:S.neck||'',cpd:S.cpd||{d:'',ids:{}},knownCount:Object.keys(S.known||{}).length,total:DATA.length,updatedAt:S.updatedAt||Date.now(),tz:-new Date().getTimezoneOffset()};
 }
 function scheduleSync(){ if(window.__meemoryWiped||!FB_ON||(!S.syncKey&&!AU))return; syncDirty=true; clearTimeout(syncTimer); syncTimer=setTimeout(pushSync,4000) }
@@ -3889,7 +3889,7 @@ function initAcct(){initContact();
 function applyCloud(d){
   // the database may return numbered maps as arrays with gaps; turn them back into plain maps
   const obj=x=>{const o={};if(x)for(const k of Object.keys(x))if(x[k]!=null)o[k]=x[k];return o};
-  Object.assign(S,{known:obj(d.known),miss:obj(d.miss),fav:obj(d.fav),days:obj(d.days),streak:d.streak||0,last:d.last||'',xp:d.xp||0,points:d.points||0,goal:d.goal||10,td:{d:d.todayKey||'',pts:obj(d.todayPts),done:obj(d.todayDoneMap)},edits:obj(d.edits),rv:obj(d.rv),decks:Array.isArray(d.decks)?d.decks.filter(Boolean).map(x=>({...x,cards:(x.cards||[]).filter(Boolean)})):(S.decks||[]),deck:d.deck||'gold',goldAdd:Array.isArray(d.goldAdd)?d.goldAdd.filter(Boolean):(S.goldAdd||[]),nid:d.nid||S.nid||100001,ai:d.ai&&d.ai.n?{n:d.ai.n,by:obj(d.ai.by),days:obj(d.ai.days)}:(S.ai||{n:0,by:{},days:{}}),coins:d.coins||0,bcoin:obj(d.bcoin),bcoinInit:d.bcoinInit||1,coinGift1:d.coinGift1||S.coinGift1||0,owned:obj(d.owned),wear:d.wear||'',skin:d.skin||'',hat:d.hat||'',neck:d.neck||'',cpd:d.cpd&&d.cpd.d?{d:d.cpd.d,ids:obj(d.cpd.ids)}:{d:'',ids:{}}});
+  Object.assign(S,{known:obj(d.known),miss:obj(d.miss),kc:obj(d.kc),mc:obj(d.mc),fav:obj(d.fav),days:obj(d.days),streak:d.streak||0,last:d.last||'',xp:d.xp||0,points:d.points||0,goal:d.goal||10,td:{d:d.todayKey||'',pts:obj(d.todayPts),done:obj(d.todayDoneMap)},edits:obj(d.edits),rv:obj(d.rv),decks:Array.isArray(d.decks)?d.decks.filter(Boolean).map(x=>({...x,cards:(x.cards||[]).filter(Boolean)})):(S.decks||[]),deck:d.deck||'gold',goldAdd:Array.isArray(d.goldAdd)?d.goldAdd.filter(Boolean):(S.goldAdd||[]),nid:d.nid||S.nid||100001,ai:d.ai&&d.ai.n?{n:d.ai.n,by:obj(d.ai.by),days:obj(d.ai.days)}:(S.ai||{n:0,by:{},days:{}}),coins:d.coins||0,bcoin:obj(d.bcoin),bcoinInit:d.bcoinInit||1,coinGift1:d.coinGift1||S.coinGift1||0,owned:obj(d.owned),wear:d.wear||'',skin:d.skin||'',hat:d.hat||'',neck:d.neck||'',cpd:d.cpd&&d.cpd.d?{d:d.cpd.d,ids:obj(d.cpd.ids)}:{d:'',ids:{}}});
   S.updatedAt=d.updatedAt||Date.now();
   $('goal').value=String(S.goal);
   applyWear(); renderAiStats(); selectDeck(S.deck);
@@ -4369,7 +4369,7 @@ function rowsOut(rows){if(!rows.length||matchMedia('(prefers-reduced-motion: red
   return Promise.all(rows.map((r,k)=>{const h=r.offsetHeight,g=parseFloat(getComputedStyle(r.parentElement).rowGap)||0;r.style.overflow='hidden';
     return r.animate([{opacity:1,transform:'none',height:h+'px',marginBottom:'0px'},{opacity:0,transform:'translateX(-36px) scale(.96)',height:h+'px',marginBottom:'0px',offset:.5},
       {opacity:0,transform:'translateX(-36px) scale(.96)',height:'0px',paddingTop:'0px',paddingBottom:'0px',marginBottom:(-g)+'px'}],{duration:420,delay:Math.min(k,14)*35,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).finished}))}
-const forget=id=>{delete S.known[id];delete S.miss[id];S.rv&&delete S.rv[id]};
+const forget=id=>{delete S.known[id];delete S.miss[id];delete S.kc[id];delete S.mc[id];S.rv&&delete S.rv[id]};
 const dropGold=d=>{const gi=(S.goldAdd||[]).findIndex(x=>x.id===d.id);if(gi>=0){dropImg(S.goldAdd[gi]);S.goldAdd.splice(gi,1)}else S.edits[d.id]={...(S.edits[d.id]||{}),del:1}};
 function delToast(ds){toast(`<div><strong>${ds.length===1?`「${esc(ds[0].en).slice(0,30)}」を消しました`:`${ds.length}語を消しました`}</strong></div>`)}
 // delete words by id from the 単語帳 screen (the deck being edited) or the 一覧 (the deck in use)
@@ -4907,24 +4907,49 @@ function closeAsk(){$('askProxy').blur();document.documentElement.classList.remo
 (function(){
   const v=$('askv'), foot=$('askFoot'), dim=$('askDim');
   dim.onclick=()=>closeAsk(); dim.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
-  let y0=0,t0=0,dy=0,armed=false,drag=false;
+  let y0=0,t0=0,dy=0,ly=0,armed=false,drag=false,fromTop=false;
   const set=(y,anim)=>{const tr=anim==='back'?'transform .45s var(--spring)':anim?'transform .25s cubic-bezier(.2,.8,.2,1)':'none';
     v.style.transition=tr; v.style.transform=y?`translateY(${y}px)`:'';
     foot.style.transition=tr; foot.style.transform=y?`translateY(${y}px)`:'';
     dim.style.transition=anim?'opacity .25s':'none'; dim.style.opacity=y?String(Math.max(0,1-y/(v.offsetHeight||600))):''};
   v.addEventListener('touchstart',e=>{if(!v.classList.contains('open')||e.touches.length!==1)return;
-    const onTop=e.target.closest('#askGrab,.bv-hero'); armed=!!onTop||v.scrollTop<=0; drag=false; dy=0;
-    y0=e.touches[0].clientY; t0=Date.now();
+    const onTop=e.target.closest('#askGrab,.bv-hero'); fromTop=!!onTop||v.scrollTop<=0; armed=true; drag=false; dy=0;
+    y0=ly=e.touches[0].clientY; t0=Date.now();
     if(onTop&&(document.activeElement===$('askIn')))$('askIn').blur();},{passive:true});
-  v.addEventListener('touchmove',e=>{if(!armed)return;dy=e.touches[0].clientY-y0;
-    if(!drag){if(dy>8&&(v.scrollTop<=0||e.target.closest('#askGrab,.bv-hero')))drag=true;else if(dy<-4){armed=false;return}else return}
-    if(e.cancelable)e.preventDefault(); set(Math.max(0,dy),false)},{passive:false});
+  v.addEventListener('touchmove',e=>{if(!armed)return;const cy=e.touches[0].clientY,step=cy-ly;ly=cy;
+    if(!drag){
+      if(cy-y0<-4)fromTop=false;                       // it went up first: that is a scroll, not a pull
+      if(fromTop){if(cy-y0>8){drag=true;t0=Date.now()}else return}
+      else if(v.scrollTop<=0&&step>0){drag=true;y0=cy;t0=Date.now()} // scrolled up to the top, then kept pulling: take over from here
+      else return}
+    dy=cy-y0; if(e.cancelable)e.preventDefault(); set(Math.max(0,dy),false)},{passive:false});
   const end=()=>{if(!drag){armed=false;return}drag=armed=false;
     const fast=dy/(Date.now()-t0)>0.6;
     if(dy>140||(fast&&dy>40)){set(v.offsetHeight,true);setTimeout(()=>{v.style.transition='none';foot.style.transition='none';closeAsk();requestAnimationFrame(()=>{v.style.transition='';foot.style.transition=''})},250)}
     else{set(0,'back');setTimeout(()=>{v.style.transition='';foot.style.transition='';dim.style.transition=''},460)}};
   v.addEventListener('touchend',end); v.addEventListener('touchcancel',end);
 })();
+// pull a full screen (連続記録 / プロフィール) down to close it: same feel as the chat sheet; the content scrolls first, and once it is at the top the pull takes over
+function swipeDownClose(v,close){
+  let y0=0,t0=0,dy=0,ly=0,x0=0,armed=false,drag=false,fromTop=false;
+  const set=(y,anim)=>{v.style.transition=anim==='back'?'transform .45s var(--spring)':anim?'transform .25s cubic-bezier(.2,.8,.2,1)':'none';v.style.transform=y?`translateY(${y}px)`:''};
+  v.addEventListener('touchstart',e=>{armed=false;if(!v.classList.contains('open')||e.touches.length!==1)return;
+    if(e.target.closest('.sv,.bv')!==v||e.target.closest('input,textarea,select,.sn-bar,.cs-sl'))return;
+    armed=true;drag=false;dy=0;fromTop=v.scrollTop<=0;x0=e.touches[0].clientX;y0=ly=e.touches[0].clientY;t0=Date.now()},{passive:true});
+  v.addEventListener('touchmove',e=>{if(!armed)return;const t=e.touches[0],cy=t.clientY,step=cy-ly;ly=cy;
+    if(!drag){
+      if(cy-y0<-4)fromTop=false;
+      if(Math.abs(t.clientX-x0)>Math.abs(cy-y0)+4&&cy-y0<30){if(!fromTop)return}   // mostly sideways: leave it alone
+      if(fromTop){if(cy-y0>8&&cy-y0>Math.abs(t.clientX-x0)){drag=true;t0=Date.now()}else return}
+      else if(v.scrollTop<=0&&step>0){drag=true;y0=cy;t0=Date.now()}
+      else return}
+    dy=cy-y0;if(e.cancelable)e.preventDefault();set(Math.max(0,dy),false)},{passive:false});
+  const end=()=>{if(!drag){armed=false;return}drag=armed=false;const fast=dy/Math.max(1,Date.now()-t0)>0.6;
+    if(dy>140||(fast&&dy>40)){set(v.offsetHeight,true);setTimeout(()=>{v.style.transition='none';v.style.transform='';close();requestAnimationFrame(()=>{v.style.transition=''})},250)}
+    else{set(0,'back');setTimeout(()=>{v.style.transition='';v.style.transform=''},460)}};
+  v.addEventListener('touchend',end);v.addEventListener('touchcancel',end)}
+swipeDownClose($('sv'),closeStreak);
+swipeDownClose($('mev'),closeMe);
 function openWardrobe(){renderWardrobe();$('wardrobe').hidden=false;$('hangerBtn').setAttribute('aria-expanded','true')}
 function closeWardrobe(){if($('wardrobe').classList.contains('inme'))return;$('wardrobe').hidden=true;$('hangerBtn').setAttribute('aria-expanded','false')}
 const PARROT_FACE=`<svg class="bface" viewBox="0 0 100 100" aria-hidden="true">
@@ -5101,10 +5126,13 @@ function renderBadges(){
   requestAnimationFrame(()=>{const n=$('bgrid').querySelector('.bstep.now');if(n&&$('bv').classList.contains('open'))n.scrollIntoView({block:'center'})});
 }
 function status(d){return S.known[d.id]?'ok':(S.miss[d.id]?'bad':'new')}
+// consecutive counts for the card mark: 覚えた in a row (a miss resets it) / 苦手 in a row (a 覚えた resets it)
+function cntOk(id){S.kc=S.kc||{};S.mc=S.mc||{};S.kc[id]=(S.kc[id]||0)+1;delete S.mc[id]}
+function cntNg(id){S.kc=S.kc||{};S.mc=S.mc||{};S.mc[id]=(S.mc[id]||0)+1;delete S.kc[id]}
 // the card's top-left mark: no words — a yellow check for 覚えた, a red warning sign with the miss count for 苦手
 function cardMark(d){const s=status(d);
-  if(s==='ok')return '<span class="cmk ok" role="img" aria-label="覚えた"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
-  if(s==='bad')return `<span class="cmk bad" role="img" aria-label="苦手 ${S.miss[d.id]}回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5L21 19.5H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>${S.miss[d.id]||''}</span>`;
+  if(s==='ok')return `<span class="cmk ok" role="img" aria-label="連続で覚えた ${(S.kc||{})[d.id]||1}回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${(S.kc||{})[d.id]||1}</span>`;
+  if(s==='bad')return `<span class="cmk bad" role="img" aria-label="連続で苦手 ${(S.mc||{})[d.id]||S.miss[d.id]}回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5L21 19.5H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>${(S.mc||{})[d.id]||S.miss[d.id]||''}</span>`;
   return ''}
 function chip(d){const s=status(d);return `<span class="chip ${s}">${s==='ok'?'覚えた':s==='bad'?'苦手 ×'+S.miss[d.id]:'未習得'}</span>`}
 function pool(){
@@ -5411,7 +5439,7 @@ function removeCard(d,gold){
   const dk=!gold&&S.deck!=='gold'&&deckOf(S.deck);
   if(dk){const i=(dk.cards||[]).findIndex(x=>x.id===d.id);if(i>=0){const c=dk.cards[i];dk.cards.splice(i,1);dropImg(c)}}
   else{const gi=(S.goldAdd||[]).findIndex(x=>x.id===d.id);if(gi>=0){dropImg(S.goldAdd[gi]);S.goldAdd.splice(gi,1)}else S.edits[d.id]={...(S.edits[d.id]||{}),del:1}}
-  delete S.known[d.id];delete S.miss[d.id];S.rv&&delete S.rv[d.id]; save(); refreshData();
+  delete S.known[d.id];delete S.miss[d.id];delete S.kc[d.id];delete S.mc[d.id];S.rv&&delete S.rv[d.id]; save(); refreshData();
   toast(`<div><strong>「${esc(d.en).slice(0,30)}」を消しました</strong></div>`);
 }
 function saveCardEdit(){
@@ -5598,7 +5626,7 @@ function mark(ok,fast){
   const d=P[ci]; if(!d||judging) return; setTimeout(renderBigTop,0);
   gone[ci]=ok?1:-1;
   {const r=rdOf();(ok?r.ok:r.ng).add(d.id);(ok?r.ng:r.ok).delete(d.id)}
-  review(d.id,ok); if(ok){S.known[d.id]=1;studied(5);credit(d.id,true);earnCoin(d.id)} else {delete S.known[d.id]; S.miss[d.id]=(S.miss[d.id]||0)+1}
+  review(d.id,ok); if(ok){S.known[d.id]=1;cntOk(d.id);studied(5);credit(d.id,true);earnCoin(d.id)} else {delete S.known[d.id]; S.miss[d.id]=(S.miss[d.id]||0)+1;cntNg(d.id)}
   sfx(ok); buzz(ok); save();header(); document.querySelectorAll('.stchip').forEach(x=>x.innerHTML=cardMark(d)); mascotReact(ok,d);
   if(fast){if(ci<P.length-1){ci++;fillCard()}else showEnd();return}
   const sc=$('scene'); judging=true;
@@ -6027,10 +6055,10 @@ function lrJudge(d,ok,sub,auto,long){
   let title;
   if(ok){
     const st=(LR.st[d.id]||0)+1; LR.st[d.id]=st; studied(5);
-    if(st>=MASTER){if(LR.miss[d.id])(S.rv||(S.rv={}))[d.id]=[dayNo(),1];else review(d.id,true);S.known[d.id]=1;studied(5);credit(d.id,false);earnCoin(d.id);title='覚えた！'}
+    if(st>=MASTER){if(LR.miss[d.id])(S.rv||(S.rv={}))[d.id]=[dayNo(),1];else review(d.id,true);S.known[d.id]=1;cntOk(d.id);studied(5);credit(d.id,false);earnCoin(d.id);title='覚えた！'}
     else{later(d.id,2);title=CHEER[Math.random()*CHEER.length|0]}
   }else{
-    LR.miss[d.id]=1; S.miss[d.id]=(S.miss[d.id]||0)+1; delete S.known[d.id]; review(d.id,false); later(d.id,3); title='不正解';
+    LR.miss[d.id]=1; S.miss[d.id]=(S.miss[d.id]||0)+1; cntNg(d.id); delete S.known[d.id]; review(d.id,false); later(d.id,3); title='不正解';
     sub=(sub||'')+'<br><small>あとでもう一度出ます</small>';
   }
   sfx(ok); buzz(ok); save(); header(); mascotReact(ok,d);
@@ -6142,7 +6170,7 @@ function mcAnswer(b,d,je){
   if(manswered){mcNext();return} manswered=true;
   const v=$('v-mc'); const ok=+b.dataset.id===d.id; ms.n++; ms.res[d.id]=ok;
   if(!ok){const o=DATA.find(x=>String(x.id)===b.dataset.id);ms.pick[d.id]=o?(je?o.en:o.jp):b.textContent}
-  review(d.id,ok); if(ok){ms.r++;S.known[d.id]=1;studied(10);credit(d.id,false);earnCoin(d.id)}else{b.classList.add('wrong');S.miss[d.id]=(S.miss[d.id]||0)+1;delete S.known[d.id]}
+  review(d.id,ok); if(ok){ms.r++;S.known[d.id]=1;cntOk(d.id);studied(10);credit(d.id,false);earnCoin(d.id)}else{b.classList.add('wrong');S.miss[d.id]=(S.miss[d.id]||0)+1;cntNg(d.id);delete S.known[d.id]}
   v.querySelector(`.opt[data-id="${d.id}"]`).classList.add('right');
   v.querySelectorAll('.opt').forEach(x=>{if(!x.classList.contains('right')&&x!==b)x.classList.add('dim')});
   sfx(ok); buzz(ok); save(); header(); mascotReact(ok,d);
@@ -6288,7 +6316,7 @@ function renderTest(){
     const left=TT.qs.filter((q,i)=>!has(i)).length;
     if(left&&!TT.arm){TT.arm=1;toast(`<div><strong>まだ${left}問 答えていません</strong><span>もう一度押すと、このまま採点します</span></div>`);setTimeout(()=>{if(TT)TT.arm=0},4000);return}
     TT.graded=true; TT.prev=testLast?testLast.p:null; let okN=0;
-    for(const q of TT.qs){const d=q.d;review(d.id,testOk(q));if(testOk(q)){okN++;studied(3)}else{S.miss[d.id]=(S.miss[d.id]||0)+1;delete S.known[d.id]}}
+    for(const q of TT.qs){const d=q.d;review(d.id,testOk(q));if(testOk(q)){okN++;studied(3);if(S.known[d.id])cntOk(d.id)}else{S.miss[d.id]=(S.miss[d.id]||0)+1;cntNg(d.id);delete S.known[d.id]}}
     const pct=Math.round(okN/n*100),dt=new Date();testLast={p:pct,d:`${dt.getMonth()+1}/${dt.getDate()}`};savePrefs();
     save(); header(); const ok=okN/n>=.8; sfx(ok); mascotSay(ok?'ok':'ng'); if(ok)fanfare();
     renderTest(); scrollTo({top:0,behavior:'smooth'})};
@@ -6393,7 +6421,7 @@ function renderList(){
   const rows=sortRows(base.filter(d=>lfilt==='all'||(lfilt==='weak'?isWeak(d):S.known[d.id])));
   $('listbox').innerHTML=rows.length?rows.slice(0,LIM).map(d=>`<div class="item${SEL.where==='ls'&&SEL.ids.has(d.id)?' picked':''}" data-iid="${d.id}"><span class="sk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span class="n">${d.no||d.id}</span><div class="t" data-ed="${d.id}"><span class="e">${esc(d.en)}</span><span class="jl"><span class="j">${esc(d.jp)}</span></span>${d.memo?`<span class="j">📝 ${esc(d.memo)}</span>`:''}${d.fix&&!FIXSEEN.has(String(d.id))?(fixShown.add(String(d.id)),`<span class="f">修正前 ${esc(d.fix)}</span>`):''}</div>${memTag(d)}<div class="acts"><button data-id="${d.id}" title="覚えた／未習得を切り替え">${chip(d)}</button><span class="lbtns"><button class="led lfav" data-fav="${d.id}" aria-label="お気に入り" aria-pressed="${!!(S.fav||{})[d.id]}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button><button class="led" data-ed="${d.id}" aria-label="直す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="led ldel" data-del="${d.id}" aria-label="消す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></span></div></div>`).join('')+(rows.length>LIM?`<div class="more"><button class="btn blue" id="more">さらに表示（残り${rows.length-LIM}件）</button></div>`:''):(lsort==='fav'?'<div class="empty" style="border:0">お気に入りはまだありません。<br>カードの右上のハートを押すと、ここに集まります。</div>':'<div class="empty" style="border:0">見つかりませんでした。</div>');
   saveFixSeen();
-  $('listbox').querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>{const id=+b.dataset.id;if(S.known[id])delete S.known[id];else S.known[id]=1;save();header();b.innerHTML=chip(DATA.find(x=>x.id===id))});
+  $('listbox').querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>{const id=+b.dataset.id;if(S.known[id]){delete S.known[id];delete S.kc[id]}else{S.known[id]=1;cntOk(id)}save();header();b.innerHTML=chip(DATA.find(x=>x.id===id))});
   $('listbox').querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const on=toggleFav(+b.dataset.fav);if(!on&&lsort==='fav')renderList();else favFx(b,on)});
   $('listbox').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const id=+b.dataset.ed;openCardEdit(DATA.find(x=>x.id===id),'list')});
   const m=$('more'); if(m) m.onclick=()=>{LIM+=300;renderList()};
@@ -6866,7 +6894,7 @@ $('dkBulkBtn').onclick=()=>{const {out,bad}=parseBulk($('dkBulk').value); const 
   if(n){$('dkBulk').value=bad.join('\n')}};
 let dkArm=false;
 if($('dkDelete'))$('dkDelete').onclick=()=>{ if(!dkArm){dkArm=true;$('dkDelete').textContent='もう一度押すと削除';return}
-  const dk=deckOf(dkId); dkDraft=null; if(dk){for(const c of dk.cards||[]){dropImg(c);delete S.known[c.id];delete S.miss[c.id];S.rv&&delete S.rv[c.id]} S.decks=S.decks.filter(x=>x!==dk)}
+  const dk=deckOf(dkId); dkDraft=null; if(dk){for(const c of dk.cards||[]){dropImg(c);delete S.known[c.id];delete S.miss[c.id];delete S.kc[c.id];delete S.mc[c.id];S.rv&&delete S.rv[c.id]} S.decks=S.decks.filter(x=>x!==dk)}
   dkArm=false;$('dkDelete').textContent='削除する'; const v=$('deckv'); v.classList.remove('open'); v.setAttribute('aria-hidden','true'); document.body.classList.remove('sv-lock'); dkId=null; selectDeck('gold'); navOn('navHome'); toast('<div><strong>単語帳を削除しました</strong></div>')};
 $('askEn').addEventListener('click',async e=>{
   const w=e.target.closest('.w'); if(!w)return;
