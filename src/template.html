@@ -1837,6 +1837,15 @@ html.th-light .cpos .cp-bar{background:#e1dee9}
 #dkGen.compact .gen-h{margin:0}
 #deckv .gen-row input{height:50px;padding:0 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:15px;min-width:0;box-sizing:border-box}
 #deckv .gen-row .btn{height:50px;padding:0;border-radius:16px}
+/* AI tab: the request box is a taller box that grows with pasted text (up to ~7 lines); the button stays at its bottom */
+#deckv .gen-row{align-items:end}
+#deckv .gen-row textarea{font:inherit;font-size:15px;line-height:1.5;min-height:76px;max-height:190px;padding:13px 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-width:0;width:100%;box-sizing:border-box;resize:none}
+#deckv .gen-row textarea:focus,#deckv .gen-row textarea:focus-visible{outline:none;border-color:var(--green-d)}
+#deckv .gen-det{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#deckv .gen-det:empty{display:none}
+#deckv .gen-det .gd-chip{padding:6px 12px;border-radius:12px;font-family:var(--f-jp);font-weight:800;font-size:12.5px;line-height:1.4;background:var(--accent-s);color:var(--accent-ink);border:1px solid var(--line)}
+#deckv .gen-det .gd-chip.warn{background:var(--red-s);color:var(--red-ink);border-color:transparent}
+#deckv .gen-det .gd-cnt{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap;margin-left:auto}
 #deckv .dk-bulk{border:0;background:none;padding:0;display:flex;flex-direction:column;gap:8px}
 #deckv .dk-bulk p{margin:0;font-size:13px;line-height:1.6}#deckv .dk-bulk p b{color:var(--fg)}
 #deckv .dk-bulk textarea{margin:0;border-radius:18px;border:1px solid var(--line);background:var(--surface);padding:14px 16px;line-height:1.7}
@@ -3473,8 +3482,9 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
         <div class="gen-chips" id="genChips"></div>
         <p class="gen-h">自由に頼む<b id="genLeft"></b></p>
         <div class="lim-box" id="genLim"></div>
-        <div class="gen-row" id="genRow"><input id="genIn" placeholder="例：ホテルの受付の英語" maxlength="300" autocomplete="off" enterkeyhint="go"><button class="btn ok empty" id="genGo" aria-label="AIで作る"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
-        <p class="ph-note">約30語を作ります。できたら選んで追加できます。</p>
+        <div class="gen-row" id="genRow"><textarea id="genIn" rows="2" placeholder="例：ホテルの受付の英語&#10;単語や英文を貼るだけでもOK" maxlength="5000" autocomplete="off" enterkeyhint="go"></textarea><button class="btn ok empty" id="genGo" aria-label="AIで作る"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+        <div class="gen-det" id="genDet"></div>
+        <p class="ph-note">テーマなら約30語、貼った文章なら最大100語です。できたら選んで追加できます。</p>
       </div>
       <div class="dk-pane dk-bulk" data-pane="paste" id="dkBulkBox" hidden>
         <p>1行に1枚。英語と日本語のあいだは <b>=</b>　<b>,</b>　<b>：</b>　タブ のどれかで。Quizletやメモ帳からそのまま貼れます。</p>
@@ -4627,22 +4637,34 @@ function genCompact(anim){const box=$('dkGen');if(!box||box.classList.contains('
   chips.forEach((c,i)=>{const a=first[i],b=c.getBoundingClientRect();
     c.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`,width:a.width+'px',opacity:.5},{transform:'none',width:b.width+'px',opacity:1}],{duration:460,delay:i*18,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'})})}
 function toggleGen(open){if(open===false)return;{let used=false;try{used=localStorage.getItem(KEY+'-genc')==='1'}catch(_){}if(used)genCompact(false);renderGenLeft();$('genChips').innerHTML=GEN_CHIPS.map(([id,l])=>`<button data-gp="${id}">${l}</button>`).join('');$('genChips').querySelectorAll('[data-gp]').forEach(x=>x.onclick=()=>makeDeck(x.dataset.gp,x.textContent))}}
+// AI tab request box: pasted notes / long text (or several lines) go to the "pick words out of this text" mode,
+// a short theme goes to the normal "make words about this theme" mode
+const GEN_MAX=5000, GEN_STOP=new Set('the and for are but not you your was were been being have has had this that with from they them their will would could should can may might shall our out all any its it\'s into than then there here what when where which who whom how why also just very more most some such only own same too'.split(' '));
+function genIsPaste(t){return t.length>60||/\n/.test(t)}
+function genWordCount(t){const seen=new Set();for(const w of (t.match(/[A-Za-z][A-Za-z'-]{2,}/g)||[])){const k=w.toLowerCase();if(!GEN_STOP.has(k))seen.add(k)}return Math.min(100,seen.size)}
+function genSync(){const el=$('genIn');if(!el)return;el.style.height='auto';el.style.height=Math.max(76,Math.min(el.scrollHeight,190))+'px';
+  const t=el.value,tr=t.trim();$('genGo').classList.toggle('empty',!tr);const d=$('genDet');
+  if(!tr){d.innerHTML='';return}
+  let chip;if(t.length>=GEN_MAX)chip=`<span class="gd-chip warn">${GEN_MAX.toLocaleString()}字までです</span>`;
+  else if(genIsPaste(tr)){const n=genWordCount(tr);chip=n?`<span class="gd-chip">✨ 貼った文章から、約${n}語を拾います</span>`:`<span class="gd-chip warn">英語の単語や英文が見つかりません</span>`}
+  else chip='<span class="gd-chip">テーマから、約30語を作ります</span>';
+  d.innerHTML=chip+(t.length>60?`<span class="gd-cnt">${t.length.toLocaleString()} / ${GEN_MAX.toLocaleString()}字</span>`:'')}
 async function makeDeck(preset,label){
-  const free=!preset, text=free?$('genIn').value.trim():'';
+  const free=!preset, text=free?$('genIn').value.trim():'', ext=free&&genIsPaste(text);
   if(free&&!text){$('genIn').focus();return}
   if(free&&genUsed()>=GEN_LIMIT){const b=$('dkPhoto');b.hidden=false;b.innerHTML=`<p class="ph-err">自由に頼めるのは1日${GEN_LIMIT}回までです。上のおすすめのボタンなら、いつでも使えます。</p>`;return}
   const box=$('dkPhoto'); box.hidden=false; toggleGen(false); $('dkGenBtn').classList.add('busy');
-  box.innerHTML=`<div class="ph-wait"><span class="spin"></span><span>ミーモが単語帳を作っています…<br><small>${esc(label||text)} ・ 20〜40秒ほどかかります</small></span></div>`;
+  box.innerHTML=`<div class="ph-wait"><span class="spin"></span><span>ミーモが単語帳を作っています…<br><small>${esc(ext?'貼った文章から単語を拾っています':(label||text))} ・ ${ext?'30〜60秒':'20〜40秒'}ほどかかります</small></span></div>`;
   const dk=edDeck(), mine=(dk&&dk.cards||[]).map(c=>c.en);
   try{
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(free?{type:'gen',prompt:text,count:30,exclude:mine.slice(-300)}:{type:'gen',preset})});
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(free?(ext?{type:'gen',prompt:text,mode:'extract',exclude:mine.slice(-300)}:{type:'gen',prompt:text,count:30,exclude:mine.slice(-300)}):{type:'gen',preset})});
     const d=await r.json().catch(()=>({}));
     if(d.limit){box.innerHTML=`<p class="ph-err">${esc(d.error||'今日はここまでです')}</p>`;return}
     if(!r.ok||!Array.isArray(d.cards))throw new Error(d.error||('エラー '+r.status));
     if(free&&!d.cached)genCount();
     const have=new Set(mine.map(x=>x.toLowerCase()));
     phCards=d.cards.map(c=>({en:c.en,jp:c.jp,on:!have.has(c.en.toLowerCase()),dup:have.has(c.en.toLowerCase())}));
-    phMade=true; phNote=''; phTitle=d.title||label||''; renderPhoto(); if(free){$('genIn').value='';$('genGo').classList.add('empty')}
+    phMade=true; phNote=''; phTitle=d.title||label||''; renderPhoto(); if(free){$('genIn').value='';genSync()}
     try{localStorage.setItem(KEY+'-genc','1')}catch(_){} genCompact(true);
   }catch(e){box.innerHTML=`<p class="ph-err">作れませんでした（${esc(String(e.message||e))}）。少し待ってからもう一度試してください。</p>`}
   finally{$('dkGenBtn').classList.remove('busy')}
@@ -6957,7 +6979,7 @@ $('dkAddBtn').onclick=dkAdd;
 document.querySelectorAll('.dk-seg [data-dm]').forEach(b=>b.onclick=()=>{setDm(b.dataset.dm);if(b.dataset.dm==='one')$('dkEn').focus({preventScroll:true})});
 $('dkPhotoIn2').onchange=e=>{const fs=[...(e.target.files||[])];e.target.value='';if(fs.length)readPhotos(fs)};
 $('genGo').onclick=()=>makeDeck(null);
-{const sync=()=>$('genGo').classList.toggle('empty',!$('genIn').value.trim());$('genIn').addEventListener('input',sync);sync()}
+$('genIn').addEventListener('input',genSync);genSync();
 $('genIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();makeDeck(null)}});
 $('dkPhotoIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)readPhoto(f)};
 $('dkEn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('dkJp').focus()}});
