@@ -335,10 +335,10 @@ body.sv-lock{overflow:hidden}
 .qtask:active{transform:scale(.93)}
 .qtask>svg{width:24px;height:24px}
 .qtask .tb{position:absolute;right:-7px;top:-6px;min-width:28px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#f5c518;color:#24222b;font-family:var(--f);font-weight:900;font-size:11px;line-height:18px;text-align:center}
-.tv{--k-bg:#f3f2f7;--k-fg:#24222b;--k-muted:#625f6c;--k-sq:#ebe9f2;--k-sqt:#fff;--k-sqtl:#cfcbdb;--k-dim:#9b98a6;--k-ring:#d4d0df;--k-x:#fff;--k-y:#f5c518;--k-ony:#24222b;--k-chip:#ebe9f2;
+.tv{--k-bg:#f3f2f7;--k-fg:#24222b;--k-muted:#625f6c;--k-sq:#ebe9f2;--k-sqt:#fff;--k-sqtl:#cfcbdb;--k-dim:#9b98a6;--k-ring:#d4d0df;--k-x:#fff;--k-y:#f5c518;--k-ony:#24222b;--k-chip:#ebe9f2;--k-today:rgba(36,34,43,.14);--k-fin:rgba(245,197,24,.4);--k-fini:rgba(255,255,255,.6);--k-chk:#fff;--k-chkc:#e0a800;
   position:fixed;inset:0;z-index:60;background:var(--k-bg);color:var(--k-fg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transform:translateY(100%);transition:transform .38s cubic-bezier(.3,1.1,.4,1);visibility:hidden;font-family:var(--f-jp);font-weight:800}
-html.th-dark .tv{--k-bg:#18181a;--k-fg:#f4f4f2;--k-muted:#a1a1a6;--k-sq:#232326;--k-sqt:#3a3a48;--k-sqtl:#56566a;--k-dim:#6d6d73;--k-ring:#3c3c42;--k-x:#232326;--k-ony:#1a1a1a;--k-chip:#2f2f34}
-@media (prefers-color-scheme:dark){html:not(.th-light) .tv{--k-bg:#18181a;--k-fg:#f4f4f2;--k-muted:#a1a1a6;--k-sq:#232326;--k-sqt:#3a3a48;--k-sqtl:#56566a;--k-dim:#6d6d73;--k-ring:#3c3c42;--k-x:#232326;--k-ony:#1a1a1a;--k-chip:#2f2f34}}
+html.th-dark .tv{--k-bg:#18181a;--k-fg:#f4f4f2;--k-muted:#a1a1a6;--k-sq:#232326;--k-sqt:#3a3a48;--k-sqtl:#56566a;--k-dim:#6d6d73;--k-ring:#3c3c42;--k-x:#232326;--k-ony:#1a1a1a;--k-chip:#2f2f34;--k-today:rgba(255,255,255,.16);--k-fin:rgba(245,197,24,.28);--k-fini:rgba(255,255,255,.12);--k-chk:#232326;--k-chkc:#f5c518}
+@media (prefers-color-scheme:dark){html:not(.th-light) .tv{--k-bg:#18181a;--k-fg:#f4f4f2;--k-muted:#a1a1a6;--k-sq:#232326;--k-sqt:#3a3a48;--k-sqtl:#56566a;--k-dim:#6d6d73;--k-ring:#3c3c42;--k-x:#232326;--k-ony:#1a1a1a;--k-chip:#2f2f34;--k-today:rgba(255,255,255,.16);--k-fin:rgba(245,197,24,.28);--k-fini:rgba(255,255,255,.12);--k-chk:#232326;--k-chkc:#f5c518}}
 .tv.open{transform:none;visibility:visible}
 .tv-in{max-width:640px;margin:0 auto;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 10px) max(24px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 30px) max(24px,env(safe-area-inset-left,0px))}
 .tv-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:44px}
@@ -352,52 +352,40 @@ html.th-dark .tv{--k-bg:#18181a;--k-fg:#f4f4f2;--k-muted:#a1a1a6;--k-sq:#232326;
 .tv-cnt{font-family:var(--f);font-weight:900;line-height:1}
 .tv-cnt b{font-size:30px;color:var(--k-y)}
 .tv-cnt span{font-size:16px;color:var(--k-muted)}
-.tv-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:18px}
-.tv-d{position:relative;height:64px;box-sizing:border-box;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--k-sq)}
-.tv-d span{font-size:10.5px;line-height:1.2;color:var(--k-muted)}
-.tv-d b{font-family:var(--f);font-weight:900;font-size:18px;line-height:1.2;color:var(--k-muted)}
-.tv-d.on b{color:var(--k-y)}
-.tv-d.fut span,.tv-d.fut b{color:var(--k-dim)}
-.tv-d.today{background:var(--k-sqt);box-shadow:inset 0 0 0 1px var(--k-sqtl)}
-.tv-d.today span,.tv-d.today b{color:var(--k-fg)}
-.tv-d.today.on b{color:var(--k-y)}
-.tv-d.today i{position:absolute;left:50%;bottom:6px;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:var(--k-y)}
-.tv-lbl{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:12.5px;color:var(--k-muted)}
+.tv-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:12px;padding:8px 4px;border-radius:16px;background:var(--k-sqt)}
+.tv-d{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tv-d span{font-size:10px;line-height:1.2;color:var(--k-muted)}
+.tv-d b{width:28px;height:28px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:13px;line-height:1;color:var(--k-muted)}
+.tv-d.on b{color:var(--k-fg);box-shadow:inset 0 -3px 0 var(--k-y)}
+.tv-d.fut b{color:var(--k-dim)}
+.tv-d.today span{color:var(--k-fg)}
+.tv-d.today b{background:var(--k-today);color:var(--k-fg)}
+.tv-lbl{display:flex;align-items:center;justify-content:space-between;margin-top:18px;font-size:12.5px;color:var(--k-muted)}
 .tv-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .tv-lbl+.tv-list{margin-top:8px}
-.tk{display:flex;align-items:center;gap:14px;box-sizing:border-box;min-height:72px;padding:10px 16px;border-radius:18px;background:var(--k-sq);color:var(--k-fg);width:100%;border:0;font:inherit;text-align:left;cursor:default;-webkit-tap-highlight-color:transparent}
+.tk{display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:66px;padding:8px 12px 8px 14px;border-radius:18px;background:var(--k-sq);color:var(--k-fg);width:100%;border:0;font:inherit;text-align:left;cursor:default;-webkit-tap-highlight-color:transparent}
 .tk[data-go]{cursor:pointer}
 .tk[data-go]:active{transform:scale(.985)}
 .tk.hot{background:var(--k-sqt);box-shadow:inset 0 0 0 1px var(--k-sqtl)}
-.tk.wk{background:var(--k-sqt);box-shadow:inset 0 0 0 2px var(--k-fg)}
-.tk.fin{background:var(--k-y);color:var(--k-ony);box-shadow:none}
-.tk-i{flex:none;width:32px;height:32px;display:grid;place-items:center}
-.tk-i svg{width:32px;height:32px}
-.tk-o{width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:2px solid var(--k-muted)}
-.tk-c{width:32px;height:32px;border-radius:50%;background:var(--k-ony);display:grid;place-items:center}
-.tk-bd{width:32px;height:32px;border-radius:50%;background:var(--k-fg);color:var(--k-bg);display:grid;place-items:center;font-family:var(--f);font-weight:900;font-size:11px;line-height:1}
+.tk.fin{background:var(--k-fin);color:var(--k-fg);box-shadow:none}
+.tk-i{flex:none;width:40px;height:40px;border-radius:13px;background:var(--k-sqt);color:var(--k-fg);display:grid;place-items:center}
+.tk.hot .tk-i{background:var(--k-bg)}
+.tk.fin .tk-i{background:var(--k-fini)}
+.tk-i svg{width:22px;height:22px}
 .tk-m{flex:1;min-width:0}
-.tk-t{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;line-height:1.4}
+.tk-t{display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;line-height:1.4}
 .tk-s{font-size:12.5px;line-height:1.4;color:var(--k-muted)}
 .tk.hot .tk-s{color:var(--k-fg)}
-.tk.fin .tk-s{color:inherit;opacity:.7}
-.tk-tag{height:18px;padding:0 7px;border-radius:9px;background:var(--k-fg);color:var(--k-bg);font-size:10.5px;font-weight:800;line-height:18px}
-.tk-r{flex:none;text-align:right}
-.tk-r>div:first-child{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-family:var(--f);font-weight:900;font-size:15px}
-.tk-ds{display:flex;gap:3px;justify-content:flex-end;margin-top:5px}
+.tk.fin .tk-s{color:inherit;opacity:.75}
+.tk-ds{display:inline-flex;gap:3px;margin-left:2px}
 .tk-ds i{width:5px;height:5px;border-radius:50%;background:var(--k-ring)}
 .tk-ds i.on{background:var(--k-fg)}
-.tk.fin .tk-ds i{background:var(--k-ony);opacity:.25}
-.tk.fin .tk-ds i.on{opacity:1}
-.tk-all{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;height:48px;padding:0 16px;border-radius:18px;border:1.5px dashed var(--k-sqtl);font-size:13px;color:var(--k-muted)}
-.tk-all b{display:flex;align-items:center;gap:4px;font-family:var(--f);font-weight:900;font-size:15px;color:var(--k-fg)}
-.tk-all.got{opacity:.55}
-.tv-mimo{display:flex;align-items:center;gap:14px;margin-top:26px}
-.tv-av{position:relative;flex:none;width:56px;height:56px}
-.tv-av>span{position:absolute;inset:0;border-radius:50%;background:var(--k-chip)}
-.tv-av>em{position:absolute;left:-4px;top:-14px;width:64px;clip-path:path('M -40 -40 H 104 V 42 H 63 A 31 31 0 0 1 1 42 H -40 Z')}
-.tv-av img{display:block;width:100%}
-.tv-mimo p{margin:0;font-size:13.5px;color:var(--k-muted);line-height:1.5}
+.tk-r{position:relative;flex:none;width:50px;height:50px}
+.tk-r .tk-pg{position:absolute;inset:0;transform:rotate(-90deg)}
+.tk-r b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:2px;font-family:var(--f);font-weight:900;font-size:14px}
+.tk-r svg{flex:none}
+.tk.hot .tk-tr{stroke:var(--k-sqtl)}
+.tk-ok{width:50px;height:50px;box-sizing:border-box;border-radius:50%;background:var(--k-chk);border:3px solid var(--k-y);display:grid;place-items:center}
 @media (prefers-reduced-motion:reduce){.tv{transition:none}}
 @media (prefers-reduced-motion:reduce){.sv{transition:none}.sv-flame.lit{animation:none}}
 .rotate-msg{display:none}
@@ -3447,10 +3435,10 @@ html.th-dark .fs-sh .opt.mk .ic{background:#3a3218}html.th-dark .fs-sh .opt.in .
     <div class="tv-bar"><button class="tv-x" id="tvClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="tvTitle">タスク</h2><div class="tv-coin" id="tvCoin" role="img"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38b00" stroke-width="1.6"/></svg><span id="tvCoinN">0</span></div></div>
     <div class="tv-date"><div id="tvDate"></div><div class="tv-cnt" id="tvCnt" role="img"></div></div>
     <div class="tv-week" id="tvWeek"></div>
+    <div class="tv-lbl"><span>週間タスク</span><span>土曜まで</span></div>
     <div class="tv-list" id="tvWk"></div>
     <div class="tv-lbl"><span>今日のタスク</span><span id="tvLeft"></span></div>
     <div class="tv-list" id="tvList"></div>
-    <div class="tv-mimo"><div class="tv-av"><span></span><em><img src="mascot.png" alt=""></em></div><p id="tvSay"></p></div>
   </div>
 </section>
 <section class="sv" id="sv" role="dialog" aria-modal="true" aria-labelledby="svTitle" aria-hidden="true">
@@ -3995,7 +3983,7 @@ function initAcct(){initContact();
 function applyCloud(d){
   // the database may return numbered maps as arrays with gaps; turn them back into plain maps
   const obj=x=>{const o={};if(x)for(const k of Object.keys(x))if(x[k]!=null)o[k]=x[k];return o};
-  Object.assign(S,{known:obj(d.known),miss:obj(d.miss),kc:obj(d.kc),mc:obj(d.mc),fav:obj(d.fav),days:obj(d.days),streak:d.streak||0,last:d.last||'',xp:d.xp||0,points:d.points||0,goal:d.goal||10,td:{d:d.todayKey||'',pts:obj(d.todayPts),done:obj(d.todayDoneMap)},edits:obj(d.edits),rv:obj(d.rv),decks:Array.isArray(d.decks)?d.decks.filter(Boolean).map(x=>({...x,cards:(x.cards||[]).filter(Boolean)})):(S.decks||[]),deck:d.deck||'gold',goldAdd:Array.isArray(d.goldAdd)?d.goldAdd.filter(Boolean):(S.goldAdd||[]),nid:d.nid||S.nid||100001,ai:d.ai&&d.ai.n?{n:d.ai.n,by:obj(d.ai.by),days:obj(d.ai.days)}:(S.ai||{n:0,by:{},days:{}}),coins:d.coins||0,bcoin:obj(d.bcoin),bcoinInit:d.bcoinInit||1,coinGift1:d.coinGift1||S.coinGift1||0,owned:obj(d.owned),wear:d.wear||'',skin:d.skin||'',hat:d.hat||'',neck:d.neck||'',cpd:d.cpd&&d.cpd.d?{d:d.cpd.d,ids:obj(d.cpd.ids)}:{d:'',ids:{}},tk:d.tk&&d.tk.d?{d:d.tk.d,n:obj(d.tk.n),got:obj(d.tk.got)}:(S.tk||{d:'',n:{},got:{}}),wk:d.wk&&d.wk.w?{w:d.wk.w,days:obj(d.wk.days),got:d.wk.got||0}:(S.wk||{w:'',days:{},got:0})});
+  Object.assign(S,{known:obj(d.known),miss:obj(d.miss),kc:obj(d.kc),mc:obj(d.mc),fav:obj(d.fav),days:obj(d.days),streak:d.streak||0,last:d.last||'',xp:d.xp||0,points:d.points||0,goal:d.goal||10,td:{d:d.todayKey||'',pts:obj(d.todayPts),done:obj(d.todayDoneMap)},edits:obj(d.edits),rv:obj(d.rv),decks:Array.isArray(d.decks)?d.decks.filter(Boolean).map(x=>({...x,cards:(x.cards||[]).filter(Boolean)})):(S.decks||[]),deck:d.deck||'gold',goldAdd:Array.isArray(d.goldAdd)?d.goldAdd.filter(Boolean):(S.goldAdd||[]),nid:d.nid||S.nid||100001,ai:d.ai&&d.ai.n?{n:d.ai.n,by:obj(d.ai.by),days:obj(d.ai.days)}:(S.ai||{n:0,by:{},days:{}}),coins:d.coins||0,bcoin:obj(d.bcoin),bcoinInit:d.bcoinInit||1,coinGift1:d.coinGift1||S.coinGift1||0,owned:obj(d.owned),wear:d.wear||'',skin:d.skin||'',hat:d.hat||'',neck:d.neck||'',cpd:d.cpd&&d.cpd.d?{d:d.cpd.d,ids:obj(d.cpd.ids)}:{d:'',ids:{}},tk:d.tk&&d.tk.d?{d:d.tk.d,n:obj(d.tk.n),got:obj(d.tk.got)}:(S.tk||{d:'',n:{},got:{}}),wk:d.wk&&d.wk.w?{w:d.wk.w,days:obj(d.wk.days),got:d.wk.got||0,n:obj(d.wk.n),gt:obj(d.wk.gt)}:(S.wk||{w:'',days:{},got:0})});
   S.updatedAt=d.updatedAt||Date.now();
   $('goal').value=String(S.goal);
   applyWear(); renderAiStats(); selectDeck(S.deck);
@@ -5309,54 +5297,72 @@ function bestStreak(){
 }
 // ---- daily tasks. Coins come only from here and from battle wins. Tasks are separate from the streak.
 const TK_DEF=[{id:'rv',t:'復習で10問クリア',goal:10,coin:2,lv:1,sub:'あと{n}問'},{id:'test',t:'テストで8割以上',goal:1,coin:4,lv:3,sub:'5問以上のテスト'},{id:'win',t:'対戦で1勝',goal:1,coin:3,lv:2,sub:'友達やオンラインと'}];
-const TK_ALL=2, TK_WK_DAYS=5, TK_WK_COIN=10;
+const TK_ALL=2;
+// weekly tasks: harder versions of the daily ones. They count on their own, all week (Sun-Sat), and pay when each one is done.
+const TK_WK_DEF=[{id:'rv',t:'復習で50問クリア',goal:50,coin:8,lv:2,u:'問'},{id:'test',t:'テストで8割以上を3回',goal:3,coin:10,lv:3,u:'回'},{id:'win',t:'対戦で3勝',goal:3,coin:8,lv:3,u:'勝'}];
+// the mark on the left of each task: test = paper with a check, review = turning arrows, battle = game pad
+const TK_ICON={test:'<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/><path d="M9.5 13l2 2 3.5-4"/>',rv:'<path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.6h-3.6"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M6.5 20.5v-3.6h3.6"/>',win:'<path d="M7.5 8h9a4 4 0 0 1 4 4.3l-.4 3.6a2.6 2.6 0 0 1-4.6 1.3L14 15h-4l-1.5 2.2a2.6 2.6 0 0 1-4.6-1.3l-.4-3.6A4 4 0 0 1 7.5 8z"/><path d="M8.5 10.5v3M7 12h3"/><circle cx="15.5" cy="11.2" r=".6" fill="currentColor"/><circle cx="17" cy="12.8" r=".6" fill="currentColor"/>'};
 const TK_COIN='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f5c518"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#b38b00" stroke-width="1.6"/></svg>';
 const TK_COIN_D='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--k-ony)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f5c518" stroke-width="1.6"/></svg>';
 function tkState(){
   const t=today(); if(!S.tk||S.tk.d!==t)S.tk={d:t,n:{},got:{}};
   const n=new Date(), w=dkey(new Date(n.getFullYear(),n.getMonth(),n.getDate()-n.getDay()));
-  if(!S.wk||S.wk.w!==w)S.wk={w,days:{},got:0};
+  if(!S.wk||S.wk.w!==w)S.wk={w,days:{},got:0,n:{},gt:{}};
+  S.wk.n=S.wk.n||{}; S.wk.gt=S.wk.gt||{};
   return S.tk;
 }
 function tkGive(n){S.coins=(S.coins||0)+n;const b=$('navShop');if(b){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}}
-// progress for one task; when it is complete the coins are paid at once
+// progress for one task (daily and the weekly one with the same id); when one is complete its coins are paid at once
 function tkAdd(id,n){
-  const s=tkState(), df=TK_DEF.find(x=>x.id===id); if(!df||s.got[id])return;
-  s.n[id]=Math.min(df.goal,(s.n[id]||0)+(n||1));
-  if(s.n[id]>=df.goal){
-    s.got[id]=1; tkGive(df.coin); let gain=df.coin, head='タスククリア！', sub=df.t, big=false;
-    if(TK_DEF.every(x=>s.got[x.id])){
-      s.got.all=1; gain+=TK_ALL; tkGive(TK_ALL); head='今日のタスク ぜんぶクリア！'; sub='ボーナスもあわせて'; big=true;
-      S.wk.days[today()]=1;
-      if(Object.keys(S.wk.days).length>=TK_WK_DAYS&&!S.wk.got){S.wk.got=1;gain+=TK_WK_COIN;tkGive(TK_WK_COIN);head='週間タスク クリア！';sub='今週は5日ぜんぶクリア'}
-    }
-    toast(`<div><strong>${head}</strong><span>${sub} ・ コイン ${gain}</span></div>`);
-    if(big)fanfare(); else sfx(true);
+  const s=tkState(), df=TK_DEF.find(x=>x.id===id), wd=TK_WK_DEF.find(x=>x.id===id);
+  let gain=0, head='', sub='', big=false;
+  if(wd&&!S.wk.gt[id]){
+    S.wk.n[id]=Math.min(wd.goal,(S.wk.n[id]||0)+(n||1));
+    if(S.wk.n[id]>=wd.goal){S.wk.gt[id]=1; tkGive(wd.coin); gain+=wd.coin; head='週間タスク クリア！'; sub=wd.t; big=true}
   }
+  if(df&&!s.got[id]){
+    s.n[id]=Math.min(df.goal,(s.n[id]||0)+(n||1));
+    if(s.n[id]>=df.goal){
+      s.got[id]=1; tkGive(df.coin); gain+=df.coin; if(!head){head='タスククリア！'; sub=df.t}
+      if(TK_DEF.every(x=>s.got[x.id])){
+        s.got.all=1; gain+=TK_ALL; tkGive(TK_ALL); head='今日のタスク ぜんぶクリア！'; sub='ボーナスもあわせて'; big=true;
+        S.wk.days[today()]=1;
+      }
+    }
+  }
+  if(gain){toast(`<div><strong>${head}</strong><span>${sub} ・ コイン ${gain}</span></div>`); if(big)fanfare(); else sfx(true)}
   save(); renderTaskBtn(); if($('tv')&&$('tv').classList.contains('open'))renderTasks();
 }
 function tkCleared(){const s=tkState();return TK_DEF.filter(x=>s.got[x.id]).length}
 function renderTaskBtn(){const b=$('taskBadge');if(!b)return;b.textContent=tkCleared()+'/'+TK_DEF.length}
-function tkDots(lv){return '<div class="tk-ds" aria-hidden="true">'+[1,2,3].map(i=>`<i${i<=lv?' class="on"':''}></i>`).join('')+'</div>'}
-function tkRing(p){return `<svg viewBox="0 0 32 32" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--k-ring)" stroke-width="3"/><circle cx="16" cy="16" r="13" fill="none" stroke="#f5c518" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100-Math.round(p*100)}"/></svg>`}
+function tkDots(lv){return '<span class="tk-ds" aria-hidden="true">'+[1,2,3].map(i=>`<i${i<=lv?' class="on"':''}></i>`).join('')+'</span>'}
+// the round mark on the right: the coins inside, a yellow ring for the progress; a check when it is done
+function tkRew(coin,p,done){
+  if(done)return '<span class="tk-r" role="img" aria-label="クリアずみ"><span class="tk-ok"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="var(--k-chkc)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></span>';
+  return `<span class="tk-r" role="img" aria-label="コイン ${coin}"><svg class="tk-pg" viewBox="0 0 50 50" width="50" height="50" aria-hidden="true"><circle class="tk-tr" cx="25" cy="25" r="22" fill="none" stroke="var(--k-ring)" stroke-width="3"/>${p>0?`<circle cx="25" cy="25" r="22" fill="none" stroke="#f5c518" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100-Math.round(Math.min(1,p)*100)}"/>`:''}</svg><b>${TK_COIN.replace(/"15"/g,'"13"')}${coin}</b></span>`;
+}
+function tkRow(id,t,sub,coin,lv,p,done,started){
+  const tag=done?'div':'button type="button"', end=done?'div':'button';
+  return `<${tag} class="tk${done?' fin':started?'':' hot'}"${done?'':` data-go="${id}"`}><span class="tk-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TK_ICON[id]}</svg></span><div class="tk-m"><div class="tk-t">${t}${tkDots(lv)}</div><div class="tk-s">${sub}</div></div>${tkRew(coin,p,done)}</${end}>`;
+}
 function renderTasks(){
   const s=tkState(), now=new Date(), ws=new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay()), cl=tkCleared();
   $('tvCoinN').textContent=S.coins||0; $('tvCoin').setAttribute('aria-label','持っているコイン '+(S.coins||0));
   $('tvDate').textContent=`${now.getMonth()+1}月${now.getDate()}日(${'日月火水木金土'[now.getDay()]})`;
   $('tvCnt').innerHTML=`<b>${cl}</b><span> / ${TK_DEF.length}</span>`; $('tvCnt').setAttribute('aria-label',`${TK_DEF.length}つのうち${cl}つクリア`);
   $('tvWeek').innerHTML=Array.from({length:7},(_,i)=>{const d=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+i),k=dkey(d),isT=i===now.getDay(),fut=i>now.getDay(),on=!!S.wk.days[k];
-    return `<div class="tv-d${isT?' today':''}${fut?' fut':''}${on?' on':''}" role="group" aria-label="${d.getDate()}日${isT?' 今日':''}${on?' ぜんぶクリア':''}"><span>${'日月火水木金土'[i]}</span><b>${d.getDate()}</b>${isT?'<i></i>':''}</div>`}).join('');
-  const wc=Object.keys(S.wk.days).length, wd=!!S.wk.got;
-  $('tvWk').innerHTML=`<div class="tk wk${wd?' fin':''}"><span class="${wd?'tk-c':'tk-bd'}" role="img" aria-label="${wc}日 / ${TK_WK_DAYS}日">${wd?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#f5c518" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':Math.min(wc,TK_WK_DAYS)+'/'+TK_WK_DAYS}</span><div class="tk-m"><div class="tk-t"><span>週に${TK_WK_DAYS}日ぜんぶクリア</span><span class="tk-tag">週間</span></div><div class="tk-s">${wd?'うけとりずみ':`あと${Math.max(0,TK_WK_DAYS-wc)}日 ・ 今週は土曜まで`}</div></div><div class="tk-r"><div>${wd?TK_COIN_D:TK_COIN}${TK_WK_COIN}</div>${tkDots(3)}</div></div>`;
+    return `<div class="tv-d${isT?' today':''}${fut?' fut':''}${on?' on':''}" role="group" aria-label="${d.getDate()}日${isT?' 今日':''}${on?' ぜんぶクリア':''}"><span>${'日月火水木金土'[i]}</span><b>${d.getDate()}</b></div>`}).join('');
+  const wl=[...TK_WK_DEF.filter(x=>!S.wk.gt[x.id]),...TK_WK_DEF.filter(x=>S.wk.gt[x.id])];
+  $('tvWk').innerHTML=wl.map(wd=>{
+    const dn=!!S.wk.gt[wd.id], n=dn?wd.goal:(S.wk.n[wd.id]||0);
+    const sub=dn?`${wd.goal} / ${wd.goal}${wd.u} ・ うけとりずみ`:n>0?`${n} / ${wd.goal}${wd.u} ・ あと${wd.goal-n}${wd.u}`:`0 / ${wd.goal}${wd.u} ・ はじめる ›`;
+    return tkRow(wd.id,wd.t,sub,wd.coin,wd.lv,n/wd.goal,dn,n>0)}).join('');
   $('tvLeft').textContent=cl>=TK_DEF.length?'ぜんぶクリア':`あと${TK_DEF.length-cl}つ`;
   const list=[...TK_DEF.filter(x=>!s.got[x.id]),...TK_DEF.filter(x=>s.got[x.id])];
   $('tvList').innerHTML=list.map(df=>{
     const dn=!!s.got[df.id], n=s.n[df.id]||0, started=n>0;
-    const ico=dn?`<span class="tk-c" role="img" aria-label="クリアずみ"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#f5c518" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`:started&&df.goal>1?`<span role="img" aria-label="${n}問 / ${df.goal}問">${tkRing(n/df.goal)}</span>`:'<span class="tk-o"></span>';
-    const sub=dn?'うけとりずみ':started&&df.goal>1?df.sub.replace('{n}',df.goal-n):`${df.sub} ・ はじめる ›`;
-    return `<${dn?'div':'button type="button"'} class="tk${dn?' fin':started?'':' hot'}"${dn?'':` data-go="${df.id}"`}><span class="tk-i">${ico}</span><div class="tk-m"><div class="tk-t">${df.t}</div><div class="tk-s">${sub}</div></div><div class="tk-r"><div>${dn?TK_COIN_D:TK_COIN}${df.coin}</div>${tkDots(df.lv)}</div></${dn?'div':'button'}>`}).join('')
-    +`<div class="tk-all${s.got.all?' got':''}"><span>${cl>=TK_DEF.length?'3つぜんぶクリアしました':'3つぜんぶクリアで'}</span><b>${TK_COIN}${TK_ALL}</b></div>`;
-  $('tvSay').textContent=cl>=TK_DEF.length?'ぜんぶクリア！えらい！':!s.got.test?'テストはむずかしいけど、がんばって。':'あとちょっと、がんばって。';
+    const sub=dn?'うけとりずみ':started&&df.goal>1?`${n} / ${df.goal}問 ・ `+df.sub.replace('{n}',df.goal-n):`${df.sub} ・ はじめる ›`;
+    return tkRow(df.id,df.t,sub,df.coin,df.lv,dn?1:n/df.goal,dn,started)}).join('');
 }
 function openTasks(){renderTasks();const v=$('tv');v.classList.add('open');v.setAttribute('aria-hidden','false');v.scrollTop=0;document.body.classList.add('sv-lock');setTimeout(()=>$('tvClose').focus({preventScroll:true}),50)}
 function closeTasks(){const v=$('tv');v.classList.remove('open');v.setAttribute('aria-hidden','true');if(!$('mev').classList.contains('open'))document.body.classList.remove('sv-lock');$('taskBtn').focus({preventScroll:true})}
@@ -7188,7 +7194,7 @@ $('meStk').onclick=openStreak; $('deckNameBtn').onclick=()=>$('navLib').click();
 $('goal').value=String(S.goal);
 $('goal').onchange=()=>{S.goal=+$('goal').value;if(checkGoal())celebrateGoal();save();header()};
 $('fireBtn').onclick=openStreak; $('svClose').onclick=closeStreak;
-$('taskBtn').onclick=openTasks; $('tvClose').onclick=closeTasks; $('tvList').onclick=e=>{const b=e.target.closest('[data-go]');if(b)tkGo(b.dataset.go)};
+$('taskBtn').onclick=openTasks; $('tvClose').onclick=closeTasks; $('tvList').onclick=$('tvWk').onclick=e=>{const b=e.target.closest('[data-go]');if(b)tkGo(b.dataset.go)};
 $('svPrev').onclick=()=>{if(--svM<0){svM=11;svY--}renderStreak()};
 $('svNext').onclick=()=>{if(++svM>11){svM=0;svY++}renderStreak()};
 $('q').oninput=()=>{LIM=150;renderList()};
