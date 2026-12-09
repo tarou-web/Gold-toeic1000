@@ -5372,7 +5372,7 @@ function tkRew(coin,p,done){
 }
 function tkRow(id,t,sub,coin,lv,p,done,started){
   const tag=done?'div':'button type="button"', end=done?'div':'button';
-  return `<${tag} class="tk${done?' fin':started?'':' hot'}"${done?'':` data-go="${id}"`}><span class="tk-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TK_ICON[id]}</svg></span><div class="tk-m"><div class="tk-t">${t}${tkDots(lv)}</div><div class="tk-s">${sub}</div></div>${tkRew(coin,p,done)}</${end}>`;
+  return `<${tag} class="tk${done?' fin':' hot'}"${done?'':` data-go="${id}"`}><span class="tk-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TK_ICON[id]}</svg></span><div class="tk-m"><div class="tk-t">${t}${tkDots(lv)}</div><div class="tk-s">${sub}</div></div>${tkRew(coin,p,done)}</${end}>`;
 }
 function renderTasks(){
   const s=tkState(), now=new Date(), ws=new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay()), cl=tkCleared();
