@@ -1362,13 +1362,13 @@ select,input[type=search]{border-width:1px}
 .msg .aw{opacity:0;animation:awIn .45s var(--bout) forwards;animation-delay:var(--d)}
 @keyframes awIn{from{opacity:0;filter:blur(4px);transform:translateY(3px)}to{opacity:1;filter:none;transform:none}}
 .msg.ai.ans-in .aiby{opacity:0;animation:awIn .5s var(--bout) forwards;animation-delay:var(--by)}
-#askSend{position:relative;transition:transform .25s var(--spring),background .3s,opacity .3s}
+#askSend{position:relative;transition:transform .25s var(--spring),background .3s,border-color .3s,box-shadow .3s,opacity .3s}
 #askSend:active{transform:scale(.88)}
 #askSend svg{grid-area:1/1;transition:transform .4s var(--spring),opacity .25s}
 #askSend .stop{opacity:0;transform:scale(.4) rotate(-90deg)}
 .askfoot.busy #askSend .go{opacity:0;transform:scale(.4) rotate(90deg)}
 .askfoot.busy #askSend .stop{opacity:1;transform:none}
-.askfoot.busy #askSend{background:#3a3a40;color:#fff;opacity:1}
+.askfoot.busy #askSend{background:#3a3a40;border-color:#3a3a40;box-shadow:0 4px 0 #26262b;color:#fff;opacity:1}
 .askfoot input{transition:border-color .25s,box-shadow .25s}
 .askfoot input:focus{border-color:#6a6a72;box-shadow:0 0 0 4px rgba(255,255,255,.05)}
 .ask-card .af .mfig{display:block}
