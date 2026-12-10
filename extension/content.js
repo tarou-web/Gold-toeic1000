@@ -1518,13 +1518,17 @@
       for (let k = Math.max(0, i - 1); k <= Math.min(seg.length - 1, i + 1); k++) { s += seg[k].db; n++; }
       return s / n;
     });
-    let peaks = 0, lastPeak = -1, everVoiced = false, lastVoicedVt = -1, firstVoicedVt = null, onsetVt = null, quiet = 99;
+    let peaks = 0, lastPeak = -1, everVoiced = false, lastVoicedVt = -1, firstVoicedVt = null, onsetVt = null, quiet = 99, run = 0, sustainedVt = null;
     for (let i = 0; i < sm.length; i++) {
       if (sm[i] > thr) {
-        if (seg[i].vt >= from) { everVoiced = true; if (firstVoicedVt == null) firstVoicedVt = seg[i].vt; }
+        if (seg[i].vt >= from) {
+          everVoiced = true; if (firstVoicedVt == null) firstVoicedVt = seg[i].vt;
+          // v3.5.0: 60ms 以上続いた声の始まり。一瞬の音（効果音・前のせりふの余韻）を声と間違えないため
+          if (++run >= 6 && sustainedVt == null) sustainedVt = seg[i - 5].vt;
+        }
         if (quiet >= 15) onsetVt = seg[i].vt; // 0.15秒以上の間のあとに声が出始めた時刻
         quiet = 0; lastVoicedVt = seg[i].vt;
-      } else quiet++;
+      } else { quiet++; run = 0; }
       if (seg[i].vt < from || i + 6 >= sm.length) continue; // 後ろ60msが来るまで山と決めない
       if (sm[i] <= thr) continue;
       let isMax = true;
@@ -1539,14 +1543,21 @@
     const last = sm[sm.length - 1];
     const voicedNow = last > thr;
     const rising = voicedNow && (lastPeak < 0 || sm.length - 1 - lastPeak > 6) && last > sm[Math.max(0, sm.length - 4)] + 1;
-    return { peaks, voicedNow, rising, everVoiced, firstVoicedVt, onsetVt: quiet < 15 ? onsetVt : null, silentFor: lastVoicedVt < 0 ? Infinity : now - lastVoicedVt, floor, thr };
+    return { peaks, voicedNow, rising, everVoiced, firstVoicedVt, sustainedVt, onsetVt: quiet < 15 ? onsetVt : null, silentFor: lastVoicedVt < 0 ? Infinity : now - lastVoicedVt, floor, thr };
   }
 
   // ---- 表示（CSS Custom Highlight で文字の色だけ変える） ----
   const SYNC_CSS = `::highlight(subdict-future){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;}
 ::highlight(subdict-dim){color:rgba(255,255,255,.38);-webkit-text-fill-color:rgba(255,255,255,.38);}
 ::highlight(subdict-now){color:#7fdcff;-webkit-text-fill-color:#7fdcff;}
-::highlight(subdict-dimsaved){color:rgba(255,225,77,.42);-webkit-text-fill-color:rgba(255,225,77,.42);}`;
+::highlight(subdict-dimsaved){color:rgba(255,225,77,.42);-webkit-text-fill-color:rgba(255,225,77,.42);}
+::highlight(subdict-fade1){color:rgba(255,255,255,.52);-webkit-text-fill-color:rgba(255,255,255,.52);}
+::highlight(subdict-fade2){color:rgba(255,255,255,.68);-webkit-text-fill-color:rgba(255,255,255,.68);}
+::highlight(subdict-fade3){color:rgba(255,255,255,.84);-webkit-text-fill-color:rgba(255,255,255,.84);}
+::highlight(subdict-fades1){color:rgba(255,225,77,.58);-webkit-text-fill-color:rgba(255,225,77,.58);}
+::highlight(subdict-fades2){color:rgba(255,225,77,.74);-webkit-text-fill-color:rgba(255,225,77,.74);}
+::highlight(subdict-fades3){color:rgba(255,225,77,.9);-webkit-text-fill-color:rgba(255,225,77,.9);}`;
+  const FADE_NAMES = ["subdict-fade1", "subdict-fade2", "subdict-fade3", "subdict-fades1", "subdict-fades2", "subdict-fades3"];
   const syncRoots = new WeakSet();
   function ensureSyncCss(root) {
     if (syncRoots.has(root)) return;
@@ -1561,9 +1572,9 @@
     return new StaticRange({ startContainer: w.node, startOffset: w.start, endContainer: w.node, endOffset: w.end });
   }
   let shownSig = "";
-  function paintSync(words, done, mode) {
+  function paintSync(words, done, mode, bins) {
     const savedHl = canHighlight ? CSS.highlights.get(HL_NAME) : null;
-    const sig = mode + ":" + done + ":" + words.length + ":" + (savedHl ? savedHl.size : 0) + ":" + (words[0] ? words[0].node.nodeValue : "");
+    const sig = mode + ":" + done + ":" + words.length + ":" + (savedHl ? savedHl.size : 0) + ":" + (words[0] ? words[0].node.nodeValue : "") + ":" + (bins ? bins.join("") : "");
     if (sig === shownSig) return;
     shownSig = sig;
     if (!canHighlight) return;
@@ -1576,7 +1587,7 @@
     }
     if (mode === "reveal") {
       const h = new Highlight(...fut); h.priority = 30; CSS.highlights.set("subdict-future", h);
-      CSS.highlights.delete("subdict-dim"); CSS.highlights.delete("subdict-dimsaved");
+      CSS.highlights.delete("subdict-dim"); CSS.highlights.delete("subdict-dimsaved"); FADE_NAMES.forEach((k) => CSS.highlights.delete(k));
       const n = new Highlight(); CSS.highlights.set("subdict-now", n);
     } else {
       const h = new Highlight(...fut); h.priority = 2; CSS.highlights.set("subdict-dim", h);
@@ -1592,12 +1603,26 @@
       }
       const d2 = new Highlight(...ds); d2.priority = 11; CSS.highlights.set("subdict-dimsaved", d2);
       CSS.highlights.delete("subdict-now"); // 話した単語は元の白に戻るだけ
+      // v3.5.0: 白くなる途中の単語は、3段階で少しずつ明るくする（いきなり白くならない）
+      FADE_NAMES.forEach((k) => CSS.highlights.delete(k));
+      if (bins) {
+        const groups = {};
+        for (let i = 0; i < words.length && i < bins.length; i++) {
+          const b = bins[i];
+          if (!b || i >= done) continue;
+          const w = words[i];
+          const isSaved = !!(savedHl && savedHl.size && [...savedHl].some((r) => r.startContainer === w.node && r.startOffset < w.end && r.endOffset > w.start));
+          const key = "subdict-fade" + (isSaved ? "s" : "") + b;
+          (groups[key] = groups[key] || []).push(rangeOf(w));
+        }
+        for (const key in groups) { const h = new Highlight(...groups[key]); h.priority = 12; CSS.highlights.set(key, h); }
+      }
     }
   }
   function clearSync() {
     if (!shownSig) return;
     shownSig = "";
-    try { ["subdict-future", "subdict-dim", "subdict-now", "subdict-dimsaved"].forEach((k) => CSS.highlights.delete(k)); } catch {}
+    try { ["subdict-future", "subdict-dim", "subdict-now", "subdict-dimsaved", ...FADE_NAMES].forEach((k) => CSS.highlights.delete(k)); } catch {}
   }
 
   let cur = null; // { id, src, from, words, total, all, done, al }
@@ -1657,6 +1682,21 @@
     if (cur && cur.sent) { try { chrome.runtime.sendMessage({ type: "alignEnd", cueId: cur.id }).catch(() => {}); } catch {} }
     cur = null;
   }
+  // v3.5.0: 白くしてから SYNC_FADE_MS のあいだ、3段階で明るくする（0=もう白い、1〜3=途中）
+  function fadeBins(c, done) {
+    if (!c.revealT) return null;
+    const t = performance.now(), out = [];
+    let any = false;
+    for (let i = Math.max(0, done - 10); i < done; i++) {
+      const rt = c.revealT[i];
+      if (rt == null) continue;
+      const age = t - rt;
+      if (age >= 0 && age < SYNC_FADE_MS) { out[i] = 1 + Math.floor((age / SYNC_FADE_MS) * 3); any = true; }
+    }
+    if (!any) return null;
+    for (let i = 0; i < out.length; i++) if (out[i] == null) out[i] = 0;
+    return out;
+  }
   function syncTick() {
     const mode = settings.enabled ? settings.wordSync : "off";
     if (!mode || mode === "off") { endCue(); clearSync(); showMicNote(false); return; }
@@ -1672,7 +1712,7 @@
       } else {
         endCue();
         cur = {
-          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [],
+          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealT: [], bornAt: performance.now(),
           // 途中から見始めた（シーク直後に出た）字幕は、もう話している途中なので全部出す
           all: Date.now() - lastSeekedAt < 400
         };
@@ -1724,16 +1764,17 @@
       // 一度出した単語は消さない。声に合わせているときは、1語ずつ間をあけて白くする（まとめて白くしない）
       done = useAudio && !cur.all ? paceReveal(cur, n) : Math.max(cur.done, n);
       if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); return; }
+      // v3.5.0: 字幕が出た直後の一瞬は、必ず薄いまま見せる（最初の単語が最初から白く見えないように）
+      if (cur.done === 0 && done > 0 && performance.now() - cur.bornAt < SYNC_FIRST_HOLD_MS) done = 0;
       if (v.paused) done = cur.done;
     }
-    if (cur.revealAt) for (let i = cur.done; i < done; i++) cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); // 白くした時刻（ずれの記録用）
-    cur.done = done;
+    if (cur.revealAt) for (let i = cur.done; i < done; i++) { cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); if (cur.revealT) cur.revealT[i] = performance.now(); } // 白くした時刻（ずれの記録用・段階表示用）
     const hold = v.paused || document.hidden;
     if (cur.sent && cur.held !== hold) {
       cur.held = hold;
       try { chrome.runtime.sendMessage({ type: "alignHold", cueId: cur.id, hold }).catch(() => {}); } catch {}
     }
-    paintSync(cur.words, done, mode);
+    paintSync(cur.words, done, mode, fadeBins(cur, done));
     showMicNote(!v.paused && Date.now() - lastAudioAt > 3000);
   }
   try {
@@ -1928,7 +1969,7 @@
   function planModel(c, v, now, info, known, k) {
     const W = c.words, N = W.length;
     const firstSpoken = W.findIndex((w) => w.syl > 0);
-    if (!c.al) return info && info.firstVoicedVt != null && info.firstVoicedVt <= now ? firstSpoken + 1 : 0;
+    if (!c.al) return info && info.sustainedVt != null && info.sustainedVt <= now ? firstSpoken + 1 : 0;
     const aeVt = vtOf(v, c.al.audioEnd); // モデルが聞き終わった位置（動画の時刻）
     // 話す速さ：直近の確かめた単語から（間（ま）が入ると遅く出るので、ふつうの速さより遅くしない）
     let rate = 4.5;
@@ -1938,14 +1979,14 @@
       let sy = 0; for (let i = j; i < k; i++) sy += W[i].syl;
       rate = sy / (known[k] - known[j]);
     }
-    rate = Math.min(7, Math.max(SYNC_MIN_RATE, rate));
-    const voiced = info && info.firstVoicedVt != null && info.firstVoicedVt <= now;
+    rate = Math.min(SYNC_MAX_SPEECH_RATE, Math.max(SYNC_MIN_RATE, rate));
+    const voiced = info && info.sustainedVt != null && info.sustainedVt <= now;
     let t = aeVt - SYNC_HEAR_MS / 1000; // まだ確かめていない単語は、ここより前には始まっていない
     if (k >= 0) t = Math.max(t, known[k] + Math.max(0.12, W[k].syl / rate));
     // v3.2.5: モデルがまだ1語も確かめていないうちは、声が出始めた時刻から話す速さで並べる
     // （モデルは字幕の出だしでしばらく 0語 を返すので、2語目以降がいつも遅れていた）
     // 効果音などで早く声と判断したあと、間（ま）をおいて話し始めたら、その時刻から並べる
-    else if (voiced) t = info.onsetVt != null && info.onsetVt > info.firstVoicedVt ? info.onsetVt : info.firstVoicedVt;
+    else if (voiced) t = info.onsetVt != null && info.onsetVt > info.sustainedVt ? info.onsetVt : info.sustainedVt;
     // 最後に声が聞こえた時刻。まだ確かめていない単語は、予想した話し始めより後に声が聞こえるまで出さない
     // （前の単語のあとの間（ま）で、次の単語が先に白くなるのを防ぐ）
     const lastVoiced = info && isFinite(info.silentFor) ? now - info.silentFor : -Infinity;
@@ -1993,7 +2034,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 200, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 200, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 50, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FADE_MS = 120, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
