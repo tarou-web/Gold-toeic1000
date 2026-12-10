@@ -18,7 +18,7 @@
     return r && r.height ? Math.min(window.innerHeight, r.bottom) : window.innerHeight;
   }
 
-  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "off", syncModel: true };
+  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true };
   try {
     chrome.storage.sync.get(settings, (s) => (settings = { ...settings, ...s }));
     chrome.storage.onChanged.addListener((ch, area) => {
@@ -1695,7 +1695,11 @@
         }
       }
       if (m.type === "modelStatus") modelStatus = m.status;
-      if (m.type === "audioStarted") { micError(""); showMicNote(false); }
+      if (m.type === "audioStarted") {
+        micError(""); showMicNote(false);
+        // ショートカットで音声を使い始めたときも、「しない」なら「薄く出して話した単語から白く」にする
+        if (settings.wordSync === "off") { settings.wordSync = "color"; try { chrome.storage.sync.set({ wordSync: "color" }); } catch {} }
+      }
       if (m.type === "audioError") { showMicNote(true); micError("ショートカットキーで始められませんでした：" + m.error); }
     });
   } catch {}

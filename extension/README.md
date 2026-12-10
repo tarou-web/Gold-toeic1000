@@ -5,7 +5,7 @@ Meemory（このリポジトリ本体）とは別に動くが、受け取り箱�
 
 - 置き場所：このリポジトリの `extension/` フォルダ（Meemory 本体のファイルとは独立。mksite.py・sw.js とは無関係）
 - Mac 側：`~/subtitle-dict` フォルダを Chrome の「パッケージ化されていない拡張機能を読み込む」で読み込んでいる
-- 現在のバージョン：manifest.json の `version`（この文書を書いた時点で 3.1.1）
+- 現在のバージョン：manifest.json の `version`（この文書を書いた時点で 3.1.2）
 - 対象：Mac の Chrome（Disney+ のみ。YouTube 対応は作ったが外した）
 
 ## できること

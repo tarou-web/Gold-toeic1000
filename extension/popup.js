@@ -32,7 +32,7 @@ document.getElementById("copyLog").addEventListener("click", async () => {
 
 // ---- 英語を話す速さに合わせる ----
 const ws = document.getElementById("wordSync");
-chrome.storage.sync.get({ wordSync: "off" }, (s) => { ws.value = s.wordSync; });
+chrome.storage.sync.get({ wordSync: "color" }, (s) => { ws.value = s.wordSync; });
 ws.addEventListener("change", () => chrome.storage.sync.set({ wordSync: ws.value }));
 const audioBtn = document.getElementById("audioBtn");
 const audioMsg = document.getElementById("audioMsg");
@@ -56,6 +56,9 @@ async function activeTab() {
         streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       }
       // 続きは裏で進める（この画面はすぐ閉じる）
+      // 音声を使い始めるので、「しない」なら「薄く出して話した単語から白く」にする
+      const { wordSync = "color" } = await chrome.storage.sync.get({ wordSync: "color" });
+      if (wordSync === "off") await chrome.storage.sync.set({ wordSync: "color" });
       chrome.runtime.sendMessage({ type: "startAudio", streamId, tabId: tab.id, useModel: (await chrome.storage.sync.get({ syncModel: true })).syncModel, notifyTab: true });
       setTimeout(() => window.close(), 60);
       return;
