@@ -1156,13 +1156,16 @@
   let moBusy = false;
   const mo = new MutationObserver((records) => {
     // カラオケ表示のときは、字幕が画面に描かれる前に まだ話していない単語を隠す
-    if (settings.enabled && settings.wordSync === "reveal") { try { syncTick(); } catch {} } // 薄く出す表示では不要（軽くするため）
-    if (moBusy || !settings.hideDupSubs) return;
+    if (settings.enabled && settings.wordSync === "reveal") { try { syncTick(); } catch {} }
     const relevant = records.some((r) => {
       if (r.type === "characterData") return /[A-Za-z぀-ヿ㐀-鿿]/.test(r.target.nodeValue || "");
       for (const n of r.addedNodes) if (/[A-Za-z぀-ヿ㐀-鿿]/.test(n.textContent || "")) return true;
       return false;
     });
+    // v3.2.3: 薄く出す表示でも、文字が変わったときだけは画面に描かれる前に薄くする
+    // （字幕が切り替わった瞬間に、一瞬白い字幕が見えないように）
+    if (relevant && settings.enabled && settings.wordSync === "color") { try { syncTick(); } catch {} }
+    if (moBusy || !settings.hideDupSubs) return;
     if (!relevant) return;
     moBusy = true;
     try { hideDuplicateSubs(); } finally { moBusy = false; }
