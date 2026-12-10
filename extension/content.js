@@ -1983,6 +1983,13 @@
     }
     // 間（ま）で静かなあいだは、確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
+    // v3.5.4: せりふが終わって静かになった（SYNC_TAIL_SILENT 秒）のに、最後の数語（SYNC_TAIL_SYL 音節まで）が残っていたら全部出す。
+    // モデルは次の音が来ないと最後の単語を確かめられないので、最後の語が白くならないまま字幕が消えていた
+    if (voiced && info.everVoiced && !info.voicedNow && info.silentFor >= SYNC_TAIL_SILENT) {
+      let rem = 0;
+      for (let i = n; i < N; i++) rem += W[i].syl;
+      if (rem <= SYNC_TAIL_SYL) n = N;
+    }
     // v3.2.4: 締め切りは字幕が消える 0.1秒前・毎秒9音節（0.25秒前・7音節では、最後まで話す字幕で先走っていた）
     // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
     // 言い切れるぎりぎりの時刻になったら出す（字幕の最後で一気に白くならないように）
@@ -2009,7 +2016,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 50, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
