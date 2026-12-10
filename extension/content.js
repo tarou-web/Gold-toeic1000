@@ -1846,7 +1846,7 @@
     // 字幕が出ている長さ（字幕データから）。字幕が出た時刻からの相対で使う（時刻のずれに強い）
     const dur = c.ct ? Math.max(0.5, c.ct.end - c.ct.start) : null;
     // 話し終わるのは、だいたい字幕が消える少し前（字幕が出た時刻から数える：時刻のずれに強い）
-    const endT = dur ? c.from + Math.max(0.4, dur - 0.25) : null;
+    const endT = dur ? c.from + Math.max(0.4, dur - SYNC_END_GAP) : null;
     if (dur && now >= c.from + dur - 0.1) return N;
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
@@ -1946,10 +1946,11 @@
     }
     // 間（ま）で静かなあいだは、確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
+    // v3.2.4: 締め切りは字幕が消える 0.1秒前・毎秒9音節（0.25秒前・7音節では、最後まで話す字幕で先走っていた）
     // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
     // 言い切れるぎりぎりの時刻になったら出す（字幕の最後で一気に白くならないように）
     if (c.ct && voiced) {
-      const endT = c.from + Math.max(0.4, c.ct.end - c.ct.start - 0.25);
+      const endT = c.from + Math.max(0.4, c.ct.end - c.ct.start - SYNC_END_GAP);
       let after = 0; // その単語から最後までの音節
       for (let i = N - 1; i >= n; i--) {
         after += W[i].syl;
@@ -1971,7 +1972,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 7, SYNC_STEP_MS = 90; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 9, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
