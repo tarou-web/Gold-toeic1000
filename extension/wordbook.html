@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>単語帳 - 字幕ホバー辞書</title>
+<style>
+  :root { --bg:#14161b; --card:#1c1f26; --line:#2c313c; --text:#e9ebef; --muted:#8f98a8; --accent:#ffd84d; --blue:#6ebeff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: rgba(20,22,27,.96); border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px); }
+  .bar { max-width: 900px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .grow { flex: 1; }
+  input[type=search] { width: 220px; background: #0f1115; border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 7px 10px; font-size: 14px; }
+  select, button { background: #262a33; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  button:hover, select:hover { background: #2f3440; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px 20px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .w { font-size: 22px; font-weight: 700; }
+  .ph { color: var(--muted); }
+  .base { color: var(--muted); font-size: 13px; }
+  .actions { margin-left: auto; display: flex; gap: 6px; }
+  .actions button { padding: 3px 10px; }
+  .del:hover { background: #4a2328; border-color: #6b2f36; }
+  .ja { color: var(--accent); font-weight: 600; font-size: 16px; margin-top: 2px; }
+  .terms { color: #cfd3da; font-size: 13px; margin-top: 2px; }
+  .tag { display: inline-block; font-size: 11px; color: #9ad; border: 1px solid #456; border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+  .ctx { margin-top: 10px; padding: 10px 12px; background: #15181e; border-radius: 8px; border-left: 3px solid var(--accent); }
+  .en { color: #fff; }
+  .hl { background: rgba(255,214,0,.3); color: #ffe066; border-radius: 3px; padding: 0 2px; }
+  .sja { color: #c9ced6; font-size: 14px; margin-top: 2px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; line-height: 2; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1>📒 単語帳</h1>
+      <span class="count" id="count"></span>
+      <span class="grow"></span>
+      <input type="search" id="q" placeholder="検索（英語・日本語）">
+      <select id="sort">
+        <option value="new">新しい順</option>
+        <option value="old">古い順</option>
+        <option value="abc">ABC順</option>
+      </select>
+      <button id="csv" title="Excelなどで開けるCSVファイルで保存">CSVで書き出す</button>
+    </div>
+  </header>
+  <main id="list"></main>
+  <script src="wordbook.js"></script>
+</body>
+</html>

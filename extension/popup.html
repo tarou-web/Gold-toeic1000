@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 260px; margin: 0; padding: 12px 14px; font: 14px/1.6 "Segoe UI", "Hiragino Sans", Meiryo, sans-serif; background: #1c1f26; color: #eee; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  label { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+  small { color: #9aa4b5; display: block; }
+</style>
+<style id="quickHide">html,body{display:none}</style>
+</head>
+<body>
+  <h1>字幕ホバー辞書</h1>
+  <button id="openBook" style="width:100%;margin:2px 0 8px;padding:8px;border:0;border-radius:8px;background:#5a4a00;color:#ffd84d;font-size:14px;font-weight:600;cursor:pointer">📒 単語帳を開く <span id="bookCount"></span></button>
+  <div id="mm" style="margin:0 0 10px;padding:8px;border:1px solid #3a3f4b;border-radius:8px">
+    <div style="font-weight:600">🐐 Meemory と連携</div>
+    <div id="mmOut">
+      <small>保存した単語が、Meemory の「映画の単語帳」に自動で入ります。Meemory と同じメールアドレスとパスワードでログインしてください（パスワードは保存しません）。</small>
+      <input id="mmEmail" type="email" placeholder="メールアドレス" autocomplete="username" style="width:100%;box-sizing:border-box;margin-top:6px;padding:6px;border-radius:6px;border:1px solid #3a3f4b;background:#262a33;color:#eee">
+      <input id="mmPass" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin-top:4px;padding:6px;border-radius:6px;border:1px solid #3a3f4b;background:#262a33;color:#eee">
+      <button id="mmLogin" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#ffd84d;color:#1a1a1a;font-weight:700;cursor:pointer">連携する</button>
+    </div>
+    <div id="mmIn" hidden>
+      <small id="mmWho"></small>
+      <button id="mmAll" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#3a3f4b;color:#eee;cursor:pointer">まだ送っていない単語を送る</button>
+      <small id="mmAuto">単語を保存すると、自動ですぐ Meemory に送られます。送れなかった単語があるときだけ、上のボタンで送ってください。</small>
+      <button id="mmCheck" style="width:100%;margin-top:4px;padding:6px;border:0;border-radius:8px;background:#3a3f4b;color:#eee;cursor:pointer">受け取り箱を確認する</button>
+      <button id="mmOff" style="width:100%;margin-top:4px;padding:4px;border:0;border-radius:8px;background:none;color:#9aa4b5;font-size:12px;cursor:pointer">連携をやめる</button>
+    </div>
+    <small id="mmMsg" style="margin-top:4px"></small>
+  </div>
+  <label><input type="checkbox" id="enabled"> <span>有効にする</span></label>
+  <label><input type="checkbox" id="pauseOnHover"> <span>字幕にマウスを乗せている間は動画を一時停止<small>字幕から離れるとすぐ再生を再開します</small></span></label>
+  <label><input type="checkbox" id="arrowNav"> <span>← → キーで前／次の字幕へ移動<small>オフにするとDisney+本来の10秒移動に戻ります</small></span></label>
+  <label><input type="checkbox" id="hideCursor"> <span>マウスを止めたらカーソルを隠す<small>2.5秒動かさないと消えます</small></span></label>
+  <label><input type="checkbox" id="showJaSub"> <span>日本語字幕を表示<small>デュアル字幕の拡張機能が字幕を出していないとき、英語字幕の下に日本語を出します</small></span></label>
+  <label><input type="checkbox" id="jaBoth"> <span>公式の日本語字幕の下に機械翻訳も小さく出す<small>聞き取れない・意味が取りにくいときの確認用。上の「機械翻訳で出す」がオフのときに働きます</small></span></label>
+  <label><input type="checkbox" id="jaMachine"> <span>日本語を機械翻訳で出す<small>Disney+の日本語字幕ではなく、画面の英語をそのまま翻訳します（内容が英語と必ず合います）</small></span></label>
+  <div style="margin:8px 0;padding:8px;border:1px solid #3a3f4b;border-radius:8px">
+    <div style="font-weight:600;margin-bottom:4px">🎙 英語を話す速さに合わせる</div>
+    <select id="wordSync" style="width:100%;padding:4px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+      <option value="off">しない（ふつうの字幕）</option>
+      <option value="color">最初は薄く出し、話した単語から白くする</option>
+      <option value="reveal">話した単語だけ表示する（カラオケ風）</option>
+    </select>
+    <label style="margin:6px 0 0"><input type="checkbox" id="syncModel"> <span>高精度モード（音声認識モデル）<small>早口でも単語に合わせます。初回だけ約95MBをダウンロードします</small></span></label>
+    <small id="modelMsg"></small>
+    <button id="audioBtn" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#1f4d6b;color:#cfeaff;font-size:13px;cursor:pointer">このタブの音声を使う</button>
+    <small style="display:block;margin-top:4px">ショートカット：Mac は ⌥Option+⇧Shift+S、Windows は Alt+Shift+S（変更は chrome://extensions/shortcuts）</small>
+    <small id="audioMsg">音声を使うと、実際に声が出たタイミングで単語が進みます。使わない場合はおおよその速さで進みます。タブを開き直したら、もう一度押してください。</small>
+  </div>
+  <label><input type="checkbox" id="hideDupSubs"> <span>英語字幕が2つ出たら元の字幕を隠す<small>デュアル字幕を使っていて英語が2回表示されるとき用</small></span></label>
+  <label><input type="checkbox" id="requireShift"> <span>Shiftキーを押している間だけ表示<small>マウスを動かすたびに出て邪魔な場合に</small></span></label>
+  <button id="copyLog" style="width:100%;margin-top:8px;padding:6px;border:1px solid #3a3f4b;border-radius:8px;background:#262a33;color:#ccc;font-size:12px;cursor:pointer">🩺 診断ログをコピー（不具合の報告用）</button>
+  <div id="logMsg" style="font-size:12px;color:#9aa4b5;margin-top:4px"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

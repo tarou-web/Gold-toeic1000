@@ -1,0 +1,96 @@
+{
+  "manifest_version": 3,
+  "name": "字幕ホバー辞書 (Disney+)",
+  "version": "3.1.0",
+  "description": "Disney+の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
+  "permissions": [
+    "storage",
+    "tabCapture",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://api.dictionaryapi.dev/*",
+    "https://translate.googleapis.com/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://www.disneyplus.com/*",
+    "https://*.disneyplus.com/*",
+    "https://identitytoolkit.googleapis.com/*",
+    "https://securetoken.googleapis.com/*",
+    "https://phrase1000-default-rtdb.asia-southeast1.firebasedatabase.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.disneyplus.com/*",
+        "https://*.disneyplus.com/*"
+      ],
+      "js": [
+        "hook.js"
+      ],
+      "world": "MAIN",
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.disneyplus.com/*",
+        "https://*.disneyplus.com/*"
+      ],
+      "js": [
+        "nav.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.disneyplus.com/*",
+        "https://*.disneyplus.com/*"
+      ],
+      "js": [
+        "lookup.js",
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "字幕ホバー辞書",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "cross_origin_embedder_policy": {
+    "value": "require-corp"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  },
+  "commands": {
+    "start-audio": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "このタブの音声を使って、単語を話す速さに合わせる"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "vad-worklet.js"
+      ],
+      "matches": [
+        "https://www.disneyplus.com/*",
+        "https://*.disneyplus.com/*"
+      ]
+    }
+  ]
+}

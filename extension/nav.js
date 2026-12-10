@@ -1,0 +1,521 @@
+// ← → キーで「1つ前／1つ後の字幕の最初」へ移動する
+(() => {
+  if (window.__subdictNav) return;
+  window.__subdictNav = true;
+
+  // ---------- 診断ログ（設定画面の「診断ログをコピー」で取り出せる） ----------
+  const LOG = [];
+  const log = (m) => {
+    const v = (() => { try { return mainVideo(); } catch { return null; } })();
+    const st = v ? ` [t=${v.currentTime.toFixed(2)} ${v.paused ? "paused" : "playing"} rs=${v.readyState}${v.seeking ? " seeking" : ""}]` : "";
+    LOG.push(new Date().toLocaleTimeString() + " " + m + st);
+    if (LOG.length > 300) LOG.shift();
+  };
+  window.__subdictLog = log;
+  for (const t of ["play", "pause", "waiting", "stalled", "seeking", "seeked", "playing", "error", "emptied", "abort"])
+    document.addEventListener(t, (e) => { if (e.target instanceof HTMLVideoElement) log("video:" + t); }, true);
+  try {
+    chrome.runtime.onMessage.addListener((msg, _s, send) => {
+      if (msg && msg.type === "getLog") {
+        const v = mainVideo();
+        send({
+          url: location.href, frame: window === top ? "top" : "iframe",
+          videos: findVideos().length, cues: cues.length, offset: offset.toFixed(2), history: history.length,
+          state: v ? { t: v.currentTime, paused: v.paused, rs: v.readyState, ns: v.networkState, seeking: v.seeking,
+            buffered: [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i).toFixed(1), v.buffered.end(i).toFixed(1)]) } : null,
+          jaCues: jaCues.length, jaDiag: window.__subdictJaDiag && window.__subdictJaDiag(),
+          jaSample: jaCues.slice(0, 2).concat(jaCues.slice(-2)), enSample: cues.slice(0, 2).concat(cues.slice(-2)),
+          ext: (() => { try { return window.__subdictDiag && window.__subdictDiag(); } catch (e) { return String(e); } })(),
+          log: LOG.slice(-150)
+        });
+      }
+    });
+  } catch {}
+
+  const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
+  let enabled = true;
+  try {
+    chrome.storage.sync.get({ arrowNav: true }, (s) => (enabled = s.arrowNav));
+    chrome.storage.onChanged.addListener((ch) => { if (ch.arrowNav) enabled = ch.arrowNav.newValue; });
+  } catch {}
+
+  // ---------- 字幕の時刻データ ----------
+  let cues = []; // { start, end, norm }
+  const jaCues = []; // 日本語字幕 { start, end, text }
+  const jaKeys = new Set();
+  let curGen = 0;
+  // 別の作品を開いたら、前の作品の字幕データと時刻合わせを全部捨てる
+  function resetCues(g) {
+    if (typeof g === "number") curGen = g;
+    cues = [];
+    cueKeys.clear();
+    jaCues.length = 0;
+    jaKeys.clear();
+    offset = 0;
+    deltas.length = 0;
+    history.length = 0;
+    try { window.__subdictResetTextOffs && window.__subdictResetTextOffs(); } catch {}
+    try { log("reset subtitles for a new title (gen " + curGen + ")"); } catch {}
+  }
+  const cueKeys = new Set();
+  let offset = 0; // 字幕データの時刻 → 動画の再生位置 のずれ
+  const deltas = [];
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== window || !d) return;
+    if (d.__subdict === "reset") { resetCues(d.gen); return; }
+    if (d.__subdict !== "cues" || !Array.isArray(d.cues)) return;
+    if (typeof d.gen === "number" && d.gen < curGen) return; // 前の作品のデータは使わない
+    if (d.lang === "ja") {
+      let addedJa = false;
+      for (const [s, en, t] of d.cues) {
+        const key = s.toFixed(2) + "|" + t;
+        if (jaKeys.has(key)) continue;
+        jaKeys.add(key);
+        jaCues.push({ start: s, end: en, text: t });
+        addedJa = true;
+      }
+      if (addedJa) jaCues.sort((a, b) => a.start - b.start);
+      return;
+    }
+    let added = false;
+    for (const [s, en, t, words] of d.cues) {
+      const key = s.toFixed(2) + "|" + t;
+      if (cueKeys.has(key)) continue;
+      cueKeys.add(key);
+      cues.push(words ? { start: s, end: en, norm: norm(t), words } : { start: s, end: en, norm: norm(t) });
+      added = true;
+    }
+    if (added) cues.sort((a, b) => a.start - b.start);
+    // YouTube は字幕データの時刻がそのまま動画の時刻
+    if (IS_YT && added && !deltas.length) { deltas.push(0); offset = 0; }
+  });
+
+
+  // ---------- 画面の英語が、いま開いている作品の字幕に含まれるか（前の作品の字幕の取りこぼし対策） ----------
+  // 戻り値: true=含まれる / false=含まれない / null=字幕データが足りず判定できない
+  let cueIdx = { n: -1, all: "", sh: new Set() };
+  function buildCueIdx() {
+    if (cueIdx.n === cues.length) return cueIdx;
+    const sh = new Set(); const parts = [];
+    for (const c of cues) {
+      if (!c.norm) continue;
+      const w = c.norm.split(" ");
+      parts.push(w.join(""));
+      for (let i = 0; i + 2 < w.length; i++) sh.add(w[i] + " " + w[i + 1] + " " + w[i + 2]);
+    }
+    cueIdx = { n: cues.length, all: parts.join("|"), sh };
+    return cueIdx;
+  }
+  window.__subdictCueMatch = (text) => {
+    if (cues.length < 20) return null;
+    const idx = buildCueIdx();
+    const w = norm(text || "").split(" ").filter(Boolean);
+    const L = w.join("");
+    if (L.length < 4) return true;
+    if (idx.all.includes(L)) return true;
+    if (w.length >= 3) {
+      let hit = 0, tot = 0;
+      for (let i = 0; i + 2 < w.length; i++) { tot++; if (idx.sh.has(w[i] + " " + w[i + 1] + " " + w[i + 2])) hit++; }
+      if (tot && hit / tot >= 0.5) return true;
+    }
+    return false;
+  };
+  window.__subdictCueCount = () => cues.length;
+
+  // ---------- 画面の字幕を見張る（時刻合わせ・予備の履歴用） ----------
+  const history = []; // 実際に字幕が出た時刻（字幕データが取れなかったときの予備）
+  let shown = new Set();
+  let lastSeekAt = 0;
+
+  function findVideos(root = document, out = []) {
+    root.querySelectorAll("video").forEach((v) => out.push(v));
+    root.querySelectorAll("*").forEach((el) => el.shadowRoot && findVideos(el.shadowRoot, out));
+    return out;
+  }
+  function mainVideo() {
+    const vs = findVideos().filter((v) => v.readyState > 0 && v.duration > 0);
+    if (!vs.length) return null;
+    return vs.find((v) => !v.paused) ||
+      vs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  }
+
+  function visible(el) {
+    let op = 1;
+    for (let e = el; e; e = e.parentElement || (e.getRootNode && e.getRootNode().host) || null) {
+      const cs = getComputedStyle(e);
+      if (cs.display === "none" || cs.visibility === "hidden") return false;
+      op *= parseFloat(cs.opacity);
+      if (op < 0.05) return false;
+      if (e.matches && e.matches("button,[role=button],a,input,select,textarea")) return false;
+    }
+    return true;
+  }
+
+  // 画面下半分に表示されている英語のテキスト（字幕らしきもの）
+  function screenLines() {
+    const out = new Map();
+    const H = window.innerHeight;
+    const range = document.createRange();
+    const visit = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const t = node.nodeValue;
+        if (!t || !/[A-Za-z]{2}/.test(t) || !node.parentElement) return;
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (!r.width || r.top + r.height / 2 < H * 0.45) return;
+        const el = node.parentElement;
+        if (el.id === "__subdict_host" || !visible(el)) return;
+        const n = norm(t);
+        if (n.length >= 2) out.set(n, true);
+        return;
+      }
+      if (node.nodeType !== 1 && node.nodeType !== 11) return;
+      if (node.id === "__subdict_host") return;
+      const tag = node.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "VIDEO" || tag === "svg") return;
+      if (node.shadowRoot) visit(node.shadowRoot);
+      for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
+    };
+    if (document.body) visit(document.body);
+    return [...out.keys()];
+  }
+
+  let cachedVideo = null, cachedAt = 0;
+  function getVideo() {
+    if (!cachedVideo || !cachedVideo.isConnected || Date.now() - cachedAt > 3000) {
+      cachedVideo = mainVideo();
+      cachedAt = Date.now();
+    }
+    return cachedVideo;
+  }
+
+  function watch() {
+    if (IS_YT) return; // YouTube は時刻合わせ不要（ページ全体を調べると重いので何もしない）
+    if (!enabled || document.hidden) return;
+    const v = getVideo();
+    if (!v || v.paused) return;
+    const t = v.currentTime;
+    const lines = screenLines();
+    const now = new Set(lines);
+    const fresh = lines.filter((l) => !shown.has(l));
+    shown = now;
+    // 再生中に新しく出てきた字幕だけを使う（シーク直後や一時停止中は除く）
+    if (!fresh.length || v.paused || v.seeking || Date.now() - lastSeekAt < 1500) return;
+
+    if (cues.length) {
+      for (const l of fresh) {
+        if (l.length < 4) continue;
+        const near = cues.filter((c) => c.norm.includes(l) || (l.includes(c.norm) && c.norm.length >= 4));
+        // 時刻合わせ済みなら近いもの、まだなら長い文で一意に決まるものだけ
+        const cand = deltas.length
+          ? near.filter((c) => Math.abs(t - c.start - offset) < 20)
+          : (l.length >= 12 && near.length === 1 ? near : []);
+        if (!cand.length) continue;
+        cand.sort((a, b) => Math.abs(t - a.start - offset) - Math.abs(t - b.start - offset));
+        deltas.push(t - cand[0].start - 0.1);
+        if (deltas.length > 7) deltas.shift();
+        const sorted = [...deltas].sort((a, b) => a - b);
+        offset = sorted[Math.floor(sorted.length / 2)];
+        break;
+      }
+    }
+    // 予備: 字幕が出た時刻を記録
+    if (!history.some((h) => Math.abs(h - t) < 1)) {
+      history.push(t);
+      history.sort((a, b) => a - b);
+    }
+  }
+  setInterval(watch, 300);
+
+  // ---------- 移動先の計算 ----------
+  const EPS = 0.15;
+  function targetTime(v, dir, base) {
+    const t = base != null ? base : v.currentTime;
+    if (cues.length) {
+      // 開始時刻の一覧（2行字幕など同じ時刻に始まるものは1つにまとめる）
+      const starts = [];
+      for (const c of cues) {
+        const st = c.start + offset;
+        if (!starts.length || st - starts[starts.length - 1] > 0.05) starts.push(st);
+      }
+      const showing = cues.some((c) => c.start + offset <= t + EPS && t < c.end + offset);
+      const before = starts.filter((st) => st <= t + EPS);
+      if (dir < 0) {
+        const j = showing ? before.length - 2 : before.length - 1;
+        if (j >= 0) return starts[j];
+      } else {
+        const next = starts.find((st) => st > t + EPS);
+        if (next != null) return next;
+      }
+    }
+    // 予備: 見たことのある字幕の時刻だけで戻る
+    if (dir < 0 && history.length) {
+      const before = history.filter((h) => h <= t + EPS);
+      const showingNow = shown.size > 0;
+      const j = showingNow ? before.length - 2 : before.length - 1;
+      if (j >= 0) return before[j];
+    }
+    return null;
+  }
+
+  // ---------- キー操作 ----------
+  let swallowUntil = 0;
+  const isTyping = (e) => {
+    const el = e.composedPath ? e.composedPath()[0] : e.target;
+    return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ""));
+  };
+
+  // ---------- 安全な移動 ----------
+  // 指定時刻の映像がすでに読み込まれているか
+  function isBuffered(v, t) {
+    const b = v.buffered;
+    for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.05 && t <= b.end(i) - 0.3) return true;
+    return false;
+  }
+
+  let queued = null; // 移動中に次のキーが押されたときの移動先
+  let pendingNative = null; // Disney+ 本来の移動で読み込ませてから合わせる移動先
+  let lastTarget = null, lastTargetAt = 0;
+
+  function seekTo(v, target) {
+    lastSeekAt = Date.now();
+    lastTarget = target;
+    lastTargetAt = Date.now();
+    if (v.seeking) { queued = target; return; } // 前の移動が終わってから
+    log(`seek ${v.currentTime.toFixed(2)} -> ${target.toFixed(2)} (buffered=${isBuffered(v, target)})`);
+    v.currentTime = Math.max(0, target + 0.02);
+    afterSeek();
+    startWatchdog(v, target);
+  }
+  const afterSeek = () => { try { window.__subdictAfterSeek && window.__subdictAfterSeek(); } catch {} };
+
+  function onSeeked(e) {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement)) return;
+    if (queued != null) {
+      const t = queued;
+      queued = null;
+      v.currentTime = Math.max(0, t + 0.02);
+      startWatchdog(v, t);
+      return;
+    }
+    tryPendingNative(v);
+  }
+  document.addEventListener("seeked", onSeeked, true);
+  document.addEventListener("canplay", (e) => e.target instanceof HTMLVideoElement && tryPendingNative(e.target), true);
+  document.addEventListener("progress", (e) => e.target instanceof HTMLVideoElement && tryPendingNative(e.target), true);
+
+  // Disney+ 本来の10秒移動で映像が読み込まれたら、目的の字幕の頭に合わせる
+  function tryPendingNative(v) {
+    const p = pendingNative;
+    if (!p || Date.now() > p.until || v.seeking) return;
+    if (isBuffered(v, p.target)) {
+      pendingNative = null;
+      lastSeekAt = Date.now();
+      log(`line-up after native seek -> ${p.target.toFixed(2)}`);
+      v.currentTime = Math.max(0, p.target + 0.02);
+      afterSeek();
+      startWatchdog(v, p.target);
+    }
+  }
+
+  // 移動したあと動画が固まっていたら動かし直す
+  let watchdogId = 0;
+  let lastUserPauseAt = 0; // ユーザーが自分で一時停止/再生の操作をした時刻
+  window.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "k" || e.key === "Enter") lastUserPauseAt = Date.now(); }, true);
+  window.addEventListener("mousedown", () => { lastUserPauseAt = Date.now(); }, true);
+  const hoverPaused = (v) => !!(window.__subdictHoverPaused && window.__subdictHoverPaused(v));
+
+  function startWatchdog(v, target) {
+    // 控えめな見張り：読み込み中（readyState < 3）のときは Disney+ に任せて何もしない。
+    // データはあるのに進まない状態が続いたときだけ、1回だけ少しずらして読み込み直す。
+    const id = ++watchdogId;
+    const started = Date.now();
+    const wasPlaying = !v.paused || hoverPaused(v);
+    let lastT = v.currentTime, stuckFor = 0, nudged = false, replayed = false;
+    const tick = () => {
+      if (id !== watchdogId || Date.now() - started > 10000) return;
+      if (v.paused) {
+        stuckFor = 0;
+        lastT = v.currentTime;
+        // 再生中だったのに、移動直後に誰も止めていないのに止まった → 1回だけ再生し直す
+        if (!replayed && wasPlaying && lastUserPauseAt <= started && !hoverPaused(v) &&
+            Date.now() - started > 1000 && Date.now() - started < 5000 && v.readyState >= 3) {
+          replayed = true;
+          log("watchdog: paused by itself -> play()");
+          v.play().catch((e) => log("watchdog play failed: " + (e && e.name)));
+        }
+      } else {
+        if (Math.abs(v.currentTime - lastT) < 0.05 && v.readyState >= 3 && !v.seeking) stuckFor += 500;
+        else stuckFor = 0;
+        lastT = v.currentTime;
+        if (stuckFor >= 2500 && !nudged) {
+          nudged = true;
+          log("watchdog: stuck with data -> nudge");
+          v.currentTime = v.currentTime + 0.05;
+        }
+      }
+      setTimeout(tick, 500);
+    };
+    setTimeout(tick, 500);
+  }
+
+
+  function onKey(e) {
+    if (!enabled) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e)) return;
+    if (e.type !== "keydown") {
+      // 自分で処理したキーの keyup などは Disney+ に渡さない
+      if (Date.now() < swallowUntil) { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
+    const v = mainVideo();
+    if (!v) return;
+    const dir = e.key === "ArrowLeft" ? -1 : 1;
+    // 連打したとき：まだ移動中なら、移動先を基準に次を計算する
+    const base = (queued != null ? queued : (v.seeking || Date.now() - lastTargetAt < 400) && lastTarget != null ? lastTarget : null);
+    const target = targetTime(v, dir, base);
+    log(`key ${e.key} target=${target == null ? "none" : target.toFixed(2)} cues=${cues.length}`);
+    const from = base != null ? base : v.currentTime;
+    // 見つからない・遠すぎる（字幕データの範囲外）ときは Disney+ 本来の10秒移動のまま
+    if (target == null || Math.abs(target - from) > 90) return;
+
+    if (!IS_YT && !isBuffered(v, target) && !v.seeking) {
+      // 移動先がまだ読み込まれていない：Disney+ 本来の移動に任せて読み込ませ、そのあと合わせる
+      // （10秒移動で行き過ぎない範囲のときだけ）
+      if (Math.abs(target - from) <= 10) {
+        pendingNative = { target, until: Date.now() + 5000 };
+        lastSeekAt = Date.now();
+        log(`not buffered -> Disney+ native jump, then line up to ${target.toFixed(2)}`);
+        afterSeek();
+        return; // キーはそのまま Disney+ へ
+      }
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    swallowUntil = Date.now() + 1000;
+    pendingNative = null;
+    seekTo(v, target);
+  }
+  for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onKey, true);
+
+  // ---------- 字幕の単語クリック（単語帳への保存）----------
+  // Disney+ は再生画面のクリックを自分で先に受け取って止めてしまうので、
+  // ページ読み込み前（document_start）にここで登録して、先に受け取る。
+  // 受け取るのは「カーソルを乗せている単語の上で押したとき」だけ。判定と保存は content.js。
+  // ボタンを離す動き（pointerup / mouseup）は止めない（他の拡張機能の字幕ドラッグが固まらないように）。
+  let pressSwallowUntil = 0;
+  function onPress(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const isDown = e.type === "pointerdown" || e.type === "mousedown";
+    if (Date.now() < pressSwallowUntil) {
+      // 保存した押下に続く mousedown / click / dblclick は Disney+ に渡さない
+      e.stopImmediatePropagation();
+      if (e.type !== "pointerdown") e.preventDefault();
+      return;
+    }
+    if (!isDown) return;
+    const f = window.__subdictWordPress;
+    if (f && f(e)) {
+      pressSwallowUntil = Date.now() + 700;
+      e.stopImmediatePropagation();
+      if (e.type === "mousedown") e.preventDefault();
+    }
+  }
+  for (const t of ["pointerdown", "mousedown", "click", "dblclick"]) window.addEventListener(t, onPress, true);
+  // ---------- 日本語字幕（content.js が表示に使う） ----------
+  // 時刻合わせが済んでいれば再生位置から、まだなら画面に出ている英語の文から、今の日本語字幕を求める
+  let jaDiag = {};
+  window.__subdictJaDiag = () => jaDiag;
+  const overlapJa = (a, b) => jaCues.filter((c) => c.start < b && c.end > a);
+  // 画面の英語と字幕データが「1つだけ確実に一致した」ときの ずれ（動画の時刻 − 字幕データの時刻）を覚えておく。
+  // 同じ文（"All right." など）が何回も出てくる作品で、どの場面の文かを見分けるのに使う
+  const textOffs = [];
+  window.__subdictResetTextOffs = () => { textOffs.length = 0; };
+  const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+
+  // 画面の英語字幕に対応する字幕データの「動画の時刻での開始・終了」（単語を話す速さに合わせる表示で使う）
+  window.__subdictCueTimes = (englishNorms) => {
+    const v = getVideo();
+    const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";
+    if (!v || !joined || !cues.length) return null;
+    const off = textOffs.length ? median(textOffs) : deltas.length ? offset : null;
+    if (off == null) return null;
+    const est = v.currentTime - off;
+    let best = null, bd = Infinity;
+    for (const c of cues) {
+      if (!c.norm) continue;
+      if (!(c.norm === joined || (c.norm.length >= 8 && joined.includes(c.norm)) || (joined.length >= 8 && c.norm.includes(joined)))) continue;
+      const d = Math.abs((c.start + c.end) / 2 - est);
+      if (d < bd) { bd = d; best = c; }
+    }
+    if (!best || bd > 8) return null;
+    // 同時に出ている別の字幕（2人のセリフ）も含める
+    let a = best.start, b = best.end;
+    for (const c of cues) if (c !== best && c.norm && c.norm.length >= 4 && joined.includes(c.norm) && c.start < b + 0.5 && c.end > a - 0.5) { a = Math.min(a, c.start); b = Math.max(b, c.end); }
+    return { start: a + off, end: b + off };
+  };
+  window.__subdictJaNow = (englishNorms) => {
+    if (!jaCues.length) { jaDiag = { why: "no ja cues" }; return { ready: false }; }
+    const v = getVideo();
+    const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";
+    if (!joined || !cues.length || !v) { jaDiag = { how: "none" }; return { ready: true, text: "" }; }
+    // 字幕データ上の「いまの時刻」の見積もり（確実な一致から学んだずれを優先）
+    const est = textOffs.length >= 1 ? v.currentTime - median(textOffs) : deltas.length ? v.currentTime - offset : null;
+
+    // 一致の強さ: 3=完全に同じ / 2=片方がもう片方を丸ごと含む(8文字以上) / 1=1行目だけ一致(12文字以上)
+    let tier = 0, cands = [];
+    for (const c of cues) {
+      if (!c.norm) continue;
+      let sc = 0;
+      if (c.norm === joined) sc = 3;
+      else if ((c.norm.length >= 8 && joined.includes(c.norm)) || (joined.length >= 8 && c.norm.includes(joined))) sc = 2;
+      else if (englishNorms[0].length >= 12 && c.norm.includes(englishNorms[0])) sc = 1;
+      if (!sc || sc < tier) continue;
+      if (sc > tier) { tier = sc; cands = []; }
+      cands.push(c);
+    }
+    if (!cands.length) { jaDiag = { how: "nomatch", joined: joined.slice(0, 40) }; return { ready: true, text: "" }; }
+
+    let best = null;
+    const mid = (c) => (c.start + c.end) / 2;
+    if (cands.length === 1) best = cands[0];
+    else if (est != null) {
+      let bd = Infinity;
+      for (const c of cands) { const d = Math.abs(mid(c) - est); if (d < bd) { bd = d; best = c; } }
+      if (bd > 20) best = null; // どれも今の時刻から遠い → 間違えるくらいなら出さない
+    }
+    if (!best) { jaDiag = { how: "ambiguous", n: cands.length, est }; return { ready: true, text: "" }; }
+
+    // 確実な一致（候補が1つ、かつ完全一致か丸ごと一致）なら、ずれを学ぶ
+    if (cands.length === 1 && tier >= 2 && !v.seeking) {
+      const off = v.currentTime - mid(best);
+      // 表示中のどこで測っても誤差は字幕1つ分以内。極端に外れた値は捨てる
+      if (!textOffs.length || Math.abs(off - median(textOffs)) < 30 || textOffs.length < 3) {
+        textOffs.push(off);
+        if (textOffs.length > 9) textOffs.shift();
+      }
+    }
+
+    // 画面に2人分の字幕が同時に出ているときは、その両方の時間をまとめる
+    let a = best.start, b = best.end;
+    if (tier === 2) for (const c of cues) {
+      if (c !== best && c.norm && c.norm.length >= 4 && joined.includes(c.norm) && c.start < b + 0.5 && c.end > a - 0.5) {
+        a = Math.min(a, c.start); b = Math.max(b, c.end);
+      }
+    }
+    // この英語字幕の時間に重なる日本語字幕をすべて集める（日本語は1文が何個かに分かれていることがある）
+    let act = jaCues.filter((c) => {
+      const ov = Math.min(c.end, b) - Math.max(c.start, a);
+      return ov > Math.min(0.4, (c.end - c.start) * 0.4);
+    });
+    if (!act.length) { const m = (a + b) / 2; act = jaCues.filter((c) => c.start <= m && m < c.end); }
+    jaDiag = { how: "text", tier, n: cands.length, en: [a, b], ja: act.length, est: est == null ? null : +est.toFixed(1), offs: textOffs.length };
+    return { ready: true, text: act.map((c) => c.text).join("\n") };
+  };
+
+})();
