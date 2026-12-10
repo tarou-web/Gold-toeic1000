@@ -1866,10 +1866,10 @@
     const dur = c.ct ? Math.max(0.5, c.ct.end - c.ct.start) : null;
     // 話し終わるのは、だいたい字幕が消える少し前（字幕が出た時刻から数える：時刻のずれに強い）
     const endT = dur ? c.from + Math.max(0.4, dur - SYNC_END_GAP) : null;
-    // v3.5.3: 字幕データの長さより実際の字幕・せりふが長いことがある（Are you gonna be home… で約0.5秒早く白くなった）。
-    // モデルの結果が新しく届いていて、まだ声が続いているあいだは、字幕データの終わりで全部出さない
-    const liveModel = c.sent && c.al && Date.now() - (c.al.recvAt || 0) < 500 && info && info.voicedNow;
-    if (dur && now >= c.from + dur - 0.1 && !liveModel) return N;
+    // v3.5.5: 字幕データの長さの 0.1秒前になったら、声が続いていても必ず全部出す
+    // （実際に字幕が出ている時間は、字幕データの長さとほぼ同じか長い。v3.5.3 で声が続くあいだ出さないようにしたら、
+    //  字幕が消えてもせりふが続く場面で、最後まで白くならないまま次の字幕に変わった）
+    if (dur && now >= c.from + dur - 0.1) return N;
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
