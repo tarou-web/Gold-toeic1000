@@ -1949,6 +1949,11 @@
     // 最後に声が聞こえた時刻。まだ確かめていない単語は、予想した話し始めより後に声が聞こえるまで出さない
     // （前の単語のあとの間（ま）で、次の単語が先に白くなるのを防ぐ）
     const lastVoiced = info && isFinite(info.silentFor) ? now - info.silentFor : -Infinity;
+    // v3.4.1: モデルの結果が新しく届いているとき（GPU のとき）は、先回りの幅と締め切りの速さをゆるめる
+    // （遅れが小さいので、予想で先に白くする必要がなく、字幕が消える前に一気に白くする必要も小さい）。結果が古い・来ないときは今までの値
+    const fresh = Date.now() - (c.al.recvAt || 0) < 500;
+    const leadMs = fresh ? SYNC_LEAD_FRESH_MS : SYNC_LEAD_MS;
+    const maxRate = fresh ? SYNC_MAX_RATE_FRESH : SYNC_MAX_RATE;
     let n = 0;
     for (let i = 0; i < N; i++) {
       let p;
@@ -1956,7 +1961,7 @@
       else {
         p = t; t += W[i].syl / rate;
         // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
-        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !voiced || (i > firstSpoken && lastVoiced < p + SYNC_VOICE_AFTER))) break;
+        if (W[i].syl && (p > aeVt + leadMs / 1000 || !voiced || (i > firstSpoken && lastVoiced < p + SYNC_VOICE_AFTER))) break;
       }
       if (p <= now) n = i + 1; else break;
     }
@@ -1970,7 +1975,7 @@
       let after = 0; // その単語から最後までの音節
       for (let i = N - 1; i >= n; i--) {
         after += W[i].syl;
-        if (endT - after / SYNC_MAX_RATE <= now) { n = i + 1; break; }
+        if (endT - after / maxRate <= now) { n = i + 1; break; }
       }
     }
     return n;
@@ -1988,7 +1993,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 9, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 120, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
