@@ -5,7 +5,7 @@ Meemory（このリポジトリ本体）とは別に動くが、受け取り箱�
 
 - 置き場所：このリポジトリの `extension/` フォルダ（Meemory 本体のファイルとは独立。mksite.py・sw.js とは無関係）
 - Mac 側：`~/subtitle-dict` フォルダを Chrome の「パッケージ化されていない拡張機能を読み込む」で読み込んでいる
-- 現在のバージョン：manifest.json の `version`（この文書を書いた時点で 3.3.0）
+- 現在のバージョン：manifest.json の `version`（この文書を書いた時点で 3.3.1）
 - 対象：Mac の Chrome（Disney+ のみ。YouTube 対応は作ったが外した）
 
 ## できること
@@ -29,7 +29,7 @@ Meemory（このリポジトリ本体）とは別に動くが、受け取り箱�
   - v3.2.7：精度を変えずに発熱を抑える。声がしないあいだ（字幕が残っているだけ・間（ま））はモデルを休ませる（声が止まって0.4秒たってから。offscreen.js の voicedSince）。動画を止めている間・タブから離れている間（見えないとき）も休ませる（content.js の visibilitychange で alignHold を送る）。0.25秒ごと・3秒の音声は元のまま
   - v3.2.8（発熱テスト・失敗）：モデルの計算を1スレッドにした。計算が約2倍かかり（`alignHist` の ms が 80〜280 → 120〜690、遅れ `lagMs` も約440ms）、15字幕のうちモデルが最後まで届いたのは4つ（2スレッドでは10）。単語の白くなるのが遅れたため取りやめ
   - v3.2.9：スレッドを2に戻した（動きは v3.2.7 と同じ）。測った結果：Disney+ 再生中、話している間は拡張機能のCPUが約100%（モデル1回が 80〜280ms で、0.25秒の間隔いっぱい）。入れる音声が長くなるほど1回が遅くなる（約125〜160ms／音声1秒）。**発熱の原因はモデルの計算そのもの**で、Disney+ のタブ側は約7〜16%、サービスワーカーは約0.5%。精度を変えずに下げるには、WebGPU（fp16モデル）などで計算を GPU に移す案がある（未着手）
-  - v3.3.0（GPU 試験）：音声認識モデルを GPU（WebGPU）で動かし、CPU の熱を減らす。fp16 モデル（Xenova/wav2vec2-base-960h の model_fp16.onnx、約189MB。初回だけダウンロード）＋ ort/ に WebGPU 版（ort.webgpu.min.mjs、ort-wasm-simd-threaded.jsep.mjs / .wasm。onnxruntime-web 1.31.1）を追加。offscreen.js の `loadGpu`：読み込んだあと3秒の乱数で2回動かし、結果が数になっているか・3秒の音声が 350ms 以内かを確かめ、だめなら自動で CPU（今までの量子化モデル）に戻る（`loadWasm`）。ポップアップに「GPU で動かす（試験）」（`syncGpu`。初期値オン。変えたら音声を使い直す）。診断ログの `modelStatus` に `backend`（webgpu か wasm）・`gpuMs`（3秒の音声の計算時間）・`gpuNote`（CPU に戻った理由）が入る。**GPU での動作は作った側では確かめられていない**（作業場所に GPU と Hugging Face への接続がない）。確かめること：`backend` が webgpu、`alignHist` の ms が v3.2.9 の 80〜280 より小さい、Chrome のタスクマネージャの CPU が下がる、Z キーで単語の白くなる位置が v3.2.9 と変わらない。だめなら「GPU で動かす」をオフ（または v3.2.9 の zip に戻す）
+  - v3.3.0（GPU 試験）：音声認識モデルを GPU（WebGPU）で動かし、CPU の熱を減らす。fp16 モデル（Xenova/wav2vec2-base-960h の model_fp16.onnx、約189MB。初回だけダウンロード）＋ ort/ に WebGPU 版（ort.webgpu.min.mjs、ort-wasm-simd-threaded.asyncify.mjs / .wasm。onnxruntime-web 1.31.1）を追加（3.3.0 は jsep を入れていて、WebGPU 版が読む asyncify が無く「Failed to fetch dynamically imported module」で CPU に戻った。3.3.1 で asyncify に直した）。offscreen.js の `loadGpu`：読み込んだあと3秒の乱数で2回動かし、結果が数になっているか・3秒の音声が 350ms 以内かを確かめ、だめなら自動で CPU（今までの量子化モデル）に戻る（`loadWasm`）。ポップアップに「GPU で動かす（試験）」（`syncGpu`。初期値オン。変えたら音声を使い直す）。診断ログの `modelStatus` に `backend`（webgpu か wasm）・`gpuMs`（3秒の音声の計算時間）・`gpuNote`（CPU に戻った理由）が入る。**GPU での動作は作った側では確かめられていない**（作業場所に GPU と Hugging Face への接続がない）。確かめること：`backend` が webgpu、`alignHist` の ms が v3.2.9 の 80〜280 より小さい、Chrome のタスクマネージャの CPU が下がる、Z キーで単語の白くなる位置が v3.2.9 と変わらない。だめなら「GPU で動かす」をオフ（または v3.2.9 の zip に戻す）
   - ずれたと思ったら **Z キー**：その字幕と直前の字幕の、単語ごとの「モデルが聞き取った時刻（said）」「白くした時刻（shown）」を記録する。診断ログの `wordSync.zure` に入る
 - 🩺 診断ログをコピー（不具合の報告用）
 
