@@ -173,7 +173,7 @@ async function loadModel() {
     setStatus({ state: "loading" });
     ort = await import("./ort/ort.wasm.min.mjs");
     ort.env.wasm.wasmPaths = chrome.runtime.getURL("ort/");
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? 2 : 1; // 発熱を抑えるため2スレッドまで
+    ort.env.wasm.numThreads = 1; // v3.2.8: 発熱を抑えるため1スレッド（計算の中身は同じ。2スレッドは待機中も回り続けて熱くなる。1回の計算が遅くなりすぎないか診断ログの ms で確かめる）
     ort.env.wasm.proxy = true; // 計算は別スレッドで（音の処理を止めない）
     session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
     // 1回目の計算は準備に時間がかかるので、無音で一度動かしておく（最初のセリフが遅れないように）
