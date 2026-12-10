@@ -1866,7 +1866,10 @@
     const dur = c.ct ? Math.max(0.5, c.ct.end - c.ct.start) : null;
     // 話し終わるのは、だいたい字幕が消える少し前（字幕が出た時刻から数える：時刻のずれに強い）
     const endT = dur ? c.from + Math.max(0.4, dur - SYNC_END_GAP) : null;
-    if (dur && now >= c.from + dur - 0.1) return N;
+    // v3.5.3: 字幕データの長さより実際の字幕・せりふが長いことがある（Are you gonna be home… で約0.5秒早く白くなった）。
+    // モデルの結果が新しく届いていて、まだ声が続いているあいだは、字幕データの終わりで全部出さない
+    const liveModel = c.sent && c.al && Date.now() - (c.al.recvAt || 0) < 500 && info && info.voicedNow;
+    if (dur && now >= c.from + dur - 0.1 && !liveModel) return N;
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
@@ -1983,7 +1986,7 @@
     // v3.2.4: 締め切りは字幕が消える 0.1秒前・毎秒9音節（0.25秒前・7音節では、最後まで話す字幕で先走っていた）
     // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
     // 言い切れるぎりぎりの時刻になったら出す（字幕の最後で一気に白くならないように）
-    if (c.ct && voiced) {
+    if (c.ct && voiced && !(fresh && info.voicedNow)) { // v3.5.3: 結果が新しく、声が続いているあいだは締め切りを使わない
       const endT = c.from + Math.max(0.4, c.ct.end - c.ct.start - SYNC_END_GAP);
       let after = 0; // その単語から最後までの音節
       for (let i = N - 1; i >= n; i--) {
