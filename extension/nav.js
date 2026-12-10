@@ -60,6 +60,10 @@
   const cueKeys = new Set();
   let offset = 0; // 字幕データの時刻 → 動画の再生位置 のずれ
   const deltas = [];
+  // Disney+ はシーク（←/→、10秒移動など）のあと、動画の再生位置の数え方が変わることがある。
+  // そのため、シークのあとは「前に覚えたずれ」を信じすぎず、次に確実に一致したときに測り直す
+  let relearnDeltas = false, relearnText = false;
+  document.addEventListener("seeked", (e) => { if (e.target instanceof HTMLVideoElement) { relearnDeltas = true; relearnText = true; } }, true);
   const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
   window.addEventListener("message", (e) => {
@@ -210,11 +214,14 @@
         if (l.length < 4) continue;
         const near = cues.filter((c) => c.norm.includes(l) || (l.includes(c.norm) && c.norm.length >= 4));
         // 時刻合わせ済みなら近いもの、まだなら長い文で一意に決まるものだけ
-        const cand = deltas.length
+        const cand = deltas.length && !relearnDeltas
           ? near.filter((c) => Math.abs(t - c.start - offset) < 20)
           : (l.length >= 12 && near.length === 1 ? near : []);
         if (!cand.length) continue;
         cand.sort((a, b) => Math.abs(t - a.start - offset) - Math.abs(t - b.start - offset));
+        // シークのあとで、前のずれと2秒以上ちがう：数え方が変わったので、前のずれは捨てる
+        if (relearnDeltas && deltas.length && Math.abs(t - cand[0].start - 0.1 - offset) > 2) deltas.length = 0;
+        relearnDeltas = false;
         deltas.push(t - cand[0].start - 0.1);
         if (deltas.length > 7) deltas.shift();
         const sorted = [...deltas].sort((a, b) => a - b);
@@ -435,7 +442,8 @@
   // 画面の英語と字幕データが「1つだけ確実に一致した」ときの ずれ（動画の時刻 − 字幕データの時刻）を覚えておく。
   // 同じ文（"All right." など）が何回も出てくる作品で、どの場面の文かを見分けるのに使う
   const textOffs = [];
-  window.__subdictResetTextOffs = () => { textOffs.length = 0; };
+  let textRejects = []; // 外れ値として捨てたずれ（同じ値が続いたら、数え方が変わったとみなす）
+  window.__subdictResetTextOffs = () => { textOffs.length = 0; textRejects = []; };
   const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
 
   // 画面の英語字幕に対応する字幕データの「動画の時刻での開始・終了」（単語を話す速さに合わせる表示で使う）
@@ -494,10 +502,20 @@
     // 確実な一致（候補が1つ、かつ完全一致か丸ごと一致）なら、ずれを学ぶ
     if (cands.length === 1 && tier >= 2 && !v.seeking) {
       const off = v.currentTime - mid(best);
+      // シークのあとで、前のずれと大きくちがう：数え方が変わったので、前のずれは捨てる
+      if (relearnText && textOffs.length && Math.abs(off - median(textOffs)) >= 3) { textOffs.length = 0; textRejects = []; }
+      relearnText = false;
       // 表示中のどこで測っても誤差は字幕1つ分以内。極端に外れた値は捨てる
       if (!textOffs.length || Math.abs(off - median(textOffs)) < 30 || textOffs.length < 3) {
         textOffs.push(off);
         if (textOffs.length > 9) textOffs.shift();
+        textRejects = [];
+      } else {
+        // 外れ値が2回続けて同じくらいなら、前のずれのほうが古い（シークに気づけなかったとき用）
+        textRejects.push(off);
+        if (textRejects.length >= 2 && Math.abs(textRejects[textRejects.length - 1] - textRejects[textRejects.length - 2]) < 3) {
+          textOffs.length = 0; textOffs.push(...textRejects.slice(-2)); textRejects = [];
+        } else if (textRejects.length > 4) textRejects.shift();
       }
     }
 
