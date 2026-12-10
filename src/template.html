@@ -3929,6 +3929,30 @@ async function acctPull(){
   const r=await fetch(`${FB_URL}/users/${AU.uid}.json?auth=${t}`); if(!r.ok)throw new Error('acct '+r.status);
   return r.json();
 }
+// ---- words sent from the Chrome extension (字幕ホバー辞書): inbox/{uid} → 「映画の単語帳」 ----
+// The extension only writes to inbox/{uid}; the app moves the words into a deck and removes them from the inbox.
+var inboxBusy=false;
+async function pullInbox(){
+  if(inboxBusy||!AU||!FB_ON||window.__meemoryWiped)return; inboxBusy=true;
+  try{
+    const t=await auToken(); if(!t)return;
+    const r=await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); if(!r.ok)return;
+    const box=await r.json(); if(!box||typeof box!=='object')return;
+    const keys=Object.keys(box).filter(k=>box[k]&&box[k].en); if(!keys.length)return;
+    keys.sort((a,b)=>(box[a].at||0)-(box[b].at||0));
+    let dk=S.decks.find(d=>d.movie), made=false;
+    if(!dk){dk={id:'d'+Date.now().toString(36),name:'映画の単語帳',movie:1,cards:[]};made=true}
+    const have=new Set(dk.cards.map(c=>normEn(c.en))); let n=0;
+    for(const k of keys){const w=box[k]; const en=String(w.en||'').trim(), jp=String(w.jp||'').trim();
+      if(!en||!jp||have.has(normEn(en)))continue; have.add(normEn(en));
+      const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); dk.cards.push(c); n++}
+    if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id)selectDeck(dk.id,true);
+      toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`)}
+    // remove only what was read (words the extension adds meanwhile stay for next time)
+    const del={}; keys.forEach(k=>del[k]=null);
+    await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`,{method:'PATCH',body:JSON.stringify(del),headers:{'Content-Type':'application/json'}});
+  }catch(e){}finally{inboxBusy=false}
+}
 function acMsg(t,bad){const m=$('acMsg');if(!m)return;m.textContent=t||'';m.className='sync-msg'+(bad?' bad':'')}
 function renderAcct(){
   const box=$('acct'); if(!box)return; box.hidden=!AUTH_ON||!FB_ON;
@@ -3942,6 +3966,7 @@ async function acctAfterLogin(isNew){
   if(has&&(cloud.updatedAt||0)>(S.updatedAt||0)){applyCloud(cloud);if(cloud.syncKey&&!S.syncKey)S.syncKey=cloud.syncKey;acMsg('アカウントの記録を読み込みました。')}
   else{await acctPush();acMsg(has?'この端末の記録のほうが新しいので、アカウントに保存しました。':'この端末の記録をアカウントに保存しました。')}
   S.syncedAt=Date.now(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} syncStatus();
+  pullInbox();
 }
 async function acctAuth(kind,email,password){
   const d=await authCall(kind==='up'?'accounts:signUp':'accounts:signInWithPassword',{email,password,returnSecureToken:true});
@@ -7237,6 +7262,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='1')mark(false); else if(e.key==='2')mark(true);
 });
 header(); setTab(tab); initSync(); initAcct();
+setTimeout(pullInbox,1500); document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullInbox()});
 
 (function(){const s=document.getElementById('splash');if(!s)return;
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
