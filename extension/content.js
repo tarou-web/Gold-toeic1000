@@ -1470,7 +1470,7 @@
     w = w.toLowerCase().replace(/[’']/g, "");
     if (/^\d+$/.test(w)) return Math.max(1, w.length);
     let n = (w.match(/[aeiouy]+/g) || []).length;
-    if (n > 1 && /[^aeiouy]e$/.test(w) && !/[^aeiouy]le$/.test(w)) n--;
+    if (n > 1 && /[^aeiouy]e$/.test(w) && !/[^aeiouy]le$/.test(w) && !/maybe$/.test(w)) n--; // maybe は2音節
     if (/[^aeiouy](ed)$/.test(w) && !/[td]ed$/.test(w) && n > 1) n--;
     return Math.max(1, n);
   }
@@ -1929,9 +1929,16 @@
       rate = sy / (known[k] - known[j]);
     }
     rate = Math.min(7, Math.max(SYNC_MIN_RATE, rate));
+    const voiced = info && info.firstVoicedVt != null && info.firstVoicedVt <= now;
     let t = aeVt - SYNC_HEAR_MS / 1000; // まだ確かめていない単語は、ここより前には始まっていない
     if (k >= 0) t = Math.max(t, known[k] + Math.max(0.12, W[k].syl / rate));
-    const voiced = info && info.firstVoicedVt != null && info.firstVoicedVt <= now;
+    // v3.2.5: モデルがまだ1語も確かめていないうちは、声が出始めた時刻から話す速さで並べる
+    // （モデルは字幕の出だしでしばらく 0語 を返すので、2語目以降がいつも遅れていた）
+    // 効果音などで早く声と判断したあと、間（ま）をおいて話し始めたら、その時刻から並べる
+    else if (voiced) t = info.onsetVt != null && info.onsetVt > info.firstVoicedVt ? info.onsetVt : info.firstVoicedVt;
+    // 最後に声が聞こえた時刻。まだ確かめていない単語は、予想した話し始めより後に声が聞こえるまで出さない
+    // （前の単語のあとの間（ま）で、次の単語が先に白くなるのを防ぐ）
+    const lastVoiced = info && isFinite(info.silentFor) ? now - info.silentFor : -Infinity;
     let n = 0;
     for (let i = 0; i < N; i++) {
       let p;
@@ -1939,8 +1946,7 @@
       else {
         p = t; t += W[i].syl / rate;
         // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
-        // （モデルがまだ1語も確かめていないうちは、最初の単語だけ）
-        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !voiced || (k < 0 && i > firstSpoken))) break;
+        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !voiced || (i > firstSpoken && lastVoiced < p + SYNC_VOICE_AFTER))) break;
       }
       if (p <= now) n = i + 1; else break;
     }
@@ -1972,7 +1978,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 9, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 9, SYNC_STEP_MS = 90, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
