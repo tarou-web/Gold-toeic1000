@@ -45,6 +45,7 @@
       <option value="reveal">話した単語だけ表示する（カラオケ風）</option>
     </select>
     <label style="margin:6px 0 0"><input type="checkbox" id="syncModel"> <span>高精度モード（音声認識モデル）<small>早口でも単語に合わせます。初回だけ約95MBをダウンロードします</small></span></label>
+    <label style="margin:6px 0 0"><input type="checkbox" id="syncGpu"> <span>GPU で動かす（試験）<small>熱を減らすため、モデルを GPU で動かします。初回だけ約190MBをダウンロードします。使えないときは自動で CPU に戻ります。変えたあとは、音声を使い直してください</small></span></label>
     <small id="modelMsg"></small>
     <button id="audioBtn" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#1f4d6b;color:#cfeaff;font-size:13px;cursor:pointer">このタブの音声を使う</button>
     <small style="display:block;margin-top:4px">ショートカット：Mac は ⌥Option+⇧Shift+S、Windows は Alt+Shift+S（変更は chrome://extensions/shortcuts）</small>

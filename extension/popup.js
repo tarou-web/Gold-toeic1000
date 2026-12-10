@@ -1,4 +1,4 @@
-const defaults = { enabled: true, pauseOnHover: true, requireShift: false, arrowNav: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, syncModel: true };
+const defaults = { enabled: true, pauseOnHover: true, requireShift: false, arrowNav: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, syncModel: true, syncGpu: true };
 chrome.storage.sync.get(defaults, (s) => {
   for (const k of Object.keys(defaults)) {
     const el = document.getElementById(k);
@@ -115,7 +115,7 @@ function showModel(st) {
   if (!st) { el.textContent = ""; return; }
   el.textContent = st.state === "downloading" ? `モデルをダウンロード中… ${st.pct || 0}%`
     : st.state === "loading" ? "モデルを準備中…"
-    : st.state === "ready" ? "高精度モード：準備完了"
+    : st.state === "ready" ? "高精度モード：準備完了（" + (st.backend === "webgpu" ? "GPU" : "CPU") + (st.gpuMs ? "・" + st.gpuMs + "ms" : "") + "）" + (st.gpuNote ? " " + st.gpuNote : "")
     : st.state === "error" ? "高精度モードを使えません：" + st.error : "";
 }
 chrome.storage.session.get("modelStatus", (r) => showModel(r.modelStatus));

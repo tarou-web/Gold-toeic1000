@@ -120,33 +120,38 @@ const MODEL_URLS = [
   "https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/main/onnx/model_quantized.onnx",
   "https://huggingface.co/onnx-community/wav2vec2-base-960h-ONNX/resolve/main/onnx/model_quantized.onnx"
 ];
+// v3.3.0: GPU（WebGPU）で動かすための fp16 版（約189MB）。使えないときは上の量子化版（CPU）に自動で戻る
+const GPU_MODEL_URLS = [
+  "https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/main/onnx/model_fp16.onnx"
+];
 const CACHE = "subdict-model-v1";
 let session = null, ort = null, loading = null;
 let status = { state: "idle" };
+let wantGpu = true, backend = "wasm", gpuNote = "", gpuMs = null;
 
 function setStatus(s) {
-  status = { ...s, center: centerOn, at: Date.now() };
+  status = { ...s, backend, gpuNote, gpuMs, center: centerOn, at: Date.now() };
   // offscreen からは chrome.storage を使えないので、background に保存してもらう
   chrome.runtime.sendMessage({ type: "modelStatus", tabId, status }).catch(() => {});
 }
 
-async function fetchModel() {
+async function fetchModel(urls = MODEL_URLS, localName = "model/model_quantized.onnx", approx = 95e6) {
   // テスト用：拡張機能の中に model/ があればそれを使う
   try {
-    const r = await fetch(chrome.runtime.getURL("model/model_quantized.onnx"));
+    const r = await fetch(chrome.runtime.getURL(localName));
     if (r.ok) return new Uint8Array(await r.arrayBuffer());
   } catch {}
   const cache = await caches.open(CACHE);
-  for (const url of MODEL_URLS) {
+  for (const url of urls) {
     const hit = await cache.match(url);
     if (hit) return new Uint8Array(await hit.arrayBuffer());
   }
   let lastErr = null;
-  for (const url of MODEL_URLS) {
+  for (const url of urls) {
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error("HTTP " + res.status);
-      const total = +res.headers.get("content-length") || 95e6;
+      const total = +res.headers.get("content-length") || approx;
       const reader = res.body.getReader();
       const parts = []; let got = 0, lastSent = 0;
       for (;;) {
@@ -164,24 +169,68 @@ async function fetchModel() {
   throw lastErr || new Error("model download failed");
 }
 
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + "が " + ms / 1000 + "秒たっても終わらない")), ms))]);
+
 async function loadModel() {
   if (session) return session;
   if (loading) return loading;
   loading = (async () => {
-    setStatus({ state: "downloading", pct: 0 });
-    const bytes = await fetchModel();
-    setStatus({ state: "loading" });
-    ort = await import("./ort/ort.wasm.min.mjs");
-    ort.env.wasm.wasmPaths = chrome.runtime.getURL("ort/");
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? 2 : 1; // 1スレッドは計算が約2倍かかって遅れが増えた（v3.2.8 で測定）ので、2スレッドのまま
-    ort.env.wasm.proxy = true; // 計算は別スレッドで（音の処理を止めない）
-    session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-    // 1回目の計算は準備に時間がかかるので、無音で一度動かしておく（最初のセリフが遅れないように）
-    try { await runModel(new Float32Array(SR).map(() => (Math.random() - 0.5) * 1e-3)); } catch {}
-    setStatus({ state: "ready", threads: ort.env.wasm.numThreads });
+    if (wantGpu && self.navigator && navigator.gpu) {
+      try { await loadGpu(); return session; }
+      catch (e) {
+        gpuNote = "GPU を使えなかったので CPU に戻した：" + String(e && e.message || e);
+        try { session && session.release && session.release(); } catch {}
+        session = null; ort = null; backend = "wasm"; gpuMs = null;
+      }
+    } else if (wantGpu) gpuNote = "この環境では WebGPU を使えない";
+    await loadWasm();
     return session;
   })();
   try { return await loading; } catch (e) { loading = null; setStatus({ state: "error", error: String(e && e.message || e) }); throw e; }
+}
+
+// GPU（WebGPU）で動かす。fp16 モデル。動かして確かめ、おかしい・遅いときは例外を投げて CPU に戻す
+async function loadGpu() {
+  backend = "webgpu";
+  setStatus({ state: "downloading", pct: 0 });
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error("GPU が見つからない");
+  const bytes = await fetchModel(GPU_MODEL_URLS, "model/model_fp16.onnx", 189e6);
+  setStatus({ state: "loading" });
+  const o = await import("./ort/ort.webgpu.min.mjs");
+  o.env.wasm.wasmPaths = chrome.runtime.getURL("ort/");
+  o.env.wasm.numThreads = 1;
+  o.env.wasm.proxy = false; // WebGPU は別スレッドでは動かせない
+  ort = o;
+  session = await withTimeout(o.InferenceSession.create(bytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all" }), 90000, "モデルの読み込み");
+  // 動作確認：音声に近い 3秒の乱数で動かす（1回目は準備で遅いので捨てる）。結果が正しい数か・1回の時間を測る
+  const noise = () => new Float32Array(SR * 3).map(() => (Math.random() - 0.5) * 0.2);
+  await withTimeout(runModel(noise()), 90000, "GPU の準備");
+  let best = Infinity;
+  for (let i = 0; i < 2; i++) {
+    const r = await runModel(noise());
+    if (!Number.isFinite(r.logp[0]) || !Number.isFinite(r.logp[r.logp.length - 1])) throw new Error("GPU の結果が数になっていない");
+    best = Math.min(best, lastRunMs);
+  }
+  gpuMs = Math.round(best);
+  if (best > 350) throw new Error("GPU が CPU より遅い（3秒の音声で " + gpuMs + "ms）");
+  setStatus({ state: "ready" });
+}
+
+// CPU（WebAssembly）で動かす。量子化モデル（今までの方式）
+async function loadWasm() {
+  backend = "wasm";
+  setStatus({ state: "downloading", pct: 0 });
+  const bytes = await fetchModel();
+  setStatus({ state: "loading" });
+  ort = await import("./ort/ort.wasm.min.mjs");
+  ort.env.wasm.wasmPaths = chrome.runtime.getURL("ort/");
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? 2 : 1; // 1スレッドは計算が約2倍かかって遅れが増えた（v3.2.8 で測定）ので、2スレッドのまま
+  ort.env.wasm.proxy = true; // 計算は別スレッドで（音の処理を止めない）
+  session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  // 1回目の計算は準備に時間がかかるので、無音で一度動かしておく（最初のセリフが遅れないように）
+  try { await runModel(new Float32Array(SR).map(() => (Math.random() - 0.5) * 1e-3)); } catch {}
+  setStatus({ state: "ready", threads: ort.env.wasm.numThreads });
 }
 
 async function runModel(samples) {
@@ -193,6 +242,7 @@ async function runModel(samples) {
   const t0 = performance.now();
   const out = await session.run({ input_values: new ort.Tensor("float32", inp, [1, inp.length]) });
   const lg = out.logits;
+  if (lg.type !== "float32") throw new Error("結果の型が " + lg.type + "（float32 ではない）");
   const [, T, V] = lg.dims;
   lastRunMs = performance.now() - t0;
   return { logp: logSoftmax(lg.data, T, V), T, V };
@@ -266,6 +316,15 @@ async function step(now) {
   chrome.runtime.sendMessage({ type: "align", tabId: c.tabId, cueId: c.id, reachedWords, reachedTok: r.reached, totalTok: c.tokens.length, wordTimes, audioEnd: now, ms: Math.round(lastRunMs) }).catch(() => {});
 }
 
+// GPU を使うかどうか。前と変わったら、読み込み済みのモデルを捨てて、次に読み込み直す
+function applyGpuFlag(v) {
+  const want = v !== false;
+  if (want === wantGpu) return;
+  wantGpu = want;
+  try { session && session.release && session.release(); } catch {}
+  session = null; ort = null; loading = null; backend = "wasm"; gpuNote = ""; gpuMs = null;
+}
+
 function setCue(m, senderTab) {
   const { tokens, wordFirstTok } = wordsToTokens(m.words, VOCAB);
   const commitHist = [];
@@ -278,6 +337,7 @@ function setCue(m, senderTab) {
 chrome.runtime.onMessage.addListener((m, sender, send) => {
   if (!m) return;
   if (m.target === "offscreen") {
+    if (m.type === "start" || m.type === "startExternal") applyGpuFlag(m.useGpu);
     if (m.type === "start") { start(m.streamId, m.tabId).then(() => { if (m.useModel) loadModel().catch(() => {}); send({ ok: true }); }, (e) => { stop(); send({ error: String(e && e.message || e) }); }); return true; }
     if (m.type === "stop") { stop(); send({ ok: true }); }
     if (m.type === "startExternal") { stop(); external = true; tabId = m.tabId; if (m.useModel) loadModel().catch(() => {}); send({ ok: true }); }

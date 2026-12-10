@@ -15,6 +15,11 @@ async function ensureOffscreen() {
   }
 }
 
+// v3.3.0: 音声認識モデルを GPU（WebGPU）で動かすか（popup の設定。初期値は「使う」。使えなければ offscreen.js が自動で CPU に戻る）
+async function gpuFlag() {
+  try { const { syncGpu = true } = await chrome.storage.sync.get({ syncGpu: true }); return syncGpu !== false; } catch { return true; }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "lookup") {
     subdictLookup(msg.word)
@@ -68,7 +73,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "startAudio") {
     (async () => {
       await ensureOffscreen();
-      const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId: msg.streamId, tabId: msg.tabId, useModel: msg.useModel });
+      const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId: msg.streamId, tabId: msg.tabId, useModel: msg.useModel, useGpu: await gpuFlag() });
       if (r && r.error) throw new Error(r.error);
       await chrome.storage.session.set({ audioTab: msg.tabId });
       if (msg.notifyTab) chrome.tabs.sendMessage(msg.tabId, { type: "audioStarted" }).catch(() => {});
@@ -106,7 +111,7 @@ async function startAudioFor(tabId, useModel) {
   let streamId;
   try { streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }); }
   catch (e) { throw new Error("[ID] " + (e && e.message || e)); }
-  const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId, tabId, useModel });
+  const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId, tabId, useModel, useGpu: await gpuFlag() });
   if (r && r.error) throw new Error("[取り込み] " + r.error);
   await chrome.storage.session.set({ audioTab: tabId });
 }
@@ -132,7 +137,7 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (msg && msg.type === "externalAudioStart" && sender.tab) {
     (async () => {
       await ensureOffscreen();
-      await chrome.runtime.sendMessage({ target: "offscreen", type: "startExternal", tabId: sender.tab.id, useModel: msg.useModel });
+      await chrome.runtime.sendMessage({ target: "offscreen", type: "startExternal", tabId: sender.tab.id, useModel: msg.useModel, useGpu: await gpuFlag() });
       await chrome.storage.session.set({ audioTab: sender.tab.id });
       return { ok: true };
     })().then(send, (e) => send({ error: String(e && e.message || e) }));
