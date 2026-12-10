@@ -20,7 +20,10 @@ function stop() {
 
 function heardEpoch(endTime) {
   const ts = ctx.getOutputTimestamp();
-  return performance.timeOrigin + ts.performanceTime + (endTime - ts.contextTime) * 1000 + (ctx.outputLatency || 0) * 1000;
+  // performance.timeOrigin + performance.now() は、Mac がスリープすると止まり、Date.now() とずれていく
+  // （タブを開いたままにしたり、開き直したりすると、字幕の最初が追いつかなくなる原因）。
+  // そこで、いまの Date.now() を基準にして、performance の時計は「差」だけに使う
+  return Date.now() + (ts.performanceTime - performance.now()) + (endTime - ts.contextTime) * 1000 + (ctx.outputLatency || 0) * 1000;
 }
 
 async function start(streamId, t) {
