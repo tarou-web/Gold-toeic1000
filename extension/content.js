@@ -1600,8 +1600,46 @@
   let cur = null; // { id, src, from, words, total, all, done, al }
   let lastInfo = null, cueSeq = 0, modelStatus = null, lastAlign = null;
   const alignHist = [], cueHist = [];
+  // ---- v3.2: ずれた瞬間の記録（Z キー）。診断ログの wordSync.zure に入る ----
+  // 単語ごとに「モデルが聞き取った話し始め（said）」「白くした時刻（shown）」を、字幕が出た時刻からの秒で残す
+  let prevDetail = null;
+  const zureLog = [];
+  function cueDetail(c) {
+    if (!c) return null;
+    const v = sVid();
+    return {
+      text: c.src.replace(/\n/g, " / ").slice(0, 120), sec: v ? +(v.currentTime - c.from).toFixed(2) : null,
+      ct: c.ct ? [+(c.ct.start - c.from).toFixed(2), +(c.ct.end - c.from).toFixed(2)] : null,
+      all: !!c.all, voice: c.voiceRel != null ? c.voiceRel : null,
+      model: c.al ? { words: c.al.reachedWords, tok: c.al.reachedTok + "/" + c.al.totalTok } : (c.sent ? "結果なし" : "使っていない"),
+      words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null }))
+    };
+  }
+  function zureToast() {
+    try {
+      ensureUI(); attachHost();
+      const d = document.createElement("div");
+      d.textContent = "ずれを記録しました（診断ログに入ります）";
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      shadow.appendChild(d);
+      setTimeout(() => { d.style.opacity = "0"; }, 1200);
+      setTimeout(() => d.remove(), 1600);
+    } catch {}
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "z" && e.key !== "Z") return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
+    if (!settings.enabled || !settings.wordSync || settings.wordSync === "off") return;
+    if (window !== window.top && !cur) return; // 字幕がないフレームでは記録しない
+    zureLog.push({ at: new Date().toLocaleTimeString(), now: cueDetail(cur), prev: prevDetail });
+    if (zureLog.length > 10) zureLog.shift();
+    zureToast();
+  }, true);
   const vtOf = (v, epoch) => v.currentTime - ((Date.now() - epoch) / 1000) * (v.playbackRate || 1);
   function endCue() {
+    if (cur) { try { prevDetail = cueDetail(cur); } catch {} }
     if (cur) { cueHist.push({ w: cur.words.length, done: cur.done, al: cur.al ? cur.al.reachedWords : null, ct: !!cur.ct, sec: +((sVid() ? sVid().currentTime : 0) - cur.from).toFixed(1) }); if (cueHist.length > 15) cueHist.shift(); }
     if (cur && cur.sent) { try { chrome.runtime.sendMessage({ type: "alignEnd", cueId: cur.id }).catch(() => {}); } catch {} }
     cur = null;
@@ -1621,7 +1659,7 @@
       } else {
         endCue();
         cur = {
-          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false,
+          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [],
           // 途中から見始めた（シーク直後に出た）字幕は、もう話している途中なので全部出す
           all: Date.now() - lastSeekedAt < 400
         };
@@ -1674,6 +1712,7 @@
       if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); return; }
       if (v.paused) done = cur.done;
     }
+    if (cur.revealAt) for (let i = cur.done; i < done; i++) cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); // 白くした時刻（ずれの記録用）
     cur.done = done;
     const hold = v.paused || document.hidden;
     if (cur.sent && cur.held !== hold) {
@@ -1691,7 +1730,11 @@
         alignHist.push([m.reachedWords, m.ms, Date.now() - m.audioEnd, cur && cur.id === m.cueId ? cur.words.length : -1]); if (alignHist.length > 30) alignHist.shift();
         if (cur && cur.id === m.cueId) {
           // 古い結果で戻らないように
-          if (!cur.al || m.audioEnd >= cur.al.audioEnd) cur.al = { ...m, recvAt: Date.now() };
+          if (!cur.al || m.audioEnd >= cur.al.audioEnd) {
+            // モデルが聞き取れた単語が増えた時刻（止まっているかどうかの判断に使う）
+            if (!cur.al || m.reachedWords > cur.al.reachedWords) cur.alProgAt = Date.now();
+            cur.al = { ...m, recvAt: Date.now() };
+          }
         }
       }
       if (m.type === "modelStatus") modelStatus = m.status;
@@ -1792,6 +1835,10 @@
     if (c.al && Array.isArray(c.al.wordTimes)) c.al.wordTimes.forEach((ep, i) => { if (ep != null && i < N) known[i] = vtOf(v, ep); });
     let k = -1;
     for (let i = 0; i < N; i++) if (known[i] != null) k = i;
+    if (!v.paused) { // ずれの記録用：モデルが聞き取った各単語の話し始め・声が出始めた時刻（字幕が出た時刻から）
+      c.saidRel = known.map((x) => (x == null ? null : +(x - c.from).toFixed(2)));
+      if (info && info.firstVoicedVt != null) c.voiceRel = +(info.firstVoicedVt - c.from).toFixed(2);
+    }
     // 字幕が出ている長さ（字幕データから）。字幕が出た時刻からの相対で使う（時刻のずれに強い）
     const dur = c.ct ? Math.max(0.5, c.ct.end - c.ct.start) : null;
     // 話し終わるのは、だいたい字幕が消える少し前（字幕が出た時刻から数える：時刻のずれに強い）
@@ -1836,6 +1883,16 @@
     }
     let n = 0;
     while (n < N && P[n] <= now) n++;
+    // v3.2: モデルが聞き取りを進めている間は、モデルが確かめた単語より先へ推測で進みすぎない
+    // （BGM や効果音を声と間違えて、話していない単語まで白くなるのを防ぐ）。
+    // モデルの結果は少し前の音声のものなので、そのあと話せる分（音節）だけは先に進めてよい。
+    // モデルが 0.9秒以上進まないとき（聞き取れていない）は、今までどおり推測で進める。
+    if (c.al && n > c.al.reachedWords && Date.now() - (c.alProgAt || 0) < 900) {
+      let budget = Math.max(0, (Date.now() - c.al.audioEnd) / 1000) * (v.playbackRate || 1) * rate + 0.5;
+      let cap = c.al.reachedWords;
+      while (cap < N && budget >= W[cap].syl) { budget -= W[cap].syl; cap++; }
+      n = Math.min(n, cap);
+    }
     // 話者名など（話さない単語）は、次の単語と一緒に
     // 間（ま）で静かなあいだは、モデルが確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.15) n = Math.min(n, Math.max(c.done, k + 1));
@@ -1846,7 +1903,7 @@
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
-      modelStatus, lastAlign, alignHist, cueHist,
+      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog,
       cur: cur ? { words: cur.words.length, done: cur.done, total: cur.total, all: cur.all, al: cur.al ? cur.al.reachedWords : null, ct: cur.ct ? [+(cur.ct.start - cur.from).toFixed(2), +(cur.ct.end - cur.from).toFixed(2)] : null } : null,
       info: lastInfo ? { peaks: lastInfo.peaks, floor: +lastInfo.floor.toFixed(1), thr: +lastInfo.thr.toFixed(1) } : null
     };

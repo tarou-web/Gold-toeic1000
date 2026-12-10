@@ -4,6 +4,7 @@
 import { alignPrefix, greedyReach, wordsToTokens, logSoftmax } from "./align.js";
 
 let ctx = null, stream = null, tabId = null, external = false;
+let centerOn = false; // 左右の共通部分（セリフ）を取り出して使っているか
 
 // ---------------- 音声の取り込み ----------------
 const SR = 16000;
@@ -44,6 +45,24 @@ async function setupGraph(c, src, playback) {
   if (playback) src.connect(c.destination); // 音を聞こえるようにする
   await c.audioWorklet.addModule("vad-worklet.js");
   const mute = c.createGain(); mute.gain.value = 0; mute.connect(c.destination);
+  // v3.2: 左右の共通部分（セリフ）だけを取り出してから、声の大きさとモデル用の音声を作る
+  try {
+    const aa0 = c.createBiquadFilter(); aa0.type = "lowpass"; aa0.frequency.value = 7000; // 16kHz に間引く前の準備（左右それぞれ）
+    const cen = new AudioWorkletNode(c, "subdict-center", { channelCount: 2, channelCountMode: "explicit", channelInterpretation: "speakers" });
+    src.connect(aa0); aa0.connect(cen); cen.connect(mute);
+    cen.port.onmessage = (e) => {
+      if (!ctx) return;
+      const d = e.data;
+      if (d.frames) { chrome.runtime.sendMessage({ type: "vad", tabId, t: heardEpoch(d.endTime), frames: d.frames }).catch(() => {}); return; }
+      const p = d.pcm;
+      for (let i = 0; i < p.length; i++) ring[(ringPos + i) % RING] = p[i];
+      ringPos += p.length;
+      ringEndEpoch = heardEpoch(d.endTime);
+      kick();
+    };
+    centerOn = true;
+    return;
+  } catch (e) { centerOn = false; } // 使えないときは今までのやり方
   // 1) 声の帯域の大きさ
   const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 250;
   const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3500;
@@ -88,7 +107,7 @@ let session = null, ort = null, loading = null;
 let status = { state: "idle" };
 
 function setStatus(s) {
-  status = { ...s, at: Date.now() };
+  status = { ...s, center: centerOn, at: Date.now() };
   // offscreen からは chrome.storage を使えないので、background に保存してもらう
   chrome.runtime.sendMessage({ type: "modelStatus", tabId, status }).catch(() => {});
 }
