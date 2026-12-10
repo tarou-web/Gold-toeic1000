@@ -1708,7 +1708,8 @@
       }
       // 話者名など（話さない単語）は、次の単語と一緒に出す
       while (n > 0 && n < cur.words.length && cur.words[n].syl === 0 && cur.words[n - 1].syl === 0) n++;
-      done = Math.max(cur.done, n); // 一度出した単語は消さない
+      // 一度出した単語は消さない。声に合わせているときは、1語ずつ間をあけて白くする（まとめて白くしない）
+      done = useAudio && !cur.all ? paceReveal(cur, n) : Math.max(cur.done, n);
       if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); return; }
       if (v.paused) done = cur.done;
     }
@@ -1927,6 +1928,7 @@
     rate = Math.min(7, Math.max(SYNC_MIN_RATE, rate));
     let t = aeVt - SYNC_HEAR_MS / 1000; // まだ確かめていない単語は、ここより前には始まっていない
     if (k >= 0) t = Math.max(t, known[k] + Math.max(0.12, W[k].syl / rate));
+    const voiced = info && info.firstVoicedVt != null && info.firstVoicedVt <= now;
     let n = 0;
     for (let i = 0; i < N; i++) {
       let p;
@@ -1934,15 +1936,39 @@
       else {
         p = t; t += W[i].syl / rate;
         // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
-        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !info || info.firstVoicedVt == null || info.firstVoicedVt > now)) break;
+        // （モデルがまだ1語も確かめていないうちは、最初の単語だけ）
+        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !voiced || (k < 0 && i > firstSpoken))) break;
       }
       if (p <= now) n = i + 1; else break;
     }
     // 間（ま）で静かなあいだは、確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
+    // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
+    // 言い切れるぎりぎりの時刻になったら出す（字幕の最後で一気に白くならないように）
+    if (c.ct && voiced) {
+      const endT = c.from + Math.max(0.4, c.ct.end - c.ct.start - 0.25);
+      let after = 0; // その単語から最後までの音節
+      for (let i = N - 1; i >= n; i--) {
+        after += W[i].syl;
+        if (endT - after / SYNC_MAX_RATE <= now) { n = i + 1; break; }
+      }
+    }
     return n;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300; // 記録（Zキー）を再生して、ずれが一番小さくなるように決めた値
+  // 一度に何語も白くしない：前の単語を白くしてから SYNC_STEP_MS たつまでは、次の単語を白くしない
+  // （話さない単語は、次の単語と一緒に）
+  function paceReveal(c, n) {
+    const W = c.words;
+    let d = c.done;
+    if (n <= d) return d;
+    const t = Date.now();
+    if (t - (c.stepAt || 0) < SYNC_STEP_MS) return d;
+    d++;
+    while (d < n && W[d - 1].syl === 0) d++;
+    c.stepAt = t;
+    return d;
+  }
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_MAX_RATE = 7, SYNC_STEP_MS = 90; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
