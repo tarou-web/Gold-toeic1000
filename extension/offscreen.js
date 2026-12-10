@@ -183,16 +183,20 @@ async function runModel(samples) {
 // ---------------- 字幕ごとのアラインメント ----------------
 // cue: { id, tabId, words, tokens, wordFirstTok, startEpoch, commit: {tok, epoch} }
 let cue = null, busy = false, lastRunMs = 0;
-const MAX_WIN = 3000; // 一度にモデルに入れる長さ（ミリ秒）
+const MAX_WIN = 2200; // 一度にモデルに入れる長さ（ミリ秒）。v3.2.6: 3秒 → 2.2秒（1回の計算を軽く。確定は1秒前までなので足りる）
 const FRAME_MS = 20;  // wav2vec2 の1フレーム
 
 function kick() {
   if (busy || !cue || !session || cue.hold || cue.finished) return;
   const now = Math.min(Date.now(), ringEndEpoch);
   // 発熱を抑えるため、モデルを動かすのは 0.25秒に1回まで（v3.2.1: 0.35秒 → 0.25秒。結果が届くまでの遅れを減らす）
-  if (now - (cue.lastEnd || 0) < 250) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 260 - (now - (cue.lastEnd || 0))); return; }
+  // v3.2.6: さらに、前の計算が終わってから「その計算にかかった時間の 0.7倍」は休む
+  // （長い字幕で計算が 0.25秒を超えると、休みなく動き続けてパソコンが熱くなっていた。動いている割合を約6割までに）
+  const wait = Math.max(250 - (now - (cue.lastEnd || 0)), (cue.doneAt || 0) + lastRunMs * 0.7 - Date.now());
+  if (wait > 0) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, wait + 10); return; }
   busy = true;
-  step(now).catch((e) => setStatus({ state: "error", error: String(e && e.message || e) })).finally(() => { busy = false; });
+  const c0 = cue;
+  step(now).catch((e) => setStatus({ state: "error", error: String(e && e.message || e) })).finally(() => { busy = false; c0.doneAt = Date.now(); });
 }
 
 async function step(now) {
