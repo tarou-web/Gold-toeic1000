@@ -857,14 +857,16 @@ body.cardbig .flip{flex:1 1 auto;height:auto!important;min-height:0!important}
 /* the home screens (カード / 4択 / 復習 / テスト) are exactly one screen tall: the page itself never scrolls; only a long part inside (解説, 結果) scrolls on its own. 一覧 is not locked. */
 html:has(body.hlock:not(.cardbig):not(.testing)){overflow:hidden;overscroll-behavior:none}
 body.hlock:not(.cardbig):not(.testing) .wrap{height:calc(100dvh - env(safe-area-inset-top,0px));min-height:0;box-sizing:border-box;overflow:hidden;padding-top:4px}
-body.hlock:not(.cardbig):not(.testing):not(.sheet-open) .wrap{padding-bottom:calc(var(--bnavh,72px) + 12px)!important}
+body.hlock:not(.cardbig):not(.testing):not(.sheet-open) .wrap{padding-bottom:calc(var(--bnavh,72px) + 8px)!important}
+/* the empty controls block sits after the view and would add one more row gap under the buttons */
+body.hlock:not(.cardbig):not(.testing) .controls.ctl2{margin-top:-16px}
 body.hlock:not(.cardbig):not(.testing).qmode.qactive:not(.sheet-open) .wrap{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))!important}
 body.hlock:not(.cardbig):not(.testing) #v-card:not([hidden]),body.hlock:not(.cardbig):not(.testing) #v-mc:not([hidden]),body.hlock:not(.cardbig):not(.testing) #v-quiz:not([hidden]),body.hlock:not(.cardbig):not(.testing) #v-test:not([hidden]){flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px 8px}
 body.hlock:not(.cardbig):not(.testing) #v-card:not([hidden]){display:flex;flex-direction:column}
 body.hlock:not(.cardbig):not(.testing) #v-card>div{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
 body.hlock:not(.cardbig):not(.testing) .scene{flex:1 1 auto;min-height:0;display:flex}
 body.hlock:not(.cardbig):not(.testing) .flip{flex:1 1 auto;height:auto!important;min-height:0!important}
-@media (max-height:720px){body.hlock:not(.cardbig):not(.testing) .wrap{gap:8px}body.hlock:not(.cardbig):not(.testing) .gzone{gap:8px}body.hlock:not(.cardbig):not(.testing) .qgoal{display:none}body.hlock:not(.cardbig):not(.testing) #v-mc .opt{padding-top:12px;padding-bottom:12px}}
+@media (max-height:720px){body.hlock:not(.cardbig):not(.testing) .wrap{gap:8px}body.hlock:not(.cardbig):not(.testing) .controls.ctl2{margin-top:-8px}body.hlock:not(.cardbig):not(.testing) .gzone{gap:8px}body.hlock:not(.cardbig):not(.testing) .qgoal{display:none}body.hlock:not(.cardbig):not(.testing) #v-mc .opt{padding-top:12px;padding-bottom:12px}}
 .dk-row .imgb{color:var(--accent-ink);padding:0;overflow:hidden;display:grid;place-items:center}
 .dk-row .imgb img{width:100%;height:100%;object-fit:cover;display:block}
 .dk-row .imgb svg{width:20px;height:20px}
