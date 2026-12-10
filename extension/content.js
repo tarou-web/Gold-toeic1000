@@ -1640,6 +1640,16 @@
     if (zureLog.length > 10) zureLog.shift();
     zureToast();
   }, true);
+  // v3.2.6: タブから離れたら（見えなくなったら）すぐにモデルを休ませる。
+  // 見えないあいだは表示の処理（syncTick）が止まるので、ここで知らせる。戻ったら syncTick が再開を知らせる
+  document.addEventListener("visibilitychange", () => {
+    if (!cur || !cur.sent) return;
+    const v = sVid();
+    const hold = document.hidden || !!(v && v.paused);
+    if (cur.held === hold) return;
+    cur.held = hold;
+    try { chrome.runtime.sendMessage({ type: "alignHold", cueId: cur.id, hold }).catch(() => {}); } catch {}
+  });
   const vtOf = (v, epoch) => v.currentTime - ((Date.now() - epoch) / 1000) * (v.playbackRate || 1);
   function endCue() {
     if (cur) { try { prevDetail = cueDetail(cur); } catch {} }

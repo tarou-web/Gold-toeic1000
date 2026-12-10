@@ -96,6 +96,24 @@ function audioBetween(a, b) {
   return { data: out, startEpoch: b - (out.length / SR) * 1000 };
 }
 
+// 聞こえる時刻 a〜b に声（らしい音）があるか。直近4秒の静かな部分（下から15%）より 6dB 以上大きい 10ミリ秒があれば「ある」。
+// 迷ったら「ある」にする（休ませすぎて精度が落ちないように）
+function voicedSince(a, b) {
+  const all = audioBetween(b - 4000, b);
+  if (!all || all.data.length < SR * 0.5) return true;
+  const F = SR / 100, n = Math.floor(all.data.length / F), db = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let e = 0;
+    for (let k = i * F; k < (i + 1) * F; k++) { const x = all.data[k] || 0; e += x * x; } // 取り込み直後でまだ音がない部分は 0
+    db[i] = 10 * Math.log10(e / F + 1e-12);
+  }
+  const sorted = Array.from(db).sort((x, y) => x - y);
+  const thr = Math.max(sorted[Math.floor(n * 0.15)] + 6, -70);
+  const from = Math.max(0, Math.floor(((a - all.startEpoch) / 1000) * 100));
+  for (let i = from; i < n; i++) if (db[i] > thr) return true;
+  return false;
+}
+
 // ---------------- 音声認識モデル ----------------
 const VOCAB = { "<pad>": 0, "<s>": 1, "</s>": 2, "<unk>": 3, "|": 4, E: 5, T: 6, A: 7, O: 8, N: 9, I: 10, H: 11, S: 12, R: 13, D: 14, L: 15, U: 16, M: 17, W: 18, C: 19, F: 20, G: 21, Y: 22, P: 23, B: 24, V: 25, K: 26, "'": 27, X: 28, J: 29, Q: 30, Z: 31 };
 const MODEL_URLS = [
@@ -183,20 +201,24 @@ async function runModel(samples) {
 // ---------------- 字幕ごとのアラインメント ----------------
 // cue: { id, tabId, words, tokens, wordFirstTok, startEpoch, commit: {tok, epoch} }
 let cue = null, busy = false, lastRunMs = 0;
-const MAX_WIN = 2200; // 一度にモデルに入れる長さ（ミリ秒）。v3.2.6: 3秒 → 2.2秒（1回の計算を軽く。確定は1秒前までなので足りる）
+const MAX_WIN = 3000; // 一度にモデルに入れる長さ（ミリ秒）
 const FRAME_MS = 20;  // wav2vec2 の1フレーム
 
 function kick() {
   if (busy || !cue || !session || cue.hold || cue.finished) return;
   const now = Math.min(Date.now(), ringEndEpoch);
   // 発熱を抑えるため、モデルを動かすのは 0.25秒に1回まで（v3.2.1: 0.35秒 → 0.25秒。結果が届くまでの遅れを減らす）
-  // v3.2.6: さらに、前の計算が終わってから「その計算にかかった時間の 0.7倍」は休む
-  // （長い字幕で計算が 0.25秒を超えると、休みなく動き続けてパソコンが熱くなっていた。動いている割合を約6割までに）
-  const wait = Math.max(250 - (now - (cue.lastEnd || 0)), (cue.doneAt || 0) + lastRunMs * 0.7 - Date.now());
-  if (wait > 0) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, wait + 10); return; }
+  if (now - (cue.lastEnd || 0) < 250) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 260 - (now - (cue.lastEnd || 0))); return; }
+  // v3.2.6: 声がしないあいだはモデルを休ませる（字幕が残っているだけの時間・セリフの間（ま）・止めている間）。
+  // 声が止まってからも 0.4秒ぶんは今までどおり動かす（話し終わりの単語をモデルが確かめるのに使う）
+  if (cue.lastEnd) {
+    const rest = () => { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 110); };
+    if (Date.now() - (cue.vcAt || 0) < 100) { rest(); return; } // 声の確認は 0.1秒に1回まで（音声が届くたびに呼ばれるため）
+    cue.vcAt = Date.now();
+    if (!voicedSince(cue.lastEnd - 400, now)) { rest(); return; }
+  }
   busy = true;
-  const c0 = cue;
-  step(now).catch((e) => setStatus({ state: "error", error: String(e && e.message || e) })).finally(() => { busy = false; c0.doneAt = Date.now(); });
+  step(now).catch((e) => setStatus({ state: "error", error: String(e && e.message || e) })).finally(() => { busy = false; });
 }
 
 async function step(now) {
