@@ -1769,6 +1769,7 @@
       if (v.paused) done = cur.done;
     }
     if (cur.revealAt) for (let i = cur.done; i < done; i++) { cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); if (cur.revealT) cur.revealT[i] = performance.now(); } // 白くした時刻（ずれの記録用・段階表示用）
+    cur.done = done;
     const hold = v.paused || document.hidden;
     if (cur.sent && cur.held !== hold) {
       cur.held = hold;
