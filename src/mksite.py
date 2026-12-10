@@ -45,6 +45,8 @@ if('serviceWorker' in navigator){{
   // when a newer version takes over, reload once so the update shows immediately
   navigator.serviceWorker.addEventListener('controllerchange',()=>{{if(had&&!reloaded){{reloaded=true;location.reload()}}}});
   window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{{updateViaCache:'none'}}).then(r=>r.update()).catch(()=>{{}}));
+  // coming back to the app: look for a newer version too (it reloads itself once it takes over)
+  document.addEventListener('visibilitychange',()=>{{if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{{}})}});
 }}
 </script>
 </body>

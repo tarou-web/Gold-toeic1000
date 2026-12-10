@@ -3948,7 +3948,12 @@ async function pullInbox(){
       const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); dk.cards.push(c); n++}
     if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id){selectDeck(dk.id,true);header();refresh(false)}
       if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib();
-      toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`)}
+      const say=()=>toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`);
+      // アプリを開いている最中に届いたら、起動画面を流してから知らせる
+      const sp=$('splash');
+      if(!document.hidden&&window.meemorySplash&&sp&&sp.hidden){addEventListener('meemory:ready',say,{once:true});try{if(typeof goHome==='function')goHome()}catch(e){}window.meemorySplash()}
+      else if(sp&&!sp.hidden)addEventListener('meemory:ready',say,{once:true});
+      else say()}
     // remove only what was read (words the extension adds meanwhile stay for next time)
     const del={}; keys.forEach(k=>del[k]=null);
     await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`,{method:'PATCH',body:JSON.stringify(del),headers:{'Content-Type':'application/json'}});
@@ -3967,7 +3972,7 @@ async function acctAfterLogin(isNew){
   if(has&&(cloud.updatedAt||0)>(S.updatedAt||0)){applyCloud(cloud);if(cloud.syncKey&&!S.syncKey)S.syncKey=cloud.syncKey;acMsg('アカウントの記録を読み込みました。')}
   else{await acctPush();acMsg(has?'この端末の記録のほうが新しいので、アカウントに保存しました。':'この端末の記録をアカウントに保存しました。')}
   S.syncedAt=Date.now(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} syncStatus();
-  pullInbox();
+  pullInbox(); try{inboxWatch()}catch(e){}
 }
 async function acctAuth(kind,email,password){
   const d=await authCall(kind==='up'?'accounts:signUp':'accounts:signInWithPassword',{email,password,returnSecureToken:true});
@@ -7274,8 +7279,22 @@ async function resumeSync(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSync()});
 addEventListener('pageshow',e=>{if(e.persisted)resumeSync()});
 addEventListener('focus',()=>resumeSync());
-// 開いたままのときも、30秒ごとに拡張機能からの単語を確かめる
-setInterval(()=>{if(!document.hidden)pullInbox()},30000);
+// 開いているあいだは、受け取り箱を見張って、単語が届いたらすぐ取り込む（Firebase の REST ストリーミング）
+var inboxES=null, inboxESAt=0;
+async function inboxWatch(){
+  if(!AU||!FB_ON||document.hidden||window.__meemoryWiped||!window.EventSource)return;
+  if(inboxES&&inboxES.readyState!==2&&Date.now()-inboxESAt<45*60*1000)return; // 1時間でログインの鍵が切れるので、45分ごとにつなぎ直す
+  try{inboxES&&inboxES.close()}catch(e){}
+  const t=await auToken(); if(!t)return;
+  inboxES=new EventSource(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); inboxESAt=Date.now();
+  const onData=e=>{try{const d=JSON.parse(e.data);const v=d&&d.data;if(v&&typeof v==='object'&&Object.values(v).some(x=>x&&(x.en||typeof x==='object')))pullInbox()}catch(err){}};
+  inboxES.addEventListener('put',onData); inboxES.addEventListener('patch',onData);
+  const again=()=>{try{inboxES.close()}catch(e){}inboxES=null;setTimeout(inboxWatch,5000)};
+  inboxES.addEventListener('auth_revoked',again); inboxES.addEventListener('cancel',again); inboxES.onerror=()=>{if(inboxES&&inboxES.readyState===2)again()};
+}
+setTimeout(inboxWatch,2500);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){try{inboxES&&inboxES.close()}catch(e){}inboxES=null}else inboxWatch()});
+setInterval(()=>{if(!document.hidden){inboxWatch();pullInbox()}},60000);
 
 (function(){const s=document.getElementById('splash');if(!s)return;
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7314,6 +7333,7 @@ setInterval(()=>{if(!document.hidden)pullInbox()},30000);
     await tw(560,t=>s.style.setProperty('--r',(t*R)+'px'),easeIn); if(me!==run)return;
     s.hidden=true; dispatchEvent(new Event('meemory:ready'));
   }
+  window.meemorySplash=play;
   play();
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='hidden'){leftAt=Date.now();return}
