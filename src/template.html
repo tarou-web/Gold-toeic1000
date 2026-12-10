@@ -3946,7 +3946,8 @@ async function pullInbox(){
     for(const k of keys){const w=box[k]; const en=String(w.en||'').trim(), jp=String(w.jp||'').trim();
       if(!en||!jp||have.has(normEn(en)))continue; have.add(normEn(en));
       const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); dk.cards.push(c); n++}
-    if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id)selectDeck(dk.id,true);
+    if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id){selectDeck(dk.id,true);header();refresh(false)}
+      if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib();
       toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`)}
     // remove only what was read (words the extension adds meanwhile stay for next time)
     const del={}; keys.forEach(k=>del[k]=null);
@@ -7262,7 +7263,19 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='1')mark(false); else if(e.key==='2')mark(true);
 });
 header(); setTab(tab); initSync(); initAcct();
-setTimeout(pullInbox,1500); document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullInbox()});
+setTimeout(pullInbox,1500);
+// アプリに戻ってきたとき：ほかの端末（パソコンなど）で増えた記録を読み込み、拡張機能から届いた単語も取り込んで、画面を新しくする
+var resumeAt=0;
+async function resumeSync(){
+  if(document.hidden||!AU||window.__meemoryWiped||Date.now()-resumeAt<5000)return; resumeAt=Date.now();
+  try{const c=await acctPull(); if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){applyCloud(c);renderDeckBar();if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib()}}catch(e){}
+  pullInbox();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSync()});
+addEventListener('pageshow',e=>{if(e.persisted)resumeSync()});
+addEventListener('focus',()=>resumeSync());
+// 開いたままのときも、30秒ごとに拡張機能からの単語を確かめる
+setInterval(()=>{if(!document.hidden)pullInbox()},30000);
 
 (function(){const s=document.getElementById('splash');if(!s)return;
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
