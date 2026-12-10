@@ -258,7 +258,9 @@ function kick() {
   if (busy || !cue || !session || cue.hold || cue.finished) return;
   const now = Math.min(Date.now(), ringEndEpoch);
   // 発熱を抑えるため、モデルを動かすのは 0.25秒に1回まで（v3.2.1: 0.35秒 → 0.25秒。結果が届くまでの遅れを減らす）
-  if (now - (cue.lastEnd || 0) < 250) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 260 - (now - (cue.lastEnd || 0))); return; }
+  // v3.4.0: GPU のときは計算が約40msなので、間隔を 0.12秒に縮める（結果の遅れを減らす）。CPU のときは今までどおり 0.25秒
+  const GAP = backend === "webgpu" ? 120 : 250;
+  if (now - (cue.lastEnd || 0) < GAP) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, GAP + 10 - (now - (cue.lastEnd || 0))); return; }
   // v3.2.6: 声がしないあいだはモデルを休ませる（字幕が残っているだけの時間・セリフの間（ま）・止めている間）。
   // 声が止まってからも 0.4秒ぶんは今までどおり動かす（話し終わりの単語をモデルが確かめるのに使う）
   if (cue.lastEnd) {
