@@ -1844,6 +1844,12 @@
     // 話し終わるのは、だいたい字幕が消える少し前（字幕が出た時刻から数える：時刻のずれに強い）
     const endT = dur ? c.from + Math.max(0.4, dur - 0.25) : null;
     if (dur && now >= c.from + dur - 0.1) return N;
+    // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
+    // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
+    if (c.sent && settings.syncModel !== false) {
+      const stalled = c.al && Date.now() - (c.alProgAt || 0) > 1200 && info && info.voicedNow;
+      if (!stalled && (c.al || now - c.from < 1.0)) return planModel(c, v, now, info, known, k);
+    }
     // 残りの単語の速さ（1秒あたりの音節）
     let remSyl = 0;
     for (let i = k + 1; i < N; i++) remSyl += W[i].syl;
@@ -1900,6 +1906,43 @@
     if (endT == null && info && info.everVoiced && info.silentFor > 0.6) n = N;
     return n;
   }
+  // モデルの結果を軸にして、いくつの単語を白くするかを決める
+  //  ・モデルが「話し始めた」と確かめた単語は、その時刻で白くする
+  //  ・まだ確かめていない単語は、モデルが聞き終わった位置（少し前の音声）より前には話していないはずなので、
+  //    そこから話す速さで先回りして予想する（モデルの結果が届くまでの遅れを埋める）
+  //  ・モデルの最初の結果が来るまでは、声が出始めたら最初の単語だけ白くする（先走らないように）
+  function planModel(c, v, now, info, known, k) {
+    const W = c.words, N = W.length;
+    const firstSpoken = W.findIndex((w) => w.syl > 0);
+    if (!c.al) return info && info.firstVoicedVt != null && info.firstVoicedVt <= now ? firstSpoken + 1 : 0;
+    const aeVt = vtOf(v, c.al.audioEnd); // モデルが聞き終わった位置（動画の時刻）
+    // 話す速さ：直近の確かめた単語から（間（ま）が入ると遅く出るので、ふつうの速さより遅くしない）
+    let rate = 4.5;
+    let j = k;
+    for (let i = k - 1; i >= 0 && k - i <= 3; i--) if (known[i] != null) j = i;
+    if (j >= 0 && j < k && known[k] - known[j] > 0.15) {
+      let sy = 0; for (let i = j; i < k; i++) sy += W[i].syl;
+      rate = sy / (known[k] - known[j]);
+    }
+    rate = Math.min(7, Math.max(SYNC_MIN_RATE, rate));
+    let t = aeVt - SYNC_HEAR_MS / 1000; // まだ確かめていない単語は、ここより前には始まっていない
+    if (k >= 0) t = Math.max(t, known[k] + Math.max(0.12, W[k].syl / rate));
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      let p;
+      if (i <= k) p = known[i] != null ? known[i] : -Infinity;
+      else {
+        p = t; t += W[i].syl / rate;
+        // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
+        if (W[i].syl && (p > aeVt + SYNC_LEAD_MS / 1000 || !info || info.firstVoicedVt == null || info.firstVoicedVt > now)) break;
+      }
+      if (p <= now) n = i + 1; else break;
+    }
+    // 間（ま）で静かなあいだは、確かめた単語より先には進めない
+    if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
+    return n;
+  }
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300; // 記録（Zキー）を再生して、ずれが一番小さくなるように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,

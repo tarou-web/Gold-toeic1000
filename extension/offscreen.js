@@ -189,8 +189,8 @@ const FRAME_MS = 20;  // wav2vec2 の1フレーム
 function kick() {
   if (busy || !cue || !session || cue.hold || cue.finished) return;
   const now = Math.min(Date.now(), ringEndEpoch);
-  // 発熱を抑えるため、モデルを動かすのは 0.35秒に1回まで
-  if (now - (cue.lastEnd || 0) < 350) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 360 - (now - (cue.lastEnd || 0))); return; }
+  // 発熱を抑えるため、モデルを動かすのは 0.25秒に1回まで（v3.2.1: 0.35秒 → 0.25秒。結果が届くまでの遅れを減らす）
+  if (now - (cue.lastEnd || 0) < 250) { if (!cue.timer) cue.timer = setTimeout(() => { cue && (cue.timer = 0); kick(); }, 260 - (now - (cue.lastEnd || 0))); return; }
   busy = true;
   step(now).catch((e) => setStatus({ state: "error", error: String(e && e.message || e) })).finally(() => { busy = false; });
 }
