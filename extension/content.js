@@ -2036,6 +2036,24 @@
     }
     return best * 0.01;
   }
+  // v3.9.0: 動画の時刻 a〜b に重なる声らしさ（Silero VAD）の一番大きい値。VAD の結果が届いていない（動いていない）ときは null
+  // 動いていても、はっきりした声（thr より SYNC_VAD_LOUD dB 大きい音）が直前 SYNC_VAD_TRUST 秒に SYNC_VAD_LOUD_N 回以上あるのに、
+  // 一度も声らしいと判断していないときは、うまく動いていない（実際の記録では、取り込みを始めた直後の数秒、声らしさが 0 のままだった）として使わない
+  function vadMax(a, b, thr) {
+    if (!vpEnv.length || vpEnv[vpEnv.length - 1].vt < b - SYNC_VAD_STALE) return null;
+    let loud = 0, heard = false;
+    for (let i = vpEnv.length - 1; i >= 0 && vpEnv[i].vt > b - SYNC_VAD_TRUST; i--) {
+      const e = vpEnv[i];
+      if (e.p >= SYNC_VAD_TH) { heard = true; break; }
+      let mx = -Infinity;
+      for (let j = env.length - 1; j >= 0 && env[j].vt > e.vt - 0.032; j--) if (env[j].vt <= e.vt) mx = Math.max(mx, env[j].db);
+      if (mx > thr + SYNC_VAD_LOUD) loud++;
+    }
+    if (!heard && loud >= SYNC_VAD_LOUD_N) return null;
+    let m = 0;
+    for (let i = vpEnv.length - 1; i >= 0 && vpEnv[i].vt > a; i--) if (vpEnv[i].vt - 0.032 <= b) m = Math.max(m, vpEnv[i].p);
+    return m;
+  }
   function planModel(c, v, now, info, known, k) {
     const W = c.words, N = W.length;
     const firstSpoken = W.findIndex((w) => w.syl > 0);
@@ -2043,6 +2061,11 @@
     for (let i = 0; i < N; i++) if (known[i] != null && known[i] < c.from - 0.1) known[i] = null;
     k = -1; for (let i = 0; i < N; i++) if (known[i] != null) k = i;
     if (!c.al) return info && info.sustainedVt != null && info.sustainedVt <= now ? firstSpoken + 1 : 0;
+    // v3.9.0: 直前 SYNC_VAD_WIN 秒に、声らしさが SYNC_VAD_TH 以上の音がなければ、モデルがまだ確かめていない単語は出さない
+    // （息・物音を声と間違えて先に白くしない）。VAD が動いていないときは今までどおり。最初の単語（モデルの結果が来る前）には使わない
+    // （60字幕・237語の再現で、使っても成績は同じで、最初の単語が少し遅れるだけだった）
+    const vm = info ? vadMax(now - SYNC_VAD_WIN, now, info.thr) : null;
+    const vadOk = vm == null || vm >= SYNC_VAD_TH;
     const aeVt = vtOf(v, c.al.audioEnd); // モデルが聞き終わった位置（動画の時刻）
     // 話す速さ：直近の確かめた単語から（間（ま）が入ると遅く出るので、ふつうの速さより遅くしない）
     let rate = 4.5;
@@ -2092,6 +2115,7 @@
         // v3.7.1: モデルが確かめた単語のあとは、話す速さからの時刻の予想を使わず、次の単語の最初の音節が立ち上がった瞬間に出す
         // （使った人の案：次に来る単語は分かっているので、喋る音が出た瞬間に出す）。間の単語の音節はすべて数える（SYNC_ONSET_RATIO）。
         // 59字幕・162語の再現で、ずれの中央値 0.18→0.15秒、±0.15秒以内 68→79、0.25秒以上遅い 27→19（0.15秒以上早い 40→44）
+        if (W[i].syl && !vadOk) break;
         if (W[i].syl && k >= 0 && i > k) {
           if (!voiced) break;
           let sum = 0;
@@ -2158,7 +2182,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_ONSET_RATIO = 1.0, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_ONSET_RATIO = 1.0, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1, SYNC_VAD_TH = 0.5, SYNC_VAD_WIN = 0.15, SYNC_VAD_STALE = 0.5, SYNC_VAD_TRUST = 1.5, SYNC_VAD_LOUD = 20, SYNC_VAD_LOUD_N = 10; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,

@@ -31,17 +31,23 @@ def make_sim(src, dst):
     parts = [grab("  let lastFloor = (() =>", "  // ---- 表示（CSS Custom Highlight"),
              grab("  function planReveal(", "  const SYNC_MIN_RATE"),
              re.search(r"  const SYNC_MIN_RATE = [^;]*;", src).group(0)]
+    # 試しに値を変える：SIM_SET="SYNC_VAD_TH=0.3,SYNC_VAD_WIN=0.15"
+    for kv in filter(None, os.environ.get("SIM_SET", "").split(",")):
+        name, val = kv.split("=")
+        parts[-1] = re.sub(rf"\b{name} = [^,;]*", f"{name} = {val}", parts[-1])
     open(dst, "w").write("""let NOW=0; Date.now=()=>NOW*1000; const ss={getItem(){return null},setItem(){}};
-const env=[]; const settings={syncModel:true}; const vtOf=(v,ep)=>ep;
+const env=[]; const vpEnv=[]; const VP_LAG=""" + os.environ.get("VP_LAG", "0.05") + """; const settings={syncModel:true}; const vtOf=(v,ep)=>ep;
 """ + "\n".join(parts).replace("sessionStorage", "ss") + """
 module.exports=function sim(cue){
   const r=cue.replay, frames=r.db.map((db,i)=>({vt:+(r.t0+i*0.01).toFixed(2),db}));
-  env.length=0; let fi=0;
+  env.length=0; vpEnv.length=0; let fi=0, vi=0; const vp=r.vp||[];
   const c={from:0,words:cue.words.map(w=>({syl:w.syl})),sent:true,al:null,done:0,ct:cue.ct?{start:cue.ct[0],end:cue.ct[1]}:null};
   const shown=[]; let mi=0;
   for(let t=0;t<=cue.sec+0.001;t+=1/30){
     NOW=t;
     while(fi<frames.length&&frames[fi].vt<=t) env.push(frames[fi++]);
+    // 声らしさ（VAD）は、そのまとまりが終わってから VP_LAG 秒たって届く（0.1秒ごとの音をまとめて調べるため）
+    while(vi<vp.length&&vp[vi][0]+VP_LAG<=t){ vpEnv.push({vt:vp[vi][0],p:vp[vi][1]}); vi++; }
     while(mi<r.model.length&&r.model[mi].r<=t){ const m=r.model[mi++]; if(!m.w) continue; const rw=m.w.findIndex(x=>x==null); const reached=rw<0?m.w.length:rw;
       if(!c.al||reached>c.al.reachedWords) c.alProgAt=Date.now();
       c.alPrev=c.al; c.al={audioEnd:m.ae,wordTimes:m.w,reachedWords:reached,recvAt:Date.now()}; }
@@ -87,7 +93,7 @@ def main():
         for ci, c in enumerate(cues):
             print(c["text"])
             for wi, w in enumerate(c["words"]):
-                print("   ", w["w"], "声", w.get("said"), " ".join(f"{rev}:{results[rev][ci][wi]}" for rev in revs))
+                print("   ", w["w"], "声", w.get("said"), " ".join(f"{rev}:{results[rev][ci][wi] if wi < len(results[rev][ci]) else None}" for rev in revs))
 
 if __name__ == "__main__":
     main()

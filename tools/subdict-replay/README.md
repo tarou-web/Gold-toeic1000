@@ -7,6 +7,8 @@ content.js の白くする処理（planReveal・planModel・paceReveal・analyze
 python3 -I tools/subdict-replay/compare.py 記録.txt                # 記録の実際 と 作業中の content.js
 python3 -I tools/subdict-replay/compare.py 記録.txt HEAD~1 "(作業中)"  # 前のコミットと作業中
 REPLAY_OPTS=-v python3 -I tools/subdict-replay/compare.py 記録.txt   # 単語ごとに表示
+VP_LAG=0.03 python3 -I tools/subdict-replay/compare.py 記録.txt   # 声らしさ（VAD）が届くまでの遅れ（秒。既定0.05）
+SIM_SET="SYNC_VAD_TH=0.3,SYNC_VAD_WIN=0.2" python3 -I tools/subdict-replay/compare.py 記録.txt "(作業中)"   # 作業中の値を試しに変える
 ```
 
 - 「声」は said（モデルが最後に聞き取った話し始め）。said がない単語・said がマイナス（字幕が出る前の音に当てた＝前のせりふと取り違えた可能性が高い）の単語は数えない
