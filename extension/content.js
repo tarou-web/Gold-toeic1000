@@ -2072,6 +2072,16 @@
       else {
         p = t; t += W[i].syl / rate;
         // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
+        // v3.7.1: モデルが確かめた単語のあとは、話す速さからの時刻の予想を使わず、次の単語の最初の音節が立ち上がった瞬間に出す
+        // （使った人の案：次に来る単語は分かっているので、喋る音が出た瞬間に出す）。間の単語の音節はすべて数える（SYNC_ONSET_RATIO）。
+        // 59字幕・162語の再現で、ずれの中央値 0.18→0.15秒、±0.15秒以内 68→79、0.25秒以上遅い 27→19（0.15秒以上早い 40→44）
+        if (W[i].syl && k >= 0 && i > k) {
+          if (!voiced) break;
+          let sum = 0;
+          for (let j = k; j < i; j++) sum += W[j].syl;
+          if (pk < Math.round((sum - 1) * SYNC_ONSET_RATIO) + 1) break;
+          n = i + 1; continue;
+        }
         if (W[i].syl && (p > aeVt + leadMs / 1000 || !voiced || (i > firstSpoken && lastVoiced < p + SYNC_VOICE_AFTER))) break;
         // v3.6.2: モデルが確かめた最後の単語（k）のあと、この単語の最初の音節が立ち上がるまで出さない
         // （前の単語の声がまだ続いているあいだに次の単語を先回りで白くしていた。We will not … help の help が2秒早かった）
@@ -2131,7 +2141,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_ONSET_RATIO = 1.0, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
