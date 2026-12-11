@@ -110,7 +110,19 @@ async function startAudioFor(tabId, useModel) {
   await ensureOffscreen();
   let streamId;
   try { streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }); }
-  catch (e) { throw new Error("[ID] " + (e && e.message || e)); }
+  catch (e) {
+    // v3.8.1: 前の取り込みが残っている（Cannot capture a tab with an active stream）ときは、止めてからもう一度（ポップアップから始めるときと同じ）
+    try { await chrome.runtime.sendMessage({ target: "offscreen", type: "stop" }); } catch {}
+    try { await chrome.offscreen.closeDocument(); } catch {}
+    await chrome.storage.session.remove("audioTab");
+    await new Promise((r) => setTimeout(r, 400));
+    await ensureOffscreen();
+    try { streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }); }
+    catch (e2) {
+      const m = String(e2 && e2.message || e2);
+      throw new Error("[ID] " + m + (/active stream/i.test(m) ? "（前の取り込みが残っています。このタブを閉じて Disney+ を開き直してから、もう一度押してください）" : ""));
+    }
+  }
   const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId, tabId, useModel, useGpu: await gpuFlag() });
   if (r && r.error) throw new Error("[取り込み] " + r.error);
   await chrome.storage.session.set({ audioTab: tabId });
