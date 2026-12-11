@@ -1518,7 +1518,7 @@
       for (let k = Math.max(0, i - 1); k <= Math.min(seg.length - 1, i + 1); k++) { s += seg[k].db; n++; }
       return s / n;
     });
-    let peaks = 0, lastPeak = -1, everVoiced = false, lastVoicedVt = -1, firstVoicedVt = null, onsetVt = null, quiet = 99, run = 0, onsetGap = 0, sustainedVt = null, runStart = null, runGap = false;
+    let peaks = 0, lastPeak = -1, everVoiced = false, lastVoicedVt = -1, firstVoicedVt = null, onsetVt = null, quiet = 99, run = 0, onsetGap = 0, lastGap = 0, lastLen = 0, sustainedVt = null, runStart = null, runGap = false;
     for (let i = 0; i < sm.length; i++) {
       if (sm[i] > thr) {
         // v3.5.2: 声のかたまりの始まり。直前に 50ms 以上の静かな間があったか（字幕が出る前から続く音ではないか）
@@ -1529,7 +1529,8 @@
           // 60ms 以上続いた声で、字幕が出る少し前（0.1秒）より後に、間のあとで始まったものだけを話し始めとする
           if (run >= 6 && sustainedVt == null && runGap && runStart >= from - 0.1) sustainedVt = runStart;
         }
-        if (quiet >= 15) { onsetVt = seg[i].vt; onsetGap = quiet * 0.01; } // 0.15秒以上の間のあとに声が出始めた時刻（v3.6.1: その前の間の長さも）
+        if (quiet >= 15) { onsetVt = seg[i].vt; onsetGap = quiet * 0.01; lastGap = quiet * 0.01; lastLen = 0; } // 0.15秒以上の間のあとに声が出始めた時刻（v3.6.1: その前の間の長さも）
+        lastLen += 0.01; // v3.6.3: 最後の声のかたまりの長さ（終わったあとも残す）
         quiet = 0; lastVoicedVt = seg[i].vt;
       } else { quiet++; run = 0; }
       if (seg[i].vt < from || i + 6 >= sm.length) continue; // 後ろ60msが来るまで山と決めない
@@ -1546,7 +1547,7 @@
     const last = sm[sm.length - 1];
     const voicedNow = last > thr;
     const rising = voicedNow && (lastPeak < 0 || sm.length - 1 - lastPeak > 6) && last > sm[Math.max(0, sm.length - 4)] + 1;
-    return { peaks, voicedNow, rising, everVoiced, firstVoicedVt, sustainedVt, onsetVt: quiet < 15 ? onsetVt : null, onsetGap: quiet < 15 && onsetVt != null ? onsetGap : 0, silentFor: lastVoicedVt < 0 ? Infinity : now - lastVoicedVt, floor, thr };
+    return { peaks, voicedNow, rising, everVoiced, firstVoicedVt, sustainedVt, onsetVt: quiet < 15 ? onsetVt : null, onsetGap: quiet < 15 && onsetVt != null ? onsetGap : 0, lastGap, lastLen, silentFor: lastVoicedVt < 0 ? Infinity : now - lastVoicedVt, floor, thr };
   }
 
   // ---- 表示（CSS Custom Highlight で文字の色だけ変える） ----
@@ -1622,7 +1623,7 @@
       ct: c.ct ? [+(c.ct.start - c.from).toFixed(2), +(c.ct.end - c.from).toFixed(2)] : null,
       all: !!c.all, voice: c.voiceRel != null ? c.voiceRel : null,
       model: c.al ? { words: c.al.reachedWords, tok: c.al.reachedTok + "/" + c.al.totalTok } : (c.sent ? "結果なし" : "使っていない"),
-      words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null }))
+      words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null, by: c.revealBy && c.revealBy[i] || null }))
     };
   }
   function zureToast() {
@@ -1679,7 +1680,7 @@
       } else {
         endCue();
         cur = {
-          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], bornAt: performance.now(),
+          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealBy: [], bornAt: performance.now(),
           // 途中から見始めた（シーク直後に出た）字幕は、もう話している途中なので全部出す
           all: Date.now() - lastSeekedAt < 400
         };
@@ -1735,7 +1736,7 @@
       if (cur.done === 0 && done > 0 && performance.now() - cur.bornAt < SYNC_FIRST_HOLD_MS) done = 0;
       if (v.paused) done = cur.done;
     }
-    if (cur.revealAt) for (let i = cur.done; i < done; i++) cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); // 白くした時刻（ずれの記録用）
+    if (cur.revealAt) for (let i = cur.done; i < done; i++) { cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); cur.revealBy[i] = cur.all ? "all" : cur.rule || "?"; } // 白くした時刻と理由（ずれの記録用）
     cur.done = done;
     const hold = v.paused || document.hidden;
     if (cur.sent && cur.held !== hold) {
@@ -1869,17 +1870,16 @@
     // v3.5.5: 字幕データの長さの 0.1秒前になったら、声が続いていても必ず全部出す
     // （実際に字幕が出ている時間は、字幕データの長さとほぼ同じか長い。v3.5.3 で声が続くあいだ出さないようにしたら、
     //  字幕が消えてもせりふが続く場面で、最後まで白くならないまま次の字幕に変わった）
-    if (dur && now >= c.from + dur - 0.1) return N;
+    if (dur && now >= c.from + dur - 0.1) { c.rule = "end"; return N; }
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
-      // v3.6.1: 溜め（間（ま））のあいだはモデルが進まないのが当たり前なので、止まったとは考えない。
-      // モデルが最後に進んでから、声が SYNC_STALL_VOICED 秒以上聞こえているのに進まないときだけ「止まった」とする
-      // （溜めの途中の息・BGM で「止まった」になり、推測で先に白くなっていた）
-      const progVt = v.currentTime - Math.max(0, Date.now() - (c.alProgAt || 0)) / 1000 * (v.playbackRate || 1);
-      const stalled = c.al && Date.now() - (c.alProgAt || 0) > SYNC_STALL_MS && info && info.voicedNow && voicedSec(progVt, now, info.thr) >= SYNC_STALL_VOICED; // v3.5.2: 1.2秒 → 0.6秒
-      if (!stalled && (c.al || now - c.from < 1.0)) return planModel(c, v, now, info, known, k);
+      // v3.6.3: モデルが進まなくなっても（止まった・溜め・語を伸ばしている）、推測（下のやり方）には切り替えない。
+      // 推測に切り替えると、0.9秒たったところで残りの単語をまとめて白くしていた（and now … you speak of "us"? で
+      // now を伸ばしているあいだに you〜us が0.6〜1.6秒早く白くなった）。planModel は音節の立ち上がりでも進むので、それに任せる
+      if (c.al || now - c.from < 1.0) return planModel(c, v, now, info, known, k);
     }
+    c.rule = "guess"; // 推測（モデルの結果が来ないとき）
     // 残りの単語の速さ（1秒あたりの音節）
     let remSyl = 0;
     for (let i = k + 1; i < N; i++) remSyl += W[i].syl;
@@ -1953,14 +1953,23 @@
     const seg = [];
     for (let i = env.length - 1; i >= 0 && env[i].vt > a - 0.3; i--) if (env[i].vt <= now) seg.push(env[i]);
     seg.reverse();
-    let cnt = 0, armed = true, lo = Infinity, hi = -Infinity;
+    // v3.6.3: 立ち上がったあと、声が SYNC_ONSET_HOLD 秒続いたときだけ数える（not の t のような短い破裂音・息を数えない）
+    let cnt = 0, armed = true, lo = Infinity, hi = -Infinity, cand = -1, held = 0;
+    const holdN = Math.round(SYNC_ONSET_HOLD * 100);
     for (let i = 0; i < seg.length; i++) {
       let x = 0, m = 0;
       for (let j = Math.max(0, i - 1); j <= Math.min(seg.length - 1, i + 1); j++) { x += seg[j].db; m++; }
       x /= m;
+      if (cand >= 0) {
+        if (x > thr) {
+          hi = Math.max(hi, x);
+          if (++held >= holdN) { if (seg[cand].vt >= a) cnt++; cand = -1; armed = false; }
+        } else { cand = -1; armed = true; lo = x; }
+        continue;
+      }
       if (armed) {
         lo = Math.min(lo, x);
-        if (x > thr && x - lo >= SYNC_ONSET_DB) { if (seg[i].vt >= a) cnt++; armed = false; hi = x; }
+        if (x > thr && x - lo >= SYNC_ONSET_DB) { cand = i; held = 1; hi = x; }
       } else {
         hi = Math.max(hi, x);
         if (hi - x >= SYNC_ONSET_DB) { armed = true; lo = x; }
@@ -2022,11 +2031,13 @@
       }
       if (p <= now) n = i + 1; else break;
     }
+    c.rule = n - 1 <= k ? "model" : "onset"; // model=モデルが確かめた／onset=予想（音節の立ち上がりを確かめた）
     // 間（ま）で静かなあいだは、確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
     // v3.6.1: 溜め（SYNC_PAUSE_GAP 秒以上の間）のあとに音がしても、声が SYNC_PAUSE_CONFIRM 秒続くまでは、まだ確かめていない単語を出さない
     // （溜めの途中の息・小さな音で、次の言葉が先に白くなっていた。and now … you speak of "us"? の you が0.6秒早かった）
-    if (info && info.onsetVt != null && info.onsetGap >= SYNC_PAUSE_GAP && voicedSec(info.onsetVt - 0.005, now, info.thr) < SYNC_PAUSE_CONFIRM) n = Math.min(n, Math.max(c.done, k + 1));
+    // v3.6.3: その音が終わったあとも同じ（息が終わってから「静か」と判断されるまでのすき間で先に白くなっていた）
+    if (info && info.lastGap >= SYNC_PAUSE_GAP && info.lastLen < SYNC_PAUSE_CONFIRM) n = Math.min(n, Math.max(c.done, k + 1));
     // v3.5.4: せりふが終わって静かになった（SYNC_TAIL_SILENT 秒）のに、最後の数語（SYNC_TAIL_SYL 音節まで）が残っていたら全部出す。
     // モデルは次の音が来ないと最後の単語を確かめられないので、最後の語が白くならないまま字幕が消えていた
     // v3.6.0: ただし、残りの単語を「もう声に出した」と言えるときだけ（最後の言葉の前で溜めるときに先に白くなっていた）。
@@ -2037,7 +2048,9 @@
     if (voiced && k >= 0 && n < N && info.everVoiced && !info.voicedNow && info.silentFor >= SYNC_TAIL_SILENT) {
       let rem = 0;
       for (let i = Math.max(n, k + 1); i < N; i++) rem += W[i].syl;
-      if (rem <= SYNC_TAIL_SYL && pk >= Math.max(1, Math.ceil((W[k].syl - 1 + rem) * SYNC_TAIL_PEAKS))) n = N;
+      // v3.6.3: 立ち上がりの数に加えて、声の長さも残りの音節ぶん（1音節 SYNC_TAIL_SEC 秒）あるときだけ（息1回で言い終わったとしない）
+      const need = W[k].syl - 1 + rem;
+      if (rem <= SYNC_TAIL_SYL && pk >= Math.max(1, Math.ceil(need * SYNC_TAIL_PEAKS)) && voicedSec(known[k] + SYNC_ONSET_SKIP, now, info.thr) >= need * SYNC_TAIL_SEC) { n = N; c.rule = "tail"; }
     }
     // v3.2.4: 締め切りは字幕が消える 0.1秒前・毎秒9音節（0.25秒前・7音節では、最後まで話す字幕で先走っていた）
     // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
@@ -2047,7 +2060,7 @@
       let after = 0; // その単語から最後までの音節
       for (let i = N - 1; i >= n; i--) {
         after += W[i].syl;
-        if (endT - after / maxRate <= now) { n = i + 1; break; }
+        if (endT - after / maxRate <= now) { if (i + 1 > n) c.rule = "deadline"; n = i + 1; break; }
       }
     }
     return n;
@@ -2065,7 +2078,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
