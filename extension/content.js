@@ -1964,13 +1964,13 @@
   }
   // 動画の時刻 a から今までに、音節が立ち上がった回数（声がいったん SYNC_ONSET_DB 下がってから、また SYNC_ONSET_DB 上がった瞬間）。
   // 山の真ん中ではなく立ち上がりで数えるので、話し始めから約0.02秒で分かる
-  function onsetsSince(a, now, thr) {
+  function onsetsSince(a, now, thr, minLevel = -Infinity, holdSec = SYNC_ONSET_HOLD) {
     const seg = [];
     for (let i = env.length - 1; i >= 0 && env[i].vt > a - 0.3; i--) if (env[i].vt <= now) seg.push(env[i]);
     seg.reverse();
     // v3.6.3: 立ち上がったあと、声が SYNC_ONSET_HOLD 秒続いたときだけ数える（not の t のような短い破裂音・息を数えない）
     let cnt = 0, armed = true, lo = Infinity, hi = -Infinity, cand = -1, held = 0;
-    const holdN = Math.round(SYNC_ONSET_HOLD * 100);
+    const holdN = Math.round(holdSec * 100);
     for (let i = 0; i < seg.length; i++) {
       let x = 0, m = 0;
       for (let j = Math.max(0, i - 1); j <= Math.min(seg.length - 1, i + 1); j++) { x += seg[j].db; m++; }
@@ -1978,7 +1978,7 @@
       if (cand >= 0) {
         if (x > thr) {
           hi = Math.max(hi, x);
-          if (++held >= holdN) { if (seg[cand].vt >= a) cnt++; cand = -1; armed = false; }
+          if (++held >= holdN) { if (seg[cand].vt >= a && hi >= minLevel) cnt++; cand = -1; armed = false; }
         } else { cand = -1; armed = true; lo = x; }
         continue;
       }
@@ -1991,6 +1991,17 @@
       }
     }
     return cnt;
+  }
+  // 動画の時刻 a から今までで、一番長く続いた静かな時間（秒）
+  function silentRunAfter(a, now, thr) {
+    let best = 0, run = 0;
+    for (let i = 0; i < env.length; i++) {
+      const e = env[i];
+      if (e.vt <= a) continue;
+      if (e.vt > now) break;
+      if (e.db <= thr) { run++; if (run > best) best = run; } else run = 0;
+    }
+    return best * 0.01;
   }
   function planModel(c, v, now, info, known, k) {
     const W = c.words, N = W.length;
@@ -2026,7 +2037,18 @@
     const leadMs = fresh ? SYNC_LEAD_FRESH_MS : SYNC_LEAD_MS;
     const maxRate = fresh ? SYNC_MAX_RATE_FRESH : SYNC_MAX_RATE;
     // v3.6.2: 確かめた最後の単語（k）の最初の音節より後に、いくつ音節が立ち上がったか
-    const pk = k >= 0 && info ? onsetsSince(known[k] + SYNC_ONSET_SKIP, now, info.thr) : 0;
+    let pk = k >= 0 && info ? onsetsSince(known[k] + SYNC_ONSET_SKIP, now, info.thr) : 0;
+    // v3.6.5: モデルが確かめた最後の単語（k）のあとに SYNC_PAUSE_AFTER 秒以上の静かな時間（溜め）があったら、音の立ち上がりからの
+    // 予想は使わず、次の単語はモデルが見つけるまで待つ。実際の記録（We will not … help you）では、溜めの間の息や小さな音
+    // （-53〜-61dB）が、つながって話す小さめの音節（for -53dB、next -58dB）と大きさ・間隔で見分けられなかった。
+    // モデルは溜めの間も聞いていて help をまだ言っていないと正しく判断していた（help の声 3.91秒、モデルが見つけたのは 4.10秒）
+    // ただし、直前の単語（k）と比べて SYNC_PAUSE_REL dB 以内のはっきりした声が SYNC_PAUSE_HOLD 秒続いたら、モデルを待たずに出す
+    // （記録では help の声は -35dB で not（-39dB）と同じくらい、溜めの間の小さな音は not より14dB 以上小さかった）
+    if (pk > 0 && info && silentRunAfter(known[k] + SYNC_ONSET_SKIP, now, info.thr) >= SYNC_PAUSE_AFTER) {
+      let refK = -Infinity;
+      for (let i = env.length - 1; i >= 0 && env[i].vt >= known[k]; i--) if (env[i].vt <= known[k] + 0.4) refK = Math.max(refK, env[i].db);
+      pk = isFinite(refK) ? onsetsSince(known[k] + SYNC_ONSET_SKIP, now, info.thr, refK - SYNC_PAUSE_REL, SYNC_PAUSE_HOLD) : 0;
+    }
     let n = 0;
     for (let i = 0; i < N; i++) {
       let p;
@@ -2093,7 +2115,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
