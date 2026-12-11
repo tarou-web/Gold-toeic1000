@@ -251,65 +251,67 @@ async function runModel(samples) {
 }
 
 // ---------------- v3.8.0: 声かどうかを見分ける AI（Silero VAD） ----------------
-// silero/silero_vad.onnx（Silero VAD v6.2.1 の 16kHz 版・MIT ライセンス・約1.3MB）を CPU で動かし、
-// 32ミリ秒（512サンプル）ごとに「人の声らしさ」（0〜1）を出してタブへ送る。
-// v3.8.0 では記録するだけ（白くするタイミングにはまだ使わない）。再現用の記録で今のやり方と比べ、良くなるときだけ使う
-const VAD_N = 512, VAD_CTX = 64;
-let vadSess = null, vadLoading = null, vadNote = "", vadState = null, vadCtxBuf = new Float32Array(VAD_CTX);
-let vadQ = [], vadQLen = 0, vadQEnd = 0, vadBusy = false, vadMs = 0;
+// silero/silero_vad.onnx（Silero VAD v6.2.1 の 16kHz 版・MIT ライセンス・約1.3MB）で、
+// 32ミリ秒（512サンプル）ごとに「人の声らしさ」（0〜1）を出してタブへ送る。いまは記録するだけ（白くするタイミングにはまだ使わない）。
+// v3.8.3: 別のスレッド（vad-worker.js）で動かす。ここ（offscreen）で動かすと音声認識モデルと取り合いになって固まった。
+// 3秒返事がなければ止めて、それきり使わない（音声の処理には影響させない）
+const VAD_N = 512;
+let vadWorker = null, vadReady = false, vadNote = "", vadDead = false;
+let vadQ = [], vadQLen = 0, vadQEnd = 0, vadBusy = false, vadMs = 0, vadSeq = 0, vadWatch = 0, vadPendingEnd = 0;
+function vadKill(note) {
+  vadNote = note; vadDead = true; vadReady = false; vadBusy = false;
+  try { vadWorker && vadWorker.terminate(); } catch {}
+  vadWorker = null; clearTimeout(vadWatch);
+  try { setStatus(status); } catch {}
+}
 async function loadVad() {
-  if (vadSess || vadLoading) return;
-  vadLoading = (async () => {
-    try {
-      await loadModel(); // ort（onnxruntime-web）を先に読み込む
-      const bytes = new Uint8Array(await (await fetch(chrome.runtime.getURL("silero/silero_vad.onnx"))).arrayBuffer());
-      vadSess = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-      vadState = new Float32Array(2 * 1 * 128); vadCtxBuf = new Float32Array(VAD_CTX);
-      vadNote = "ready";
-    } catch (e) { vadNote = "使えない：" + String(e && e.message || e); vadSess = null; }
-    try { setStatus(status); } catch {}
-  })();
+  if (vadWorker || vadDead) return;
+  try {
+    const bytes = await (await fetch(chrome.runtime.getURL("silero/silero_vad.onnx"))).arrayBuffer();
+    vadWorker = new Worker(chrome.runtime.getURL("vad-worker.js"), { type: "module" });
+    vadWorker.onmessage = (e) => {
+      const d = e.data;
+      if (d.type === "ready") { vadReady = true; vadNote = "ready"; clearTimeout(vadWatch); try { setStatus(status); } catch {} return; }
+      if (d.type === "error") { vadKill("使えない：" + d.error); return; }
+      if (d.type === "ps") {
+        clearTimeout(vadWatch); vadBusy = false; vadMs = d.ms;
+        if (d.ps.length) chrome.runtime.sendMessage({ type: "vadp", tabId, t: vadPendingEnd, step: (VAD_N / SR) * 1000, ps: d.ps, ms: Math.round(vadMs * 10) / 10 }).catch(() => {});
+        vadPump();
+      }
+    };
+    vadWorker.onerror = (e) => vadKill("止まった：" + (e && e.message || "worker error"));
+    vadWatch = setTimeout(() => vadKill("読み込みが返事をしない"), 10000);
+    vadWorker.postMessage({ type: "init", bytes, ortUrl: chrome.runtime.getURL("ort/ort.wasm.min.mjs"), base: chrome.runtime.getURL("ort/") }, [bytes]);
+  } catch (e) { vadKill("使えない：" + String(e && e.message || e)); }
 }
 function vadFeed(pcm, endEpoch) {
-  if (!vadSess) { if (!vadLoading && session) loadVad(); return; }
-  vadQ.push(pcm); vadQLen += pcm.length; vadQEnd = endEpoch;
-  // 遅れがたまったら古い音を捨てる（1秒より前は使い道がない）
-  while (vadQLen - vadQ[0].length > SR) { vadQLen -= vadQ[0].length; vadQ.shift(); }
-  vadPump();
-}
-async function vadPump() {
-  if (vadBusy || !vadSess) return;
-  vadBusy = true;
   try {
-    const ps = [];
-    let lastEnd = 0;
-    while (vadQLen >= VAD_N) {
-      const chunk = new Float32Array(VAD_N);
-      let k = 0;
-      while (k < VAD_N) {
-        const a = vadQ[0], take = Math.min(VAD_N - k, a.length);
-        chunk.set(a.subarray(0, take), k); k += take;
-        if (take === a.length) vadQ.shift(); else vadQ[0] = a.subarray(take);
-        vadQLen -= take;
-      }
-      const end = vadQEnd - (vadQLen / SR) * 1000; // このまとまりの最後のサンプルが聞こえる時刻
-      const inp = new Float32Array(VAD_CTX + VAD_N);
-      inp.set(vadCtxBuf, 0); inp.set(chunk, VAD_CTX);
-      vadCtxBuf = chunk.slice(VAD_N - VAD_CTX);
-      const t0 = performance.now();
-      const out = await vadSess.run({
-        input: new ort.Tensor("float32", inp, [1, inp.length]),
-        state: new ort.Tensor("float32", vadState, [2, 1, 128]),
-        sr: new ort.Tensor("int64", BigInt64Array.from([16000n]), [])
-      });
-      vadMs = performance.now() - t0;
-      vadState = new Float32Array(out.stateN.data);
-      ps.push(Math.round(out.output.data[0] * 100) / 100);
-      lastEnd = end;
+    if (vadDead) return;
+    if (!vadWorker) { if (session) loadVad(); return; }
+    if (!vadReady) return;
+    vadQ.push(pcm); vadQLen += pcm.length; vadQEnd = endEpoch;
+    while (vadQ.length > 1 && vadQLen - vadQ[0].length > SR) { vadQLen -= vadQ[0].length; vadQ.shift(); } // 1秒より古い音は捨てる
+    vadPump();
+  } catch (e) { vadKill("止まった：" + String(e && e.message || e)); }
+}
+function vadPump() {
+  if (vadBusy || !vadReady || vadQLen < VAD_N) return;
+  const chunks = [];
+  while (vadQLen >= VAD_N && chunks.length < 8) {
+    const chunk = new Float32Array(VAD_N);
+    let k = 0;
+    while (k < VAD_N) {
+      const a = vadQ[0], take = Math.min(VAD_N - k, a.length);
+      chunk.set(a.subarray(0, take), k); k += take;
+      if (take === a.length) vadQ.shift(); else vadQ[0] = a.subarray(take);
+      vadQLen -= take;
     }
-    if (ps.length) chrome.runtime.sendMessage({ type: "vadp", tabId, t: lastEnd, step: (VAD_N / SR) * 1000, ps, ms: Math.round(vadMs * 10) / 10 }).catch(() => {});
-  } catch (e) { vadNote = "止まった：" + String(e && e.message || e); vadSess = null; try { setStatus(status); } catch {} }
-  vadBusy = false;
+    chunks.push(chunk);
+  }
+  vadPendingEnd = vadQEnd - (vadQLen / SR) * 1000; // 最後のまとまりの終わりが聞こえる時刻
+  vadBusy = true;
+  vadWatch = setTimeout(() => vadKill("計算が返事をしない"), 3000);
+  vadWorker.postMessage({ type: "run", id: ++vadSeq, chunks }, chunks.map((c) => c.buffer));
 }
 
 // ---------------- 字幕ごとのアラインメント ----------------
