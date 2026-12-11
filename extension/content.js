@@ -1623,7 +1623,14 @@
       ct: c.ct ? [+(c.ct.start - c.from).toFixed(2), +(c.ct.end - c.from).toFixed(2)] : null,
       all: !!c.all, voice: c.voiceRel != null ? c.voiceRel : null,
       model: c.al ? { words: c.al.reachedWords, tok: c.al.reachedTok + "/" + c.al.totalTok } : (c.sent ? "結果なし" : "使っていない"),
-      words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null, by: c.revealBy && c.revealBy[i] || null }))
+      words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null, by: c.revealBy && c.revealBy[i] || null })),
+      // v3.6.4: 再現テスト用。字幕が出る0.3秒前から今までの音の大きさ（0.01秒ごと・dB）と、モデルの結果の記録
+      replay: (() => {
+        try {
+          const seg = env.filter((e) => e.vt >= c.from - 0.3 && e.vt <= (v ? v.currentTime : Infinity));
+          return { t0: seg.length ? +(seg[0].vt - c.from).toFixed(2) : null, db: seg.map((e) => Math.round(e.db)), thr: lastInfo ? +lastInfo.thr.toFixed(1) : null, model: c.alLog || [] };
+        } catch { return null; }
+      })()
     };
   }
   function zureToast() {
@@ -1680,7 +1687,7 @@
       } else {
         endCue();
         cur = {
-          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealBy: [], bornAt: performance.now(),
+          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealBy: [], alLog: [], bornAt: performance.now(),
           // 途中から見始めた（シーク直後に出た）字幕は、もう話している途中なので全部出す
           all: Date.now() - lastSeekedAt < 400
         };
@@ -1758,6 +1765,14 @@
             // モデルが聞き取れた単語が増えた時刻（止まっているかどうかの判断に使う）
             if (!cur.al || m.reachedWords > cur.al.reachedWords) cur.alProgAt = Date.now();
             cur.al = { ...m, recvAt: Date.now() };
+            // v3.6.4: 再現テスト用に、結果が届いた時刻・モデルが聞き終わった位置・単語の時刻を残す（字幕が出た時刻からの秒）
+            try {
+              const v = sVid();
+              if (v && cur.alLog && cur.alLog.length < 80) cur.alLog.push({
+                r: +(v.currentTime - cur.from).toFixed(2), ae: +(vtOf(v, m.audioEnd) - cur.from).toFixed(2),
+                w: Array.isArray(m.wordTimes) ? m.wordTimes.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))) : null
+              });
+            } catch {}
           }
         }
       }
