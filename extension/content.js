@@ -1447,13 +1447,13 @@
     if (!syncVid || !syncVid.isConnected || Date.now() - syncVidAt > 3000) { syncVid = mainVid(); syncVidAt = Date.now(); }
     return syncVid;
   }
-  function feedAudio(t, frames) {
+  function feedAudio(t, frames, sf) {
     const v = sVid();
     if (!v || v.paused || v.seeking) return;
     const now = Date.now(), rate = v.playbackRate || 1;
     for (let k = 0; k < frames.length; k++) {
       const ep = t - (frames.length - 1 - k) * 10; // このフレームが聞こえる時刻
-      env.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, db: frames[k] });
+      env.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, db: frames[k], sf: sf ? sf[k] : null });
     }
     while (env.length > 3000) env.shift(); // 30秒分だけ残す
     lastAudioAt = now; audioFrames += frames.length;
@@ -1474,7 +1474,7 @@
   try {
     chrome.runtime.onMessage.addListener((m) => {
       if (m && m.type === "vadp" && Array.isArray(m.ps)) { feedVadP(m.t, m.step || 32, m.ps); vadMsLast = m.ms; }
-      if (m && m.type === "vad" && Array.isArray(m.frames)) feedAudio(m.t, m.frames);
+      if (m && m.type === "vad" && Array.isArray(m.frames)) feedAudio(m.t, m.frames, Array.isArray(m.sf) && m.sf.length === m.frames.length ? m.sf : null);
       if (m && m.type === "audioEnded") lastAudioAt = 0;
     });
   } catch {}
@@ -1645,7 +1645,9 @@
           // v3.8.0: 声らしさ（Silero VAD）。vp = [[字幕が出た時刻からの秒（その32ミリ秒の終わり）, 声らしさ], ...]
           const vps = vpEnv.filter((e) => e.vt >= c.from - 0.3 && e.vt <= (v ? v.currentTime : Infinity));
           return { t0: seg.length ? +(seg[0].vt - c.from).toFixed(2) : null, db: seg.map((e) => Math.round(e.db)), thr: lastInfo ? +lastInfo.thr.toFixed(1) : null, model: c.alLog || [],
-            vp: vps.map((e) => [+(e.vt - c.from).toFixed(3), e.p]) };
+            vp: vps.map((e) => [+(e.vt - c.from).toFixed(3), e.p]),
+            // v3.9.1: 音の質の変化（スペクトル・フラックス。db と同じ並び）
+            sf: seg.some((e) => e.sf != null) ? seg.map((e) => (e.sf == null ? null : e.sf)) : undefined };
         } catch { return null; }
       })()
     };
@@ -1803,7 +1805,9 @@
               const v = sVid();
               if (v && cur.alLog && cur.alLog.length < 80) cur.alLog.push({
                 r: +(v.currentTime - cur.from).toFixed(2), ae: +(vtOf(v, m.audioEnd) - cur.from).toFixed(2),
-                w: Array.isArray(m.wordTimes) ? m.wordTimes.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))) : null
+                w: Array.isArray(m.wordTimes) ? m.wordTimes.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))) : null,
+                // v3.9.1: 途中の結果 [単語の番号, 確率0.1/0.3/0.5を超えた時刻, 一番大きい確率, 話し始めている確からしさ]
+                s: Array.isArray(m.soft) ? m.soft.map((x) => [x.wi, x.e.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))), x.pm, x.pr]) : undefined
               });
             } catch {}
           }

@@ -39,7 +39,7 @@ def make_sim(src, dst):
 const env=[]; const vpEnv=[]; const VP_LAG=""" + os.environ.get("VP_LAG", "0.05") + """; const settings={syncModel:true}; const vtOf=(v,ep)=>ep;
 """ + "\n".join(parts).replace("sessionStorage", "ss") + """
 module.exports=function sim(cue){
-  const r=cue.replay, frames=r.db.map((db,i)=>({vt:+(r.t0+i*0.01).toFixed(2),db}));
+  const r=cue.replay, frames=r.db.map((db,i)=>({vt:+(r.t0+i*0.01).toFixed(2),db,sf:r.sf?r.sf[i]:null}));
   env.length=0; vpEnv.length=0; let fi=0, vi=0; const vp=r.vp||[];
   const c={from:0,words:cue.words.map(w=>({syl:w.syl})),sent:true,al:null,done:0,ct:cue.ct?{start:cue.ct[0],end:cue.ct[1]}:null};
   const shown=[]; let mi=0;
@@ -50,7 +50,7 @@ module.exports=function sim(cue){
     while(vi<vp.length&&vp[vi][0]+VP_LAG<=t){ vpEnv.push({vt:vp[vi][0],p:vp[vi][1]}); vi++; }
     while(mi<r.model.length&&r.model[mi].r<=t){ const m=r.model[mi++]; if(!m.w) continue; const rw=m.w.findIndex(x=>x==null); const reached=rw<0?m.w.length:rw;
       if(!c.al||reached>c.al.reachedWords) c.alProgAt=Date.now();
-      c.alPrev=c.al; c.al={audioEnd:m.ae,wordTimes:m.w,reachedWords:reached,recvAt:Date.now()}; }
+      c.alPrev=c.al; c.al={audioEnd:m.ae,wordTimes:m.w,reachedWords:reached,recvAt:Date.now(),soft:m.s?m.s.map(x=>({wi:x[0],e:x[1],pm:x[2],pr:x[3]})):null}; }
     const info=analyze(c.from,t);
     let n=planReveal(c,{paused:false,playbackRate:1,currentTime:t},t,info);
     while(n>0&&n<c.words.length&&c.words[n].syl===0&&c.words[n-1].syl===0) n++;
