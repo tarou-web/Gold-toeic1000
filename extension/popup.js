@@ -30,6 +30,23 @@ document.getElementById("copyLog").addEventListener("click", async () => {
   }
 });
 
+// v3.7.0: 再現用の記録（字幕ごとの音の大きさ・モデルの結果・白くした時刻）をコピー
+document.getElementById("copyReplay").addEventListener("click", async () => {
+  const msg = document.getElementById("replayMsg");
+  try {
+    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tab = tabs.find((t) => /disneyplus\.com/.test(t.url || "")) || tabs[0];
+    const res = await chrome.tabs.sendMessage(tab.id, { type: "getReplay" }, { frameId: 0 });
+    const n = res && res.cues ? res.cues.length : 0;
+    if (!n) { msg.textContent = "まだ記録がありません。音声を使って（Option+Shift+S）字幕をいくつか見てから押してください。"; return; }
+    const text = "字幕ホバー辞書 再現用の記録 v" + chrome.runtime.getManifest().version + "\n" + JSON.stringify(res);
+    await navigator.clipboard.writeText(text);
+    msg.textContent = "コピーしました（" + n + "個の字幕）。テキストファイルにしてClaudeとのチャットに送ってください。";
+  } catch (e) {
+    msg.textContent = "ディズニープラスの画面を開いた状態で押してください（" + e.message + "）";
+  }
+});
+
 // ---- 英語を話す速さに合わせる ----
 const ws = document.getElementById("wordSync");
 chrome.storage.sync.get({ wordSync: "color" }, (s) => { ws.value = s.wordSync; });

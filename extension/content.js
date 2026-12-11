@@ -1666,8 +1666,15 @@
     try { chrome.runtime.sendMessage({ type: "alignHold", cueId: cur.id, hold }).catch(() => {}); } catch {}
   });
   const vtOf = (v, epoch) => v.currentTime - ((Date.now() - epoch) / 1000) * (v.playbackRate || 1);
+  // v3.7.0: 字幕が変わるたびに、再現用の記録を自動で残す（音声とモデルを使った字幕だけ。最新 SYNC_AUTO_MAX 個）。
+  // ポップアップの「再現用の記録をコピー」で取り出し、作業側で前の版と今の版を数字で比べる
+  const autoLog = [];
   function endCue() {
     if (cur) { try { prevDetail = cueDetail(cur); } catch {} }
+    if (cur && prevDetail && cur.sent && !cur.all && cur.alLog && cur.alLog.length && prevDetail.replay && prevDetail.replay.db.length) {
+      autoLog.push(prevDetail);
+      if (autoLog.length > SYNC_AUTO_MAX) autoLog.shift();
+    }
     if (cur) { cueHist.push({ w: cur.words.length, done: cur.done, al: cur.al ? cur.al.reachedWords : null, ct: !!cur.ct, sec: +((sVid() ? sVid().currentTime : 0) - cur.from).toFixed(1) }); if (cueHist.length > 15) cueHist.shift(); }
     if (cur && cur.sent) { try { chrome.runtime.sendMessage({ type: "alignEnd", cueId: cur.id }).catch(() => {}); } catch {} }
     cur = null;
@@ -1753,6 +1760,15 @@
     paintSync(cur.words, done, mode);
     showMicNote(!v.paused && Date.now() - lastAudioAt > 3000);
   }
+  try {
+    chrome.runtime.onMessage.addListener((m, _s, send) => {
+      if (m && m.type === "getReplay") {
+        if (window !== window.top) return;
+        send({ title: (document.title || "").slice(0, 80), cues: autoLog });
+        return;
+      }
+    });
+  } catch {}
   try {
     chrome.runtime.onMessage.addListener((m) => {
       if (!m) return;
@@ -2115,11 +2131,11 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
-      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog,
+      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog, autoCues: autoLog.length,
       cur: cur ? { words: cur.words.length, done: cur.done, total: cur.total, all: cur.all, al: cur.al ? cur.al.reachedWords : null, ct: cur.ct ? [+(cur.ct.start - cur.from).toFixed(2), +(cur.ct.end - cur.from).toFixed(2)] : null } : null,
       info: lastInfo ? { peaks: lastInfo.peaks, floor: +lastInfo.floor.toFixed(1), thr: +lastInfo.thr.toFixed(1) } : null
     };
