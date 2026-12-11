@@ -58,6 +58,7 @@ async function setupGraph(c, src, playback) {
       for (let i = 0; i < p.length; i++) ring[(ringPos + i) % RING] = p[i];
       ringPos += p.length;
       ringEndEpoch = heardEpoch(d.endTime);
+      vadFeed(p, ringEndEpoch);
       kick();
     };
     centerOn = true;
@@ -82,6 +83,7 @@ async function setupGraph(c, src, playback) {
     for (let i = 0; i < d.length; i++) ring[(ringPos + i) % RING] = d[i];
     ringPos += d.length;
     ringEndEpoch = heardEpoch(e.data.endTime);
+    vadFeed(d, ringEndEpoch);
     kick();
   };
 }
@@ -130,7 +132,7 @@ let status = { state: "idle" };
 let wantGpu = true, backend = "wasm", gpuNote = "", gpuMs = null;
 
 function setStatus(s) {
-  status = { ...s, backend, gpuNote, gpuMs, center: centerOn, at: Date.now() };
+  status = { ...s, backend, gpuNote, gpuMs, center: centerOn, vad: vadNote, at: Date.now() };
   // offscreen からは chrome.storage を使えないので、background に保存してもらう
   chrome.runtime.sendMessage({ type: "modelStatus", tabId, status }).catch(() => {});
 }
@@ -246,6 +248,68 @@ async function runModel(samples) {
   const [, T, V] = lg.dims;
   lastRunMs = performance.now() - t0;
   return { logp: logSoftmax(lg.data, T, V), T, V };
+}
+
+// ---------------- v3.8.0: 声かどうかを見分ける AI（Silero VAD） ----------------
+// silero/silero_vad.onnx（Silero VAD v6.2.1 の 16kHz 版・MIT ライセンス・約1.3MB）を CPU で動かし、
+// 32ミリ秒（512サンプル）ごとに「人の声らしさ」（0〜1）を出してタブへ送る。
+// v3.8.0 では記録するだけ（白くするタイミングにはまだ使わない）。再現用の記録で今のやり方と比べ、良くなるときだけ使う
+const VAD_N = 512, VAD_CTX = 64;
+let vadSess = null, vadLoading = null, vadNote = "", vadState = null, vadCtxBuf = new Float32Array(VAD_CTX);
+let vadQ = [], vadQLen = 0, vadQEnd = 0, vadBusy = false, vadMs = 0;
+async function loadVad() {
+  if (vadSess || vadLoading) return;
+  vadLoading = (async () => {
+    try {
+      await loadModel(); // ort（onnxruntime-web）を先に読み込む
+      const bytes = new Uint8Array(await (await fetch(chrome.runtime.getURL("silero/silero_vad.onnx"))).arrayBuffer());
+      vadSess = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      vadState = new Float32Array(2 * 1 * 128); vadCtxBuf = new Float32Array(VAD_CTX);
+      vadNote = "ready";
+    } catch (e) { vadNote = "使えない：" + String(e && e.message || e); vadSess = null; }
+    try { setStatus(status); } catch {}
+  })();
+}
+function vadFeed(pcm, endEpoch) {
+  if (!vadSess) { if (!vadLoading && session) loadVad(); return; }
+  vadQ.push(pcm); vadQLen += pcm.length; vadQEnd = endEpoch;
+  // 遅れがたまったら古い音を捨てる（1秒より前は使い道がない）
+  while (vadQLen - vadQ[0].length > SR) { vadQLen -= vadQ[0].length; vadQ.shift(); }
+  vadPump();
+}
+async function vadPump() {
+  if (vadBusy || !vadSess) return;
+  vadBusy = true;
+  try {
+    const ps = [];
+    let lastEnd = 0;
+    while (vadQLen >= VAD_N) {
+      const chunk = new Float32Array(VAD_N);
+      let k = 0;
+      while (k < VAD_N) {
+        const a = vadQ[0], take = Math.min(VAD_N - k, a.length);
+        chunk.set(a.subarray(0, take), k); k += take;
+        if (take === a.length) vadQ.shift(); else vadQ[0] = a.subarray(take);
+        vadQLen -= take;
+      }
+      const end = vadQEnd - (vadQLen / SR) * 1000; // このまとまりの最後のサンプルが聞こえる時刻
+      const inp = new Float32Array(VAD_CTX + VAD_N);
+      inp.set(vadCtxBuf, 0); inp.set(chunk, VAD_CTX);
+      vadCtxBuf = chunk.slice(VAD_N - VAD_CTX);
+      const t0 = performance.now();
+      const out = await vadSess.run({
+        input: new ort.Tensor("float32", inp, [1, inp.length]),
+        state: new ort.Tensor("float32", vadState, [2, 1, 128]),
+        sr: new ort.Tensor("int64", BigInt64Array.from([16000n]), [])
+      });
+      vadMs = performance.now() - t0;
+      vadState = new Float32Array(out.stateN.data);
+      ps.push(Math.round(out.output.data[0] * 100) / 100);
+      lastEnd = end;
+    }
+    if (ps.length) chrome.runtime.sendMessage({ type: "vadp", tabId, t: lastEnd, step: (VAD_N / SR) * 1000, ps, ms: Math.round(vadMs * 10) / 10 }).catch(() => {});
+  } catch (e) { vadNote = "止まった：" + String(e && e.message || e); vadSess = null; try { setStatus(status); } catch {} }
+  vadBusy = false;
 }
 
 // ---------------- 字幕ごとのアラインメント ----------------

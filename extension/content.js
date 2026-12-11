@@ -1458,8 +1458,22 @@
     while (env.length > 3000) env.shift(); // 30秒分だけ残す
     lastAudioAt = now; audioFrames += frames.length;
   }
+  // v3.8.0: 声かどうかを見分ける AI（Silero VAD）の結果。32ミリ秒ごとの「人の声らしさ」（0〜1）。いまは記録だけ
+  const vpEnv = [];
+  let vadMsLast = null;
+  function feedVadP(t, step, ps) {
+    const v = sVid();
+    if (!v || v.paused || v.seeking) return;
+    const now = Date.now(), rate = v.playbackRate || 1;
+    for (let k = 0; k < ps.length; k++) {
+      const ep = t - (ps.length - 1 - k) * step; // このまとまりの終わりが聞こえる時刻
+      vpEnv.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, p: ps[k] });
+    }
+    while (vpEnv.length > 1000) vpEnv.shift(); // 32秒分
+  }
   try {
     chrome.runtime.onMessage.addListener((m) => {
+      if (m && m.type === "vadp" && Array.isArray(m.ps)) { feedVadP(m.t, m.step || 32, m.ps); vadMsLast = m.ms; }
       if (m && m.type === "vad" && Array.isArray(m.frames)) feedAudio(m.t, m.frames);
       if (m && m.type === "audioEnded") lastAudioAt = 0;
     });
@@ -1628,7 +1642,10 @@
       replay: (() => {
         try {
           const seg = env.filter((e) => e.vt >= c.from - 0.3 && e.vt <= (v ? v.currentTime : Infinity));
-          return { t0: seg.length ? +(seg[0].vt - c.from).toFixed(2) : null, db: seg.map((e) => Math.round(e.db)), thr: lastInfo ? +lastInfo.thr.toFixed(1) : null, model: c.alLog || [] };
+          // v3.8.0: 声らしさ（Silero VAD）。vp = [[字幕が出た時刻からの秒（その32ミリ秒の終わり）, 声らしさ], ...]
+          const vps = vpEnv.filter((e) => e.vt >= c.from - 0.3 && e.vt <= (v ? v.currentTime : Infinity));
+          return { t0: seg.length ? +(seg[0].vt - c.from).toFixed(2) : null, db: seg.map((e) => Math.round(e.db)), thr: lastInfo ? +lastInfo.thr.toFixed(1) : null, model: c.alLog || [],
+            vp: vps.map((e) => [+(e.vt - c.from).toFixed(3), e.p]) };
         } catch { return null; }
       })()
     };
@@ -2145,7 +2162,7 @@
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
-      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog, autoCues: autoLog.length,
+      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog, autoCues: autoLog.length, vad: { frames: vpEnv.length, ms: vadMsLast, last: vpEnv.slice(-5).map((e) => e.p) },
       cur: cur ? { words: cur.words.length, done: cur.done, total: cur.total, all: cur.all, al: cur.al ? cur.al.reachedWords : null, ct: cur.ct ? [+(cur.ct.start - cur.from).toFixed(2), +(cur.ct.end - cur.from).toFixed(2)] : null } : null,
       info: lastInfo ? { peaks: lastInfo.peaks, floor: +lastInfo.floor.toFixed(1), thr: +lastInfo.thr.toFixed(1) } : null
     };

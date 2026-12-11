@@ -94,7 +94,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg && msg.type === "modelStatus") chrome.storage.session.set({ modelStatus: msg.status });
-  if (msg && (msg.type === "vad" || msg.type === "audioEnded" || msg.type === "align" || msg.type === "modelStatus") && msg.tabId >= 0) {
+  if (msg && (msg.type === "vad" || msg.type === "vadp" || msg.type === "audioEnded" || msg.type === "align" || msg.type === "modelStatus") && msg.tabId >= 0) {
     if (msg.type === "audioEnded") chrome.storage.session.remove("audioTab");
     chrome.tabs.sendMessage(msg.tabId, msg).catch(() => {});
   }
