@@ -1947,6 +1947,27 @@
     for (let i = env.length - 1; i >= 0; i--) { const e = env[i]; if (e.vt <= a) break; if (e.vt <= b && e.db > thr) cnt++; }
     return cnt * 0.01;
   }
+  // 動画の時刻 a から今までに、音節が立ち上がった回数（声がいったん SYNC_ONSET_DB 下がってから、また SYNC_ONSET_DB 上がった瞬間）。
+  // 山の真ん中ではなく立ち上がりで数えるので、話し始めから約0.02秒で分かる
+  function onsetsSince(a, now, thr) {
+    const seg = [];
+    for (let i = env.length - 1; i >= 0 && env[i].vt > a - 0.3; i--) if (env[i].vt <= now) seg.push(env[i]);
+    seg.reverse();
+    let cnt = 0, armed = true, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < seg.length; i++) {
+      let x = 0, m = 0;
+      for (let j = Math.max(0, i - 1); j <= Math.min(seg.length - 1, i + 1); j++) { x += seg[j].db; m++; }
+      x /= m;
+      if (armed) {
+        lo = Math.min(lo, x);
+        if (x > thr && x - lo >= SYNC_ONSET_DB) { if (seg[i].vt >= a) cnt++; armed = false; hi = x; }
+      } else {
+        hi = Math.max(hi, x);
+        if (hi - x >= SYNC_ONSET_DB) { armed = true; lo = x; }
+      }
+    }
+    return cnt;
+  }
   function planModel(c, v, now, info, known, k) {
     const W = c.words, N = W.length;
     const firstSpoken = W.findIndex((w) => w.syl > 0);
@@ -1980,6 +2001,8 @@
     const fresh = Date.now() - (c.al.recvAt || 0) < 500;
     const leadMs = fresh ? SYNC_LEAD_FRESH_MS : SYNC_LEAD_MS;
     const maxRate = fresh ? SYNC_MAX_RATE_FRESH : SYNC_MAX_RATE;
+    // v3.6.2: 確かめた最後の単語（k）の最初の音節より後に、いくつ音節が立ち上がったか
+    const pk = k >= 0 && info ? onsetsSince(known[k] + SYNC_ONSET_SKIP, now, info.thr) : 0;
     let n = 0;
     for (let i = 0; i < N; i++) {
       let p;
@@ -1988,6 +2011,14 @@
         p = t; t += W[i].syl / rate;
         // 予想だけで先に出すのは、モデルが聞き終わった位置から少し先まで。声が出始める前には出さない
         if (W[i].syl && (p > aeVt + leadMs / 1000 || !voiced || (i > firstSpoken && lastVoiced < p + SYNC_VOICE_AFTER))) break;
+        // v3.6.2: モデルが確かめた最後の単語（k）のあと、この単語の最初の音節が立ち上がるまで出さない
+        // （前の単語の声がまだ続いているあいだに次の単語を先回りで白くしていた。We will not … help の help が2秒早かった）
+        // 間の単語の音節は少なめ（6割）に数える（つながった話し方では立ち上がりが数えきれないことがあるため）
+        if (W[i].syl && k >= 0) {
+          let sum = 0;
+          for (let j = k; j < i; j++) sum += W[j].syl;
+          if (pk < Math.round((sum - 1) * SYNC_PEAK_RATIO) + 1) break;
+        }
       }
       if (p <= now) n = i + 1; else break;
     }
@@ -1998,21 +2029,15 @@
     if (info && info.onsetVt != null && info.onsetGap >= SYNC_PAUSE_GAP && voicedSec(info.onsetVt - 0.005, now, info.thr) < SYNC_PAUSE_CONFIRM) n = Math.min(n, Math.max(c.done, k + 1));
     // v3.5.4: せりふが終わって静かになった（SYNC_TAIL_SILENT 秒）のに、最後の数語（SYNC_TAIL_SYL 音節まで）が残っていたら全部出す。
     // モデルは次の音が来ないと最後の単語を確かめられないので、最後の語が白くならないまま字幕が消えていた
-    // v3.6.0: ただし、残りの単語を「もう声に出した」と言えるときだけ。最後の言葉の前で溜める（間（ま）をおく）ときに
-    // 先に白くなっていた。モデルが確かめた最後の単語のあとに聞こえた声の長さが、その単語と残りの単語を話せる長さに
-    // 届いていれば言い終わった、届いていなければ溜めている途中と考える。1音節あたりの声の長さは、この字幕で確かめた単語から測る
+    // v3.6.0: ただし、残りの単語を「もう声に出した」と言えるときだけ（最後の言葉の前で溜めるときに先に白くなっていた）。
+    // v3.6.2: 判断を「声の長さ」から「音節の山の数」に変えた。声の長さでは、長めに伸ばした語や溜めの途中の小さな音で
+    // 「言い終わった」と誤って判断した（We will not … help you の you が help より前に白くなった）。
+    // 確かめた最後の単語の最初の音節より後に、残りの音節（その単語の残り＋残りの単語）の7割（SYNC_TAIL_PEAKS）以上が
+    // 立ち上がっていたら言い終わった、とする
     if (voiced && k >= 0 && n < N && info.everVoiced && !info.voicedNow && info.silentFor >= SYNC_TAIL_SILENT) {
       let rem = 0;
       for (let i = Math.max(n, k + 1); i < N; i++) rem += W[i].syl;
-      if (rem <= SYNC_TAIL_SYL) {
-        let f = -1, sy = 0;
-        for (let i = 0; i < k; i++) if (known[i] != null) { f = i; break; }
-        if (f >= 0) for (let i = f; i < k; i++) sy += W[i].syl;
-        let perSyl = f >= 0 && sy >= 2 ? voicedSec(known[f], known[k], info.thr) / sy : SYNC_TAIL_PER_SYL;
-        perSyl = Math.min(0.25, Math.max(0.06, perSyl));
-        const after = voicedSec(known[k], now, info.thr);
-        if (after >= (W[k].syl + rem * SYNC_TAIL_SPOKEN) * perSyl) n = N;
-      }
+      if (rem <= SYNC_TAIL_SYL && pk >= Math.max(1, Math.ceil((W[k].syl - 1 + rem) * SYNC_TAIL_PEAKS))) n = N;
     }
     // v3.2.4: 締め切りは字幕が消える 0.1秒前・毎秒9音節（0.25秒前・7音節では、最後まで話す字幕で先走っていた）
     // v3.2.2: 締め切り。字幕が消える時刻から逆算して、残りの単語を速めの速さ（SYNC_MAX_RATE）で
@@ -2040,7 +2065,7 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PER_SYL = 0.12, SYNC_TAIL_SPOKEN = 0.7, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
