@@ -44,7 +44,7 @@ module.exports=function sim(cue){
     while(fi<frames.length&&frames[fi].vt<=t) env.push(frames[fi++]);
     while(mi<r.model.length&&r.model[mi].r<=t){ const m=r.model[mi++]; if(!m.w) continue; const rw=m.w.findIndex(x=>x==null); const reached=rw<0?m.w.length:rw;
       if(!c.al||reached>c.al.reachedWords) c.alProgAt=Date.now();
-      c.al={audioEnd:m.ae,wordTimes:m.w,reachedWords:reached,recvAt:Date.now()}; }
+      c.alPrev=c.al; c.al={audioEnd:m.ae,wordTimes:m.w,reachedWords:reached,recvAt:Date.now()}; }
     const info=analyze(c.from,t);
     let n=planReveal(c,{paused:false,playbackRate:1,currentTime:t},t,info);
     while(n>0&&n<c.words.length&&c.words[n].syl===0&&c.words[n-1].syl===0) n++;
@@ -81,7 +81,7 @@ def main():
         results[rev] = json.loads(out)
     print(f"字幕 {len(cues)} 個")
     for rev in revs:
-        pairs = [(w["said"], results[rev][ci][wi]) for ci, c in enumerate(cues) for wi, w in enumerate(c["words"]) if w.get("said") is not None and w["syl"]]
+        pairs = [(w["said"], results[rev][ci][wi]) for ci, c in enumerate(cues) for wi, w in enumerate(c["words"]) if w.get("said") is not None and w["said"] >= 0 and w["syl"]]
         print(f"[{rev}] {stats(pairs)}")
     if "-v" in os.environ.get("REPLAY_OPTS", ""):
         for ci, c in enumerate(cues):
