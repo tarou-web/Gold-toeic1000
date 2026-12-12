@@ -141,7 +141,7 @@ chrome.storage.onChanged.addListener((ch, area) => { if (area === "session" && c
 // ---- Meemory と連携 ----
 const mm = (id) => document.getElementById(id);
 async function mmRender() {
-  const { meemoryAuth, meemoryError, meemoryLastSent, meemoryQueue = [] } = await chrome.storage.local.get(["meemoryAuth", "meemoryError", "meemoryLastSent", "meemoryQueue"]);
+  const { meemoryAuth, meemoryError, meemoryLastSent, meemoryLastWords = [], meemoryQueue = [] } = await chrome.storage.local.get(["meemoryAuth", "meemoryError", "meemoryLastSent", "meemoryLastWords", "meemoryQueue"]);
   mm("mmOut").hidden = !!meemoryAuth; mm("mmIn").hidden = !meemoryAuth;
   // まだ送っていない単語の数をボタンに出す
   const { wordbook = {}, meemorySent = [] } = await chrome.storage.local.get(["wordbook", "meemorySent"]);
@@ -150,8 +150,9 @@ async function mmRender() {
   mm("mmAll").textContent = unsent ? "まだ送っていない単語を送る（" + unsent + "個）" : "まだ送っていない単語はありません";
   mm("mmAll").disabled = !unsent; mm("mmAll").style.opacity = unsent ? 1 : 0.55;
   if (meemoryAuth) {
-    mm("mmWho").textContent = meemoryAuth.email + " と連携中。" + (meemoryLastSent ? "最後に送った時刻：" + new Date(meemoryLastSent).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
-    if (meemoryError && meemoryQueue.length) mm("mmMsg").textContent = "まだ送れていない単語が" + meemoryQueue.length + "個あります：" + meemoryError;
+    mm("mmWho").textContent = meemoryAuth.email + " と連携中。" + (meemoryLastSent ? "最後に送った時刻：" + new Date(meemoryLastSent).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) + (meemoryLastWords.length ? "（" + meemoryLastWords.join(", ") + "）" : "") : "まだ1つも送っていません。");
+    if (meemoryQueue.length) mm("mmMsg").textContent = "まだ送れていない単語が" + meemoryQueue.length + "個あります" + (meemoryError ? "：" + meemoryError : "");
+    else if (meemoryError) mm("mmMsg").textContent = "前回の送信でエラー：" + meemoryError;
   }
 }
 mmRender();
@@ -179,5 +180,5 @@ mm("mmCheck").addEventListener("click", async () => {
   const r = await chrome.runtime.sendMessage({ type: "meemoryCheck" });
   mm("mmMsg").textContent = r && r.error ? r.error
     : r.waiting ? "受け取り箱に " + r.waiting + " 個の単語が入っています（" + r.sample.join(", ") + " など）。Meemory を開くと取り込まれて、受け取り箱は空になります。すでに単語帳にある単語は、重ならないように飛ばされます。"
-    : "受け取り箱は空です。送った単語は Meemory に取り込まれています（または、まだ何も送っていません）。";
+    : "受け取り箱は空です。送った単語は、Meemory に取り込まれたあとです。単語が Meemory に入っていないときは、上の「最後に送った時刻」が、単語を保存した時刻になっているか見てください。";
 });

@@ -776,6 +776,12 @@
     rebuildForms();
     persist();
     afterToggle(hit, true);
+    // Meemory へは、単語帳が増えたこと（background の storage.onChanged）でも送るが、念のためここからも直接頼む（同じ単語を2回送っても Meemory 側は1つ）
+    try {
+      chrome.runtime.sendMessage({ type: "meemoryNow", keys: [key] }).then((r) => {
+        if (r && r.noAuth) { const line = box && box.querySelector(".save"); if (line && line.classList.contains("on")) line.textContent = "★ 保存しました。Meemory と連携していないので、Meemory には送られません（拡張機能のアイコンから連携できます）"; }
+      }).catch(() => {});
+    } catch {}
     // 意味・文の訳がまだなら取りに行って保存し直す
     try {
       if (!book[key].ja) {
@@ -2335,8 +2341,15 @@
     };
     // ボタンと単語帳の中の操作は、Disney+ には届けない（クリックで再生されたり、キーで操作されたりしないように）
     for (const el of [wbEl.btn, wbEl.panel]) {
-      for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "keydown", "keyup", "keypress", "touchstart"])
-        el.addEventListener(t, (e) => e.stopPropagation());
+      for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart"])
+        el.addEventListener(t, (e) => {
+          e.stopPropagation();
+          // ボタンを押してもキーボードの入力先にしない（←/→ やスペースなどのキーが Disney+ に届かなくならないように）
+          if (t === "mousedown" && !(e.composedPath()[0] instanceof HTMLInputElement)) e.preventDefault();
+        });
+      // キーは、検索欄に打っているときだけ Disney+ に届けない
+      for (const t of ["keydown", "keyup", "keypress"])
+        el.addEventListener(t, (e) => { if (e.composedPath()[0] === wbEl.q) e.stopPropagation(); });
     }
     // マウスを乗せるだけで開き（0.12秒）、単語帳から外すだけで閉じる（0.3秒。戻ってきたら閉じない）
     let enterT = 0, leaveT = 0;
@@ -2458,7 +2471,7 @@
     if (!wbEl || !wbOpen) return;
     wbOpen = false; wbMenu(false);
     wbEl.panel.classList.remove("open");
-    try { wbEl.q.blur(); } catch {}
+    try { wbEl.q.blur(); const a = shadow.activeElement; if (a && a.blur) a.blur(); } catch {}
     const v = wbPausedV; wbPausedV = null;
     if (v && v.isConnected && v.paused) v.play().catch(() => {});
     wbMoveAt = 0; // 閉じたあとはボタンを出しっぱなしにしない（マウスを動かすとまた出る）

@@ -77,8 +77,14 @@ async function meemorySend(entries) {
   return { sent: Object.keys(body).length };
 }
 
-// 送れなかった単語は、次の機会にまとめて送る
-async function meemoryFlush() {
+// 送れなかった単語は、次の機会にまとめて送る（同時に2つ動かないよう、順番に行う）
+let mmChain = Promise.resolve();
+function meemoryFlush() { const p = mmChain.then(meemoryFlushNow); mmChain = p.catch(() => {}); return p; }
+async function mmAddQueue(keys) {
+  const { meemoryQueue = [] } = await chrome.storage.local.get("meemoryQueue");
+  await chrome.storage.local.set({ meemoryQueue: [...new Set([...meemoryQueue, ...keys])] });
+}
+async function meemoryFlushNow() {
   const { meemoryQueue = [], wordbook = {} } = await chrome.storage.local.get(["meemoryQueue", "wordbook"]);
   if (!meemoryQueue.length) return { sent: 0 };
   const entries = meemoryQueue.filter((k) => wordbook[k]).map((k) => [k, wordbook[k]]);
@@ -86,7 +92,10 @@ async function meemoryFlush() {
   if (!r.skipped) {
     // 送った単語を覚えておく（「まとめて送る」で同じ単語を何度も送らないように）
     const { meemorySent = [] } = await chrome.storage.local.get("meemorySent");
-    await chrome.storage.local.set({ meemoryQueue: [], meemoryLastSent: Date.now(), meemoryError: "", meemorySent: [...new Set([...meemorySent, ...entries.map(([k]) => k)])] });
+    // 送っているあいだに増えた単語は、次に送るため残す
+    const { meemoryQueue: q2 = [] } = await chrome.storage.local.get("meemoryQueue");
+    const done = new Set(meemoryQueue);
+    await chrome.storage.local.set({ meemoryQueue: q2.filter((k) => !done.has(k)), meemoryLastSent: Date.now(), meemoryLastWords: entries.map(([k]) => k).slice(0, 5), meemoryError: "", meemorySent: [...new Set([...meemorySent, ...entries.map(([k]) => k)])] });
   }
   return r;
 }
@@ -97,10 +106,11 @@ chrome.storage.onChanged.addListener(async (ch, area) => {
   const before = ch.wordbook.oldValue || {}, after = ch.wordbook.newValue || {};
   const added = Object.keys(after).filter((k) => !before[k]);
   if (!added.length || !(await mmAuth())) return;
-  const { meemoryQueue = [] } = await chrome.storage.local.get("meemoryQueue");
-  await chrome.storage.local.set({ meemoryQueue: [...new Set([...meemoryQueue, ...added])] });
+  await mmAddQueue(added);
   try { await meemoryFlush(); } catch (e) { await chrome.storage.local.set({ meemoryError: String(e.message || e) }); }
 });
+// 拡張機能が動き出したとき（Chrome の起動・再読み込み・休みから戻ったとき）に、送れていない単語があれば送る
+(async () => { try { const { meemoryQueue = [] } = await chrome.storage.local.get("meemoryQueue"); if (meemoryQueue.length && (await mmAuth())) await meemoryFlush(); } catch (e) { try { await chrome.storage.local.set({ meemoryError: String(e.message || e) }); } catch {} } })();
 
 chrome.runtime.onMessage.addListener((msg, _s, send) => {
   if (!msg || !/^meemory/.test(msg.type || "")) return;
@@ -116,6 +126,12 @@ chrome.runtime.onMessage.addListener((msg, _s, send) => {
       return await meemoryFlush();
     }
     if (msg.type === "meemoryRetry") return await meemoryFlush();
+    if (msg.type === "meemoryNow") {
+      // 字幕で単語を保存した直後に content.js から届く
+      if (!(await mmAuth())) return { noAuth: true };
+      await mmAddQueue((msg.keys || []).filter(Boolean));
+      try { return await meemoryFlush(); } catch (e) { await chrome.storage.local.set({ meemoryError: String(e.message || e) }); return { error: String(e.message || e) }; }
+    }
     if (msg.type === "meemoryCheck") {
       // 受け取り箱に、Meemory がまだ取り込んでいない単語がいくつ残っているか
       const a = await mmToken();
