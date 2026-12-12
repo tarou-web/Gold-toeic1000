@@ -158,3 +158,8 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
     return true;
   }
 });
+
+// v3.10.0: 動画の画面の単語帳から「大きい画面で開く」を押したとき
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === "openWordbook") chrome.tabs.create({ url: chrome.runtime.getURL("wordbook.html") });
+});

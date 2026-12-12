@@ -1,4 +1,5 @@
 let book = {};
+const PF = { disney: "Disney+", netflix: "Netflix", youtube: "YouTube", prime: "Prime Video" }; // 保存したサービス（これまでの単語は Disney+）
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -61,7 +62,7 @@ function draw() {
       ${v.ja ? `<div class="ja">${esc(v.ja)}</div>` : ""}
       ${(v.terms || []).map((t) => `<div class="terms"><span class="tag">${esc(t.pos)}</span>${esc(t.terms.join("、"))}</div>`).join("")}
       ${v.sentence ? `<div class="ctx"><div class="en">${sentenceHtml(v)}</div>${v.sentenceJa ? `<div class="sja">${esc(v.sentenceJa)}</div>` : ""}</div>` : ""}
-      <div class="meta">${v.title ? esc(v.title) + "　・　" : ""}${fmtDate(v.savedAt)}</div>
+      <div class="meta"><span class="pf ${esc(v.platform || "disney")}">${esc(PF[v.platform || "disney"] || v.platform)}</span>${v.title ? esc(v.title) + "　・　" : ""}${fmtDate(v.savedAt)}</div>
     </div>`).join("");
 }
 
@@ -87,12 +88,12 @@ $("q").addEventListener("input", draw);
 $("sort").addEventListener("change", draw);
 
 $("csv").addEventListener("click", () => {
-  const rows = [["単語", "原形", "意味", "品詞別の訳", "字幕の文", "文の訳", "作品", "保存日"]];
+  const rows = [["単語", "原形", "意味", "品詞別の訳", "字幕の文", "文の訳", "作品", "サービス", "保存日"]];
   for (const v of entries()) {
     rows.push([
       v.word, v.base, v.ja,
       (v.terms || []).map((t) => `${t.pos}: ${t.terms.join("、")}`).join(" / "),
-      v.sentence, v.sentenceJa, v.title, fmtDate(v.savedAt)
+      v.sentence, v.sentenceJa, v.title, PF[v.platform || "disney"] || v.platform, fmtDate(v.savedAt)
     ]);
   }
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");

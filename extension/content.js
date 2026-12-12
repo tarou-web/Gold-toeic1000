@@ -673,7 +673,7 @@
     (root === document ? document.head || document.documentElement : root).appendChild(st);
   }
   function hideCursor() {
-    if (IS_YT || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer()) return; // YouTube は自分でカーソルを消す
+    if (IS_YT || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer() || wbOpen) return; // YouTube は自分でカーソルを消す。単語帳を開いているあいだは消さない
     injectCursorCss(document);
     document.querySelectorAll("*").forEach((el) => el.shadowRoot && injectCursorCss(el.shadowRoot));
     document.documentElement.classList.add("__subdict-nocursor");
@@ -740,6 +740,8 @@
   function persist() {
     try { chrome.storage.local.set({ wordbook: book }); } catch {}
   }
+  // 単語帳に記録する作品名（ページのタイトルから、サービス名などを取り除く）
+  const pageTitle = () => (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim();
 
   let lastToggleAt = 0;
   async function toggleSave(hit) {
@@ -767,7 +769,8 @@
       sentence: ctx.sentence || "",
       offset: ctx.offset || 0,
       sentenceJa: "",
-      title: (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim(),
+      title: pageTitle(),
+      platform: platformOf(),
       savedAt: Date.now()
     };
     rebuildForms();
@@ -1664,7 +1667,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "z" && e.key !== "Z") return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    const t = e.target;
+    const t = (e.composedPath && e.composedPath()[0]) || e.target; // 単語帳の検索欄（shadow の中）で打った z も除く
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
     if (!settings.enabled || !settings.wordSync || settings.wordSync === "off") return;
     if (window !== window.top && !cur) return; // 字幕がないフレームでは記録しない
@@ -2193,6 +2196,290 @@
       }
     }, 250);
   }, true);
+
+  // =====================================================================
+  //  一時停止中の「単語帳」ボタンと、画面の右から出る単語帳（v3.10.0）
+  //  自分で一時停止したときだけボタンを出す（マウスを乗せて自動で止まったときは出さない）
+  // =====================================================================
+  const PLATFORMS = { disney: "Disney+", netflix: "Netflix", youtube: "YouTube", prime: "Prime Video" };
+  // いま開いているサービス（これまでに保存した単語は Disney+ のものとして扱う）
+  const platformOf = (h = location.hostname) =>
+    /(^|\.)netflix\.com$/.test(h) ? "netflix" : /(^|\.)youtube\.com$/.test(h) ? "youtube"
+      : /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/.test(h) ? "prime" : "disney";
+  const pfKey = (v) => v.platform || "disney";
+  let wbEl = null, wbOpen = false, wbF = "all", wbPf = "all", wbSort = "new", wbArmed = null, wbArmT = 0;
+  const wbOpenCards = new Set();
+  const WBE = "cubic-bezier(.22,1,.36,1)";
+  const WB_CSS = `
+    .wbBtn { all: unset; position: fixed; top: 76px; right: 24px; z-index: 2147483645; display: flex; align-items: center; gap: 8px; cursor: pointer;
+      background: rgba(28,31,38,.92); color: #eee; border: 1px solid #3a3f4b; border-radius: 10px; padding: 8px 14px;
+      font: 600 14px/1.4 -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+      box-shadow: 0 8px 28px rgba(0,0,0,.55); opacity: 0; transform: translateY(-8px) scale(.92); pointer-events: none;
+      transition: opacity .22s, transform .32s ${WBE}, filter .12s; }
+    .wbBtn.show { opacity: 1; transform: none; pointer-events: auto; }
+    .wbBtn.show:hover { filter: brightness(1.2); }
+    .wbBtn.show:active { transform: scale(.94); transition-duration: .08s; }
+    .wbBtn b { color: #ffd84d; }
+    .wbBtn .n { display: inline-block; background: #5a4a00; color: #ffd84d; border-radius: 999px; padding: 0 8px; font-size: 12px; }
+    .wbBtn .n.bump { animation: wbBump .35s ${WBE}; }
+    @keyframes wbBump { 40% { transform: scale(1.35); } }
+    .wbPanel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483645; width: min(420px, 92vw); background: #1c1f26; color: #e9ebef;
+      border-left: 1px solid #3a3f4b; box-shadow: -8px 0 28px rgba(0,0,0,.55); display: flex; flex-direction: column; box-sizing: border-box;
+      font: 15px/1.6 -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; cursor: auto;
+      transform: translateX(104%); visibility: hidden; transition: transform .26s cubic-bezier(.4,0,1,1), visibility 0s .26s; }
+    .wbPanel.open { transform: none; visibility: visible; transition: transform .42s ${WBE}, visibility 0s; }
+    .wbPanel * { box-sizing: border-box; cursor: inherit; }
+    .wbPanel button, .wbPanel .wc { cursor: pointer; }
+    .wph { padding: 12px 14px 10px; border-bottom: 1px solid #2c313c; display: grid; gap: 8px; }
+    .wrow { display: flex; align-items: center; gap: 8px; }
+    .wph h2 { margin: 0; font-size: 17px; font-weight: 700; color: #fff; }
+    .wcnt { color: #8f98a8; font-size: 12px; }
+    .wx { all: unset; margin-left: auto; color: #aaa; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; font-size: 16px;
+      transition: background .15s, color .15s, transform .2s; }
+    .wx:hover { background: #2d3340; color: #fff; transform: rotate(90deg); }
+    .wx:active { transform: rotate(90deg) scale(.88); }
+    .wseg { display: flex; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; padding: 2px; position: relative; }
+    .wseg::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); background: #262a33; border-radius: 6px; transition: transform .32s ${WBE}; }
+    .wseg.r::before { transform: translateX(100%); }
+    .wseg button { all: unset; position: relative; flex: 1; text-align: center; padding: 4px 0; border-radius: 6px; font-size: 13px; color: #8f98a8; transition: color .2s; }
+    .wseg button.on { color: #fff; font-weight: 600; }
+    .wseg button:active { transform: scale(.96); }
+    .wsrow { display: flex; gap: 6px; position: relative; }
+    .wq { flex: 1; min-width: 0; width: 100%; background: #0f1115; border: 1px solid #2c313c; color: #e9ebef; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; cursor: text; }
+    .wq:focus { border-color: #4a5160; }
+    .wmb { all: unset; position: relative; flex: none; width: 36px; height: 34px; display: grid; place-items: center; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; color: #ddd;
+      transition: background .15s, transform .1s; box-sizing: border-box; }
+    .wmb:hover, .wmb.on { background: #262a33; }
+    .wmb:active { transform: scale(.92); }
+    .wmb svg { width: 18px; height: 18px; }
+    .wmb svg path { transition: transform .3s ${WBE}; transform-origin: center; }
+    .wmb.on svg path { transform: scaleX(.75); }
+    .wmb .dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #ffd84d; transform: scale(0); transition: transform .3s cubic-bezier(.34,1.8,.64,1); }
+    .wmb.filtered .dot { transform: scale(1); }
+    .wmenu { position: absolute; top: 40px; right: 0; z-index: 3; width: 210px; background: #232731; border: 1px solid #3a3f4b; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 6px;
+      transform-origin: top right; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.94); transition: opacity .16s, transform .18s, visibility 0s .18s; }
+    .wmenu.open { opacity: 1; visibility: visible; transform: none; transition: opacity .2s, transform .3s ${WBE}, visibility 0s; }
+    .wmenu.open button { animation: wbMin .3s ${WBE} both; }
+    @keyframes wbMin { from { opacity: 0; transform: translateX(6px); } }
+    .wmenu .lb { color: #8f98a8; font-size: 11px; padding: 4px 8px 2px; }
+    .wmenu button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 13px; color: #e6e8ec; transition: background .12s; }
+    .wmenu button:hover { background: #2f3440; }
+    .wmenu button:active { transform: scale(.97); }
+    .wmenu .ck { width: 14px; color: #ffd84d; font-weight: 700; }
+    .wmenu .c { margin-left: auto; color: #8f98a8; font-size: 11px; }
+    .wmenu hr { border: 0; border-top: 1px solid #2c313c; margin: 4px 2px; }
+    .wlist { overflow-y: auto; padding: 8px 10px 14px; flex: 1; overscroll-behavior: contain; }
+    .wc { background: #15181e; border: 1px solid #2c313c; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; line-height: 1.45; overflow: hidden;
+      transition: background .15s, border-color .15s, transform .12s; }
+    .wc:hover { background: #191c23; border-color: #353b47; }
+    .wc:active { transform: scale(.99); }
+    .wc.in { animation: wbIn .38s ${WBE} both; }
+    @keyframes wbIn { from { opacity: 0; transform: translateY(10px); } }
+    .wc.out { animation: wbOut .32s cubic-bezier(.4,0,.2,1) forwards; pointer-events: none; }
+    @keyframes wbOut { to { opacity: 0; transform: translateX(40px); height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 0; border-width: 0; } }
+    .wtop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    .ww { font-size: 15px; font-weight: 700; color: #fff; flex: none; }
+    .wpr { color: #8f98a8; font-size: 11px; flex: none; }
+    .wja { color: #ffd84d; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .wact { margin-left: auto; display: flex; gap: 4px; flex: none; }
+    .wact button { all: unset; background: #2d3340; color: #ddd; border-radius: 5px; padding: 0 6px; font-size: 11px; line-height: 20px; transition: background .15s, color .15s, transform .1s; }
+    .wact button:hover { background: #3b4352; }
+    .wact button:active { transform: scale(.9); }
+    .wact .wspk.play { animation: wbPulse .6s ease; }
+    @keyframes wbPulse { 30% { transform: scale(1.25); background: #3b4b6a; } }
+    .wact .wdel.arm { background: #4a2328; color: #ffb3a8; animation: wbShake .3s ease; }
+    @keyframes wbShake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+    .wctx { font-size: 12px; color: #dfe2e7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .wc.open .wctx { white-space: normal; }
+    .whl { background: rgba(255,214,0,.28); color: #ffe066; border-radius: 3px; padding: 0 2px; }
+    .wsja { color: #c9ced6; font-size: 12px; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s ${WBE}, opacity .25s; }
+    .wsja > div { overflow: hidden; }
+    .wc.open .wsja { grid-template-rows: 1fr; opacity: 1; }
+    .wmeta { color: #8f98a8; font-size: 11px; margin-top: 1px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
+    .wmeta .tt { overflow: hidden; text-overflow: ellipsis; }
+    .wpf { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; line-height: 16px; flex: none; color: #fff; }
+    .wpf.disney { background: #1b3a8c; } .wpf.netflix { background: #b1060f; } .wpf.youtube { background: #c4302b; } .wpf.prime { background: #1a6fa8; }
+    .wempty { text-align: center; color: #8f98a8; padding: 40px 10px; animation: wbIn .4s ${WBE} both; }
+    .wfoot { padding: 8px 12px; border-top: 1px solid #2c313c; color: #8f98a8; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+    .wfoot button { all: unset; margin-left: auto; color: #6ebeff; }
+    .wfoot button:hover { text-decoration: underline; }
+    @media (prefers-reduced-motion: reduce) { .wbBtn, .wbPanel, .wbPanel * { animation: none !important; transition: none !important; } }`;
+
+  function wbEnsure() {
+    ensureUI();
+    if (wbEl) return;
+    const st = document.createElement("style");
+    st.textContent = WB_CSS;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `
+      <button class="wbBtn" title="単語帳を開く">📒 <b>単語帳</b><span class="n"></span></button>
+      <div class="wbPanel" role="dialog" aria-label="単語帳">
+        <div class="wph">
+          <div class="wrow"><h2>📒 単語帳</h2><span class="wcnt"></span><button class="wx" title="閉じる（Esc）">✕</button></div>
+          <div class="wseg"><button class="on" data-f="all">すべて</button><button data-f="title">この作品</button></div>
+          <div class="wsrow">
+            <input class="wq" type="search" placeholder="検索（英語・日本語）" autocomplete="off" spellcheck="false">
+            <button class="wmb" title="しぼりこみ・並び順"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span class="dot"></span></button>
+            <div class="wmenu"></div>
+          </div>
+        </div>
+        <div class="wlist"></div>
+        <div class="wfoot">閉じると一時停止のまま戻ります<button class="wfull">大きい画面で開く ↗</button></div>
+      </div>`;
+    shadow.appendChild(st);
+    shadow.appendChild(wrap);
+    wbEl = {
+      btn: wrap.querySelector(".wbBtn"), n: wrap.querySelector(".wbBtn .n"), panel: wrap.querySelector(".wbPanel"),
+      cnt: wrap.querySelector(".wcnt"), seg: wrap.querySelector(".wseg"), q: wrap.querySelector(".wq"),
+      mb: wrap.querySelector(".wmb"), menu: wrap.querySelector(".wmenu"), list: wrap.querySelector(".wlist")
+    };
+    // ボタンと単語帳の中の操作は、Disney+ には届けない（クリックで再生されたり、キーで操作されたりしないように）
+    for (const el of [wbEl.btn, wbEl.panel]) {
+      for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "keydown", "keyup", "keypress", "touchstart"])
+        el.addEventListener(t, (e) => e.stopPropagation());
+    }
+    wbEl.btn.addEventListener("click", wbShow);
+    wrap.querySelector(".wx").addEventListener("click", wbHide);
+    wrap.querySelector(".wfull").addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "openWordbook" }).catch(() => {}); } catch {} });
+    wbEl.seg.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      wbF = b.dataset.f;
+      wbEl.seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      wbEl.seg.classList.toggle("r", wbF === "title");
+      wbDraw(1);
+    });
+    wbEl.q.addEventListener("input", () => wbDraw(1));
+    wbEl.mb.addEventListener("click", (e) => { e.stopPropagation(); wbMenu(!wbEl.menu.classList.contains("open")); });
+    wbEl.menu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.pf) wbPf = b.dataset.pf;
+      if (b.dataset.sort) wbSort = b.dataset.sort;
+      wbMenu(false); wbDraw(1);
+    });
+    wbEl.panel.addEventListener("click", () => wbMenu(false));
+    wbEl.list.addEventListener("click", wbListClick);
+  }
+  function wbMenu(open) { if (!wbEl) return; wbEl.menu.classList.toggle("open", open); wbEl.mb.classList.toggle("on", open); }
+  function wbEsc() { if (wbEl && wbEl.menu.classList.contains("open")) wbMenu(false); else wbHide(); }
+
+  const wbDate = (t) => { const d = new Date(t || 0); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  function wbSentence(v) {
+    const s = v.sentence || "", w = v.word || "";
+    const i = typeof v.offset === "number" && w && s.substr(v.offset, w.length) === w ? v.offset : s.indexOf(w);
+    if (!w || i < 0) return esc(s);
+    return esc(s.slice(0, i)) + `<span class="whl">${esc(s.slice(i, i + w.length))}</span>` + esc(s.slice(i + w.length));
+  }
+  function wbDraw(anim) {
+    if (!wbEl) return;
+    const all = Object.entries(book).map(([key, v]) => ({ key, ...v }));
+    wbEl.n.textContent = all.length;
+    const title = pageTitle();
+    const base = all.filter((v) => (wbF !== "title" || (v.title || "") === title) && (wbPf === "all" || pfKey(v) === wbPf));
+    const q = wbEl.q.value.trim().toLowerCase();
+    const list = q ? base.filter((v) => [v.word, v.base, v.ja, v.sentence, v.sentenceJa, v.title, ...(v.terms || []).flatMap((t) => t.terms || [])]
+      .join(" ").toLowerCase().includes(q)) : base;
+    if (wbSort === "old") list.sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+    else if (wbSort === "abc") list.sort((a, b) => (a.base || a.word || "").localeCompare(b.base || b.word || ""));
+    else list.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    wbEl.cnt.textContent = (q ? list.length + " / " : "") + base.length + " 語";
+    wbEl.mb.classList.toggle("filtered", wbPf !== "all" || wbSort !== "new");
+    const cnt = (k) => all.filter((v) => k === "all" || pfKey(v) === k).length;
+    wbEl.menu.innerHTML = `<div class="lb">サービス</div>` +
+      [["all", "すべてのサービス"], ...Object.entries(PLATFORMS)].map(([k, l]) =>
+        `<button data-pf="${k}"><span class="ck">${wbPf === k ? "✓" : ""}</span>${k === "all" ? l : `<span class="wpf ${k}">${l}</span>`}<span class="c">${cnt(k)}</span></button>`).join("") +
+      `<hr><div class="lb">並び順</div>` +
+      [["new", "新しい順"], ["old", "古い順"], ["abc", "ABC順"]].map(([k, l]) =>
+        `<button data-sort="${k}"><span class="ck">${wbSort === k ? "✓" : ""}</span>${l}</button>`).join("");
+    if (!list.length) {
+      wbEl.list.innerHTML = `<div class="wempty">${q ? "見つかりませんでした" : !all.length ? "まだ単語がありません。<br>字幕の単語をクリックすると保存されます。" : wbF === "title" ? "この作品で保存した単語はまだありません" : "このサービスで保存した単語はまだありません"}</div>`;
+      return;
+    }
+    wbEl.list.innerHTML = list.map((v, i) => {
+      const pf = pfKey(v);
+      return `<div class="wc${anim ? " in" : ""}${wbOpenCards.has(v.key) ? " open" : ""}" data-key="${esc(v.key)}"${anim ? ` style="animation-delay:${Math.min(i, 10) * 35 + (anim === "panel" ? 120 : 0)}ms"` : ""}>
+        <div class="wtop"><span class="ww">${esc(v.word || v.base)}</span>${v.phonetic ? `<span class="wpr">${esc(v.phonetic)}</span>` : ""}<span class="wja">${esc(v.ja || "")}</span>
+          <span class="wact"><button class="wspk" title="発音">🔊</button><button class="wdel">削除</button></span></div>
+        ${v.sentence ? `<div class="wctx">${wbSentence(v)}</div>` : ""}
+        <div class="wsja"><div>${(v.terms || []).map((t) => esc(`${t.pos}: ${(t.terms || []).join("、")}`)).join("<br>")}${v.sentenceJa ? (v.terms && v.terms.length ? "<br>" : "") + esc(v.sentenceJa) : ""}</div></div>
+        <div class="wmeta"><span class="wpf ${pf}">${esc(PLATFORMS[pf] || pf)}</span>${v.title ? `<span class="tt">${esc(v.title)}</span>` : ""}<span>・ ${wbDate(v.savedAt)}</span></div>
+      </div>`;
+    }).join("");
+  }
+  function wbListClick(e) {
+    const c = e.target.closest(".wc"); if (!c) return;
+    const key = c.dataset.key, v = book[key]; if (!v) return;
+    if (e.target.closest(".wspk")) {
+      const b = e.target.closest(".wspk"); b.classList.remove("play"); void b.offsetWidth; b.classList.add("play");
+      speak(v.base || v.word);
+    } else if (e.target.closest(".wdel")) {
+      const d = e.target.closest(".wdel");
+      if (wbArmed === key) {
+        wbArmed = null; clearTimeout(wbArmT);
+        c.style.height = c.offsetHeight + "px"; c.classList.add("out");
+        setTimeout(() => {
+          delete book[key]; wbOpenCards.delete(key); rebuildForms(); persist(); refreshSaved(true); wbDraw();
+          wbEl.n.classList.remove("bump"); void wbEl.n.offsetWidth; wbEl.n.classList.add("bump");
+        }, 320);
+      } else {
+        wbArmed = key; d.classList.add("arm"); d.textContent = "もう一度で削除";
+        clearTimeout(wbArmT);
+        wbArmT = setTimeout(() => { if (wbArmed === key) { wbArmed = null; d.classList.remove("arm"); d.textContent = "削除"; } }, 3000);
+      }
+    } else {
+      c.classList.toggle("open");
+      if (c.classList.contains("open")) wbOpenCards.add(key); else wbOpenCards.delete(key);
+    }
+  }
+  function wbShow() {
+    wbEnsure(); attachHost();
+    wbOpen = true; wbArmed = null;
+    wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show");
+    wbDraw("panel");
+    setTimeout(() => { if (wbOpen) try { wbEl.q.focus({ preventScroll: true }); } catch {} }, 230);
+  }
+  function wbHide() {
+    if (!wbEl || !wbOpen) return;
+    wbOpen = false; wbMenu(false);
+    wbEl.panel.classList.remove("open");
+    try { wbEl.q.blur(); } catch {}
+    wbCheck();
+  }
+  // いちばん大きく映っている動画が、自分で一時停止されているか
+  function wbMainVideo() {
+    let best = null, area = 0;
+    for (const v of findVideos()) {
+      if (!v.isConnected || v.readyState === 0) continue;
+      const r = v.getBoundingClientRect(), a = r.width * r.height;
+      if (r.width > 200 && a > area) { best = v; area = a; }
+    }
+    return best;
+  }
+  function wbCheck() {
+    const v = wbMainVideo();
+    const show = settings.enabled && v && v.paused && !v.ended && v.currentTime > 0 && !pausedByUs.includes(v);
+    if (!show) {
+      if (wbOpen && v && !v.paused) wbHide(); // 再生が始まったら閉じる
+      if (wbEl) wbEl.btn.classList.remove("show");
+      return;
+    }
+    if (wbOpen) return;
+    wbEnsure(); attachHost();
+    wbEl.n.textContent = Object.keys(book).length;
+    wbEl.btn.classList.add("show");
+  }
+  let wbT = 0;
+  const wbLater = () => { clearTimeout(wbT); wbT = setTimeout(wbCheck, 60); };
+  for (const t of ["pause", "play", "playing", "ended", "emptied", "seeked"]) document.addEventListener(t, (e) => { if (e.target instanceof HTMLVideoElement) wbLater(); }, true);
+  document.addEventListener("fullscreenchange", () => setTimeout(wbCheck, 120));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wbOpen) wbEsc(); }, true);
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== "local" || !ch.wordbook || !wbEl) return;
+      if (wbOpen) { if (!wbEl.list.querySelector(".wc.out")) wbDraw(); } else wbEl.n.textContent = Object.keys(book).length;
+    });
+  } catch {}
+
   // テスト用：ページから音声データを渡せるようにする
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data && e.data.__subdict === "vadtest") feedAudio(e.data.t, e.data.frames);
