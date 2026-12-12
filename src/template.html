@@ -3934,18 +3934,16 @@ async function acctPull(){
 var inboxBusy=false;
 // アカウントの記録を読み込んでいる最中なら、それが終わってから取り込む（取り込んだカードを古い記録で上書きしないように）
 var acctLoadP=null;
-// [調査用・あとで消す] 受け取り箱の動きを端末に記録する（次に Xcode で Run したとき、記録を Xcode のログに出す）
-function ibLog(m){const line=new Date().toTimeString().slice(0,8)+' '+m;try{const k=KEY+'-iblog';const a=JSON.parse(localStorage.getItem(k)||'[]');a.push(line);localStorage.setItem(k,JSON.stringify(a.slice(-60)))}catch(e){}try{console.log('[inbox] '+line)}catch(e){}}
-try{console.log('[inbox-log] '+JSON.parse(localStorage.getItem(KEY+'-iblog')||'[]').join(' | '))}catch(e){}
-async function pullInbox(why){
-  if(inboxBusy||!AU||!FB_ON||window.__meemoryWiped){ibLog('pull skip '+(why||'')+' busy='+inboxBusy+' AU='+!!AU);return} inboxBusy=true;
+// v428 の調査用の記録を端末から消す
+try{localStorage.removeItem(KEY+'-iblog')}catch(e){}
+async function pullInbox(){
+  if(inboxBusy||!AU||!FB_ON||window.__meemoryWiped)return; inboxBusy=true;
   try{
-    ibLog('pull start '+(why||'')+' hidden='+document.hidden+' online='+navigator.onLine);
     try{if(acctLoadP)await acctLoadP}catch(e){}
-    const t=await auToken(); if(!t){ibLog('pull no token');return}
-    const r=await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); if(!r.ok){ibLog('pull GET '+r.status);return}
-    const box=await r.json(); if(!box||typeof box!=='object'){ibLog('pull empty');return}
-    const keys=Object.keys(box).filter(k=>box[k]&&box[k].en); ibLog('pull got '+keys.length+' '+keys.slice(0,5).join(',')); if(!keys.length)return;
+    const t=await auToken(); if(!t)return;
+    const r=await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); if(!r.ok)return;
+    const box=await r.json(); if(!box||typeof box!=='object')return;
+    const keys=Object.keys(box).filter(k=>box[k]&&box[k].en); if(!keys.length)return;
     keys.sort((a,b)=>(box[a].at||0)-(box[b].at||0));
     let dk=S.decks.find(d=>d.movie), made=false;
     if(!dk){dk={id:'d'+Date.now().toString(36),name:'映画の単語帳',movie:1,cards:[]};made=true}
@@ -3953,7 +3951,6 @@ async function pullInbox(why){
     for(const k of keys){const w=box[k]; const en=String(w.en||'').trim(), jp=String(w.jp||'').trim();
       if(!en||!jp||have.has(normEn(en)))continue; have.add(normEn(en));
       const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); dk.cards.push(c); n++}
-    ibLog('pull added '+n+' deck='+dk.name+' cards='+dk.cards.length+(made?' new':''));
     if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id){selectDeck(dk.id,true);header();refresh(false)}
       if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib();
       const say=()=>toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`);
@@ -3964,9 +3961,8 @@ async function pullInbox(why){
       else say()}
     // remove only what was read (words the extension adds meanwhile stay for next time)
     const del={}; keys.forEach(k=>del[k]=null);
-    const rd=await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`,{method:'PATCH',body:JSON.stringify(del),headers:{'Content-Type':'application/json'}});
-    ibLog('pull removed '+rd.status);
-  }catch(e){ibLog('pull error '+(e&&e.message||e))}finally{inboxBusy=false}
+    await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`,{method:'PATCH',body:JSON.stringify(del),headers:{'Content-Type':'application/json'}});
+  }catch(e){}finally{inboxBusy=false}
 }
 function acMsg(t,bad){const m=$('acMsg');if(!m)return;m.textContent=t||'';m.className='sync-msg'+(bad?' bad':'')}
 function renderAcct(){
@@ -4034,7 +4030,7 @@ function initAcct(){initContact();
     }catch(e){acMsg(String(e.message||e),1);$('acDelGo').disabled=$('acDelCancel').disabled=false}
   };
   // on opening: if another phone saved newer progress to the account, take it
-  if(AU)acctLoadP=acctPull().then(c=>{ibLog('acctPull(open) cloud='+(c&&c.updatedAt)+' local='+S.updatedAt);if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){ibLog('applyCloud(open)');applyCloud(c)}else{syncDirty=true;scheduleSync()}}).catch(()=>{});
+  if(AU)acctLoadP=acctPull().then(c=>{if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0))applyCloud(c);else{syncDirty=true;scheduleSync()}}).catch(()=>{});
 }
 // put a saved record (from the cloud) into this phone
 function applyCloud(d){
@@ -7277,16 +7273,14 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='1')mark(false); else if(e.key==='2')mark(true);
 });
 header(); setTab(tab); initSync(); initAcct();
-ibLog('launch AU='+!!AU+' updatedAt='+S.updatedAt);
-setTimeout(()=>pullInbox('launch'),1500);
+setTimeout(pullInbox,1500);
 // アプリに戻ってきたとき：ほかの端末（パソコンなど）で増えた記録を読み込み、拡張機能から届いた単語も取り込んで、画面を新しくする
 var resumeAt=0;
 async function resumeSync(force){
   if((document.hidden&&!force)||!AU||window.__meemoryWiped||Date.now()-resumeAt<5000)return; resumeAt=Date.now();
-  ibLog('resumeSync');
-  acctLoadP=acctPull().then(c=>{ibLog('acctPull(resume) cloud='+(c&&c.updatedAt)+' local='+S.updatedAt);if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){ibLog('applyCloud(resume)');applyCloud(c);renderDeckBar();if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib()}}).catch(()=>{});
+  acctLoadP=acctPull().then(c=>{if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){applyCloud(c);renderDeckBar();if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib()}}).catch(()=>{});
   await acctLoadP;
-  pullInbox('resume');
+  pullInbox();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSync()});
 addEventListener('pageshow',e=>{if(e.persisted)resumeSync()});
@@ -7299,22 +7293,21 @@ async function inboxWatch(){
   try{inboxES&&inboxES.close()}catch(e){}
   const t=await auToken(); if(!t)return;
   inboxES=new EventSource(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); inboxESAt=Date.now();
-  const onData=e=>{try{const d=JSON.parse(e.data);const v=d&&d.data;if(v&&typeof v==='object'&&Object.values(v).some(x=>x&&(x.en||typeof x==='object')))pullInbox('watch')}catch(err){}};
+  const onData=e=>{try{const d=JSON.parse(e.data);const v=d&&d.data;if(v&&typeof v==='object'&&Object.values(v).some(x=>x&&(x.en||typeof x==='object')))pullInbox()}catch(err){}};
   inboxES.addEventListener('put',onData); inboxES.addEventListener('patch',onData);
   const again=()=>{try{inboxES.close()}catch(e){}inboxES=null;setTimeout(inboxWatch,5000)};
   inboxES.addEventListener('auth_revoked',again); inboxES.addEventListener('cancel',again); inboxES.onerror=()=>{if(inboxES&&inboxES.readyState===2)again()};
 }
 setTimeout(inboxWatch,2500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){try{inboxES&&inboxES.close()}catch(e){}inboxES=null}else inboxWatch()});
-setInterval(()=>{if(!document.hidden){inboxWatch();pullInbox('60s')}},60000);
-document.addEventListener('visibilitychange',()=>ibLog('visibility '+(document.hidden?'hidden':'visible')));
+setInterval(()=>{if(!document.hidden){inboxWatch();pullInbox()}},60000);
 // iOS アプリ（Capacitor）では、ホーム画面から戻ったときに 'resume'、離れたときに 'pause' が届く。
 // visibilitychange が来ないことや、裏にいるあいだに見張りの接続が切れたまま残ることがあるので、ここでもつなぎ直して取り込む。
 // 戻った直後は電波がまだつながっていないことがあるので、少し待ってもう一度だけ受け取り箱を見る。
-document.addEventListener('pause',()=>{ibLog('pause');try{inboxES&&inboxES.close()}catch(e){}inboxES=null});
-document.addEventListener('resume',()=>{ibLog('resume');try{inboxES&&inboxES.close()}catch(e){}inboxES=null; resumeAt=0;
+document.addEventListener('pause',()=>{try{inboxES&&inboxES.close()}catch(e){}inboxES=null});
+document.addEventListener('resume',()=>{try{inboxES&&inboxES.close()}catch(e){}inboxES=null; resumeAt=0;
   setTimeout(()=>{resumeSync(true);inboxWatch()},400);
-  setTimeout(()=>{if(!document.hidden){inboxWatch();pullInbox('resume+4s')}},4000)});
+  setTimeout(()=>{if(!document.hidden){inboxWatch();pullInbox()}},4000)});
 
 (function(){const s=document.getElementById('splash');if(!s)return;
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
