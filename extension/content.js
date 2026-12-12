@@ -2355,7 +2355,13 @@
       wbDraw(1);
     });
     wbEl.q.addEventListener("input", () => wbDraw(1));
-    wbEl.mb.addEventListener("click", (e) => { e.stopPropagation(); wbMenu(!wbEl.menu.classList.contains("open")); });
+    wbEl.mb.addEventListener("click", (e) => { e.stopPropagation(); wbMenu(true); }); // 乗せて開いたあとに押しても閉じない
+    // 三本線も、マウスを乗せるだけで開き（0.12秒）、三本線とメニューから外すだけで閉じる（0.3秒）
+    let mEnterT = 0, mLeaveT = 0;
+    const mIn = () => { clearTimeout(mLeaveT); clearTimeout(mEnterT); if (!wbEl.menu.classList.contains("open")) mEnterT = setTimeout(() => wbMenu(true), 120); };
+    const mOut = () => { clearTimeout(mEnterT); clearTimeout(mLeaveT); mLeaveT = setTimeout(() => wbMenu(false), 300); };
+    wbEl.mb.addEventListener("mouseenter", mIn); wbEl.mb.addEventListener("mouseleave", mOut);
+    wbEl.menu.addEventListener("mouseenter", () => clearTimeout(mLeaveT)); wbEl.menu.addEventListener("mouseleave", mOut);
     wbEl.menu.addEventListener("click", (e) => {
       e.stopPropagation();
       const b = e.target.closest("button"); if (!b) return;
