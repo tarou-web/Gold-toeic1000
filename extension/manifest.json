@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "字幕ホバー辞書 (Disney+)",
-  "version": "3.10.4",
+  "version": "3.11.0",
   "description": "Disney+の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
   "permissions": [
     "storage",

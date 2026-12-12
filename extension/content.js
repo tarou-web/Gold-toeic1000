@@ -2342,7 +2342,109 @@
     .wfoot { padding: 8px 12px; border-top: 1px solid #2c313c; color: #8f98a8; font-size: 12px; display: flex; gap: 8px; align-items: center; }
     .wfoot button { all: unset; margin-left: auto; color: #6ebeff; }
     .wfoot button:hover { text-decoration: underline; }
-    @media (prefers-reduced-motion: reduce) { .wbBtn, .wbPanel, .wbPanel * { animation: none !important; transition: none !important; } }`;
+    /* ---- v3.11.0：送り先（Meemory の単語帳）と、単語ごとの送るボタン ---- */
+    .dst { position: relative; }
+    .dbtn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; padding: 6px 10px;
+      transition: background .15s, border-color .15s, transform .1s; }
+    .dbtn:hover, .dbtn.on { background: #191c23; border-color: #4a5160; }
+    .dbtn:active { transform: scale(.985); }
+    .dbtn.off { cursor: default; } .dbtn.off:hover { background: #0f1115; border-color: #2c313c; } .dbtn.off:active { transform: none; }
+    .dbtn .lb { color: #8f98a8; font-size: 12px; flex: none; }
+    .dbtn .nm { font-weight: 700; color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+    .dbtn.off .nm { font-weight: 400; color: #8f98a8; font-size: 12px; }
+    .dbtn .nm.swap { animation: wbNmSwap .42s ${WBE}; }
+    @keyframes wbNmSwap { 0% { opacity: 0; transform: translateY(8px); } }
+    .dbtn .dc { color: #8f98a8; font-size: 12px; flex: none; }
+    .dbtn .dc.bump { animation: wbBump .35s ${WBE}; }
+    .dbtn .sy { margin-left: auto; flex: none; font-size: 11px; color: #8f98a8; display: flex; align-items: center; gap: 5px; }
+    .dbtn .sy .dt { width: 7px; height: 7px; border-radius: 50%; background: #5fd08f; }
+    .dbtn .sy.ing .dt { background: #ffd84d; animation: wbSyP 1s ease-out infinite; }
+    .dbtn .sy.bad .dt { background: #e0685a; }
+    @keyframes wbSyP { from { box-shadow: 0 0 0 0 #ffd84d88; } to { box-shadow: 0 0 0 6px #ffd84d00; } }
+    .dbtn .cv { flex: none; color: #aaa; transition: transform .3s ${WBE}; }
+    .dbtn.on .cv { transform: rotate(180deg); }
+    .dmenu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 4; background: #232731; border: 1px solid #3a3f4b; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 6px;
+      transform-origin: top center; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.97); transition: opacity .16s, transform .18s, visibility 0s .18s; max-height: 60vh; overflow-y: auto; }
+    .dmenu.open { opacity: 1; visibility: visible; transform: none; transition: opacity .2s, transform .3s ${WBE}, visibility 0s; }
+    .dmenu.open > * { animation: wbDIn .3s ${WBE} both; }
+    @keyframes wbDIn { from { opacity: 0; transform: translateY(-4px); } }
+    .dmenu .lb { color: #8f98a8; font-size: 11px; padding: 4px 8px 2px; display: flex; }
+    .dmenu .lb span { margin-left: auto; }
+    .dmenu .it { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; color: #e6e8ec; transition: background .12s; }
+    .dmenu .it:hover { background: #2f3440; }
+    .dmenu .it:active { transform: scale(.98); }
+    .dmenu .ck { width: 14px; color: #ffd84d; font-weight: 700; flex: none; }
+    .dmenu .c { margin-left: auto; color: #8f98a8; font-size: 11px; flex: none; }
+    .dmenu .it .nn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dmenu .it.new2 { animation: wbNewIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes wbNewIn { 0% { opacity: 0; transform: scale(.8); } 60% { background: #3b4b6a; } }
+    .dmenu .em { color: #8f98a8; font-size: 12px; padding: 4px 8px; }
+    .dmenu hr { border: 0; border-top: 1px solid #2c313c; margin: 4px 2px; }
+    .dmenu .mk { color: #6ebeff; }
+    .dmenu .mk .pl { display: inline-grid; place-items: center; width: 14px; font-weight: 700; transition: transform .3s ${WBE}; }
+    .dmenu .mk:hover .pl { transform: rotate(90deg); }
+    .nf { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ${WBE}; }
+    .nf.open { grid-template-rows: 1fr; }
+    .nf > div { overflow: hidden; }
+    .nf .row { display: flex; gap: 6px; padding: 4px 4px 2px; }
+    .nf input { flex: 1; min-width: 0; background: #0f1115; border: 1px solid #4a5160; color: #e9ebef; border-radius: 7px; padding: 6px 9px; font: inherit; font-size: 14px; outline: none; cursor: text; }
+    .nf input:focus { border-color: #6ebeff; }
+    .nf input.bad { animation: wbShake .3s ease; border-color: #c0564a; }
+    .nf .ok { all: unset; flex: none; background: #ffd84d; color: #1c1f26; font-weight: 700; font-size: 13px; border-radius: 7px; padding: 0 12px; transition: filter .12s, transform .1s; }
+    .nf .ok:hover { filter: brightness(1.08); }
+    .nf .ok:active { transform: scale(.92); }
+    .nf .nt { font-size: 11px; color: #8f98a8; padding: 2px 6px 4px; }
+    .nf .nt.bad { color: #ff9d90; }
+    .wmeta { min-height: 22px; }
+    .wc { position: relative; transition: background .15s, border-color 1.2s ease, transform .12s; }
+    .wc.got { border-color: #3f7a5a; transition: background .15s, border-color .25s, transform .12s; }
+    .wc.got::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(95,208,143,.16) 50%, transparent 70%); transform: translateX(-100%); animation: wbSweep .7s ease-out forwards; pointer-events: none; }
+    @keyframes wbSweep { to { transform: translateX(100%); } }
+    .st { all: unset; margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 34px; height: 22px; border-radius: 999px; box-sizing: border-box; position: relative;
+      transition: background .2s, border-color .2s, transform .12s; }
+    .st svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ${WBE}; }
+    .st.none { width: 0; border: 0; visibility: hidden; }
+    .st.wait { background: #2c2a1a; color: #ffd84d; border: 1px solid #5a4a00; }
+    .st.go { background: transparent; color: #ffd84d; border: 1.5px solid #8a7520; cursor: pointer; }
+    .st.go:hover { background: #3a3313; border-color: #ffd84d; transform: scale(1.08); }
+    .st.go:hover svg { transform: translateX(2px); }
+    .st.go:active { transform: scale(.88); }
+    .st.go.ing { pointer-events: none; border-color: #ffd84d; }
+    .st.go.ing svg { animation: wbFly .45s cubic-bezier(.5,0,.75,0) forwards; }
+    @keyframes wbFly { to { transform: translateX(18px); opacity: 0; } }
+    .st.go.ing::after { content: ""; position: absolute; top: 2px; left: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid #ffd84d; border-right-color: transparent;
+      opacity: 0; animation: wbSpinIn .6s linear .25s infinite; }
+    @keyframes wbSpinIn { from { opacity: 1; transform: rotate(0); } to { opacity: 1; transform: rotate(360deg); } }
+    .sp { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: wbSpin 1s linear infinite; display: inline-block; box-sizing: border-box; }
+    @keyframes wbSpin { to { transform: rotate(360deg); } }
+    .st.flip { animation: wbFlip .38s ${WBE} both; }
+    @keyframes wbFlip { 0% { opacity: 0; transform: rotateX(90deg); } }
+    .st.ok { background: #1d3a2b; color: #8fe3b3; border: 1px solid #2e5a42; animation: wbPop .5s cubic-bezier(.34,1.8,.64,1); }
+    @keyframes wbPop { 0% { transform: scale(.5); } }
+    .st.ok.bye { animation: wbBye .4s cubic-bezier(.4,0,.2,1) forwards; }
+    @keyframes wbBye { to { transform: scale(.4); opacity: 0; width: 0; border-width: 0; } }
+    .wtip { position: fixed; z-index: 2147483647; max-width: 240px; background: #0f1115; color: #e9ebef; border: 1px solid #3a3f4b; border-radius: 8px; padding: 6px 10px;
+      font: 12px/1.5 -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.6); pointer-events: none;
+      opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .25s ${WBE}; }
+    .wtip.on { opacity: 1; transform: none; }
+    .wtip b { color: #ffd84d; }
+    .wtip .g { color: #8f98a8; }
+    .wtip::after { content: ""; position: absolute; bottom: -5px; left: var(--ax, 14px); width: 8px; height: 8px; background: #0f1115; border-right: 1px solid #3a3f4b; border-bottom: 1px solid #3a3f4b; transform: rotate(45deg); }
+    .wtip.dn::after { bottom: auto; top: -5px; transform: rotate(-135deg); }
+    .wsend { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ${WBE}; border-top: 1px solid transparent; }
+    .wsend.open { grid-template-rows: 1fr; border-top-color: #2c313c; }
+    .wsend > div { overflow: hidden; }
+    .wsend .in2 { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; color: #c9ced6; }
+    .wsend .in2 b { color: #ffd84d; }
+    .wsend .all { all: unset; margin-left: auto; flex: none; background: #ffd84d; color: #1c1f26; font-weight: 700; border-radius: 7px; padding: 5px 12px; font-size: 12px; transition: filter .12s, transform .1s, opacity .2s; }
+    .wsend .all:hover { filter: brightness(1.08); }
+    .wsend .all:active { transform: scale(.93); }
+    .wsend .all.busy { opacity: .5; pointer-events: none; }
+    .wtoast { position: absolute; left: 50%; top: 12px; z-index: 5; transform: translate(-50%, -16px); opacity: 0; background: #232731; border: 1px solid #3a3f4b; color: #fff; border-radius: 999px;
+      padding: 7px 14px; font-size: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); transition: opacity .2s, transform .35s ${WBE}; pointer-events: none; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+    .wtoast.on { opacity: 1; transform: translate(-50%, 0); }
+    .wtoast b { color: #ffd84d; }
+    @media (prefers-reduced-motion: reduce) { .wbBtn, .wbPanel, .wbPanel *, .wtip { animation: none !important; transition: none !important; } }`;
 
   function wbEnsure() {
     ensureUI();
@@ -2355,6 +2457,10 @@
       <div class="wbPanel" role="dialog" aria-label="単語帳">
         <div class="wph">
           <div class="wrow"><h2>📒 単語帳</h2><span class="wcnt"></span><button class="wx" title="閉じる（Esc）">✕</button></div>
+          <div class="dst">
+            <button class="dbtn off"><span class="lb">送り先</span><span class="nm">Meemory を読み込み中…</span><span class="dc"></span><span class="sy"><i class="dt"></i><span class="syt"></span></span><span class="cv">▾</span></button>
+            <div class="dmenu"></div>
+          </div>
           <div class="wseg"><button class="on" data-f="all">すべて</button><button data-f="title">この作品</button></div>
           <div class="wsrow">
             <input class="wq" type="search" placeholder="検索（英語・日本語）" autocomplete="off" spellcheck="false">
@@ -2363,14 +2469,19 @@
           </div>
         </div>
         <div class="wlist"></div>
+        <div class="wsend"><div><div class="in2"><span class="stx"></span><button class="all">まとめて送る</button></div></div></div>
+        <div class="wtoast"></div>
         <div class="wfoot">閉じると一時停止のまま戻ります<button class="wfull">大きい画面で開く ↗</button></div>
-      </div>`;
+      </div>
+      <div class="wtip"></div>`;
     shadow.appendChild(st);
     shadow.appendChild(wrap);
     wbEl = {
       btn: wrap.querySelector(".wbBtn"), n: wrap.querySelector(".wbBtn .n"), panel: wrap.querySelector(".wbPanel"),
       cnt: wrap.querySelector(".wcnt"), seg: wrap.querySelector(".wseg"), q: wrap.querySelector(".wq"),
-      mb: wrap.querySelector(".wmb"), menu: wrap.querySelector(".wmenu"), list: wrap.querySelector(".wlist")
+      mb: wrap.querySelector(".wmb"), menu: wrap.querySelector(".wmenu"), list: wrap.querySelector(".wlist"),
+      dst: wrap.querySelector(".dst"), dbtn: wrap.querySelector(".dbtn"), dmenu: wrap.querySelector(".dmenu"),
+      send: wrap.querySelector(".wsend"), toast: wrap.querySelector(".wtoast"), tip: wrap.querySelector(".wtip")
     };
     // ボタンと単語帳の中の操作は、Disney+ には届けない（クリックで再生されたり、キーで操作されたりしないように）
     for (const el of [wbEl.btn, wbEl.panel]) {
@@ -2382,7 +2493,7 @@
         });
       // キーは、検索欄に打っているときだけ Disney+ に届けない
       for (const t of ["keydown", "keyup", "keypress"])
-        el.addEventListener(t, (e) => { if (e.composedPath()[0] === wbEl.q) e.stopPropagation(); });
+        el.addEventListener(t, (e) => { if (e.composedPath()[0] instanceof HTMLInputElement) e.stopPropagation(); });
     }
     // マウスを乗せるだけで開き（0.12秒）、単語帳から外すだけで閉じる（0.3秒。戻ってきたら閉じない）
     let enterT = 0, leaveT = 0;
@@ -2415,11 +2526,12 @@
       if (b.dataset.sort) wbSort = b.dataset.sort;
       wbMenu(false); wbDraw(1);
     });
-    wbEl.panel.addEventListener("click", () => wbMenu(false));
+    wbEl.panel.addEventListener("click", (e) => { wbMenu(false); if (!e.target.closest(".dst")) mmMenu(false); });
     wbEl.list.addEventListener("click", wbListClick);
+    mmBind();
   }
   function wbMenu(open) { if (!wbEl) return; wbEl.menu.classList.toggle("open", open); wbEl.mb.classList.toggle("on", open); }
-  function wbEsc() { if (wbEl && wbEl.menu.classList.contains("open")) wbMenu(false); else wbHide(); }
+  function wbEsc() { if (wbEl && wbEl.dmenu.classList.contains("open")) mmMenu(false); else if (wbEl && wbEl.menu.classList.contains("open")) wbMenu(false); else wbHide(); }
 
   const wbDate = (t) => { const d = new Date(t || 0); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
   function wbSentence(v) {
@@ -2450,6 +2562,7 @@
       [["new", "新しい順"], ["old", "古い順"], ["abc", "ABC順"]].map(([k, l]) =>
         `<button data-sort="${k}"><span class="ck">${wbSort === k ? "✓" : ""}</span>${l}</button>`).join("");
     if (!list.length) {
+      mmSendBar(list);
       wbEl.list.innerHTML = `<div class="wempty">${q ? "見つかりませんでした" : !all.length ? "まだ単語がありません。<br>字幕の単語をクリックすると保存されます。" : wbF === "title" ? "この作品で保存した単語はまだありません" : "このサービスで保存した単語はまだありません"}</div>`;
       return;
     }
@@ -2460,13 +2573,16 @@
           <span class="wact"><button class="wspk" title="発音">🔊</button><button class="wdel">削除</button></span></div>
         ${v.sentence ? `<div class="wctx">${wbSentence(v)}</div>` : ""}
         <div class="wsja"><div>${(v.terms || []).map((t) => esc(`${t.pos}: ${(t.terms || []).join("、")}`)).join("<br>")}${v.sentenceJa ? (v.terms && v.terms.length ? "<br>" : "") + esc(v.sentenceJa) : ""}</div></div>
-        <div class="wmeta"><span class="wpf ${pf}">${esc(PLATFORMS[pf] || pf)}</span>${v.title ? `<span class="tt">${esc(v.title)}</span>` : ""}<span>・ ${wbDate(v.savedAt)}</span></div>
+        <div class="wmeta"><span class="wpf ${pf}">${esc(PLATFORMS[pf] || pf)}</span>${v.title ? `<span class="tt">${esc(v.title)}</span>` : ""}<span>・ ${wbDate(v.savedAt)}</span>${mmStHtml(v.key)}</div>
       </div>`;
     }).join("");
+    mmSendBar();
   }
   function wbListClick(e) {
     const c = e.target.closest(".wc"); if (!c) return;
     const key = c.dataset.key, v = book[key]; if (!v) return;
+    if (e.target.closest(".st.go")) { mmSendOne(key, c); return; }
+    if (e.target.closest(".st")) return;
     if (e.target.closest(".wspk")) {
       const b = e.target.closest(".wspk"); b.classList.remove("play"); void b.offsetWidth; b.classList.add("play");
       speak(v.base || v.word);
@@ -2489,6 +2605,220 @@
       if (c.classList.contains("open")) wbOpenCards.add(key); else wbOpenCards.delete(key);
     }
   }
+  // ---- v3.11.0：Meemory の送り先と、単語ごとの状態（in＝送り先に入っている／wait＝送って取り込み待ち／go＝まだ） ----
+  let mmS = null, mmBusy = false, mmPollT = 0, mmSoonT = 0, mmSending = new Set();
+  const MM_ARW = `<svg viewBox="0 0 16 16"><path d="M3 8h9.5M8.7 3.8 12.9 8l-4.2 4.2"/></svg>`;
+  const MM_OK = `<svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.6 11.5 12.5 4.8"/></svg>`;
+  const mmOn = () => !!(mmS && mmS.auth && mmS.target);
+  const mmSt = (key) => (mmSending.has(key) ? "wait" : (mmS && mmS.status && mmS.status[key]) || "go");
+  function mmStHtml(key, cls = "") {
+    if (!mmOn()) return "";
+    const s = mmSt(key), n = esc(mmS.target.name);
+    if (s === "in") return `<span class="st none"></span>`;
+    if (s === "wait") return `<span class="st wait ${cls}" data-tip="<b>${n}</b> に送りました<br>Meemory を開くと入ります"><i class="sp"></i></span>`;
+    return `<button class="st go ${cls}" data-tip="Meemory の <b>${n}</b> に送る<br><span class='g'>まだこの単語帳に入っていません</span>">${MM_ARW}</button>`;
+  }
+  const mmNode = (html) => { const t = document.createElement("div"); t.innerHTML = html || `<span class="st none"></span>`; return t.firstElementChild; };
+  function mmToast(h) {
+    const t = wbEl.toast; t.innerHTML = h; t.classList.add("on");
+    clearTimeout(mmToast.t); mmToast.t = setTimeout(() => t.classList.remove("on"), 2200);
+  }
+  function mmSync(st, txt) { const y = wbEl.dbtn.querySelector(".sy"); y.classList.toggle("ing", st === "ing"); y.classList.toggle("bad", st === "bad"); y.querySelector(".syt").textContent = txt || ""; }
+  function mmHead(swap) {
+    const b = wbEl.dbtn, nm = b.querySelector(".nm"), dc = b.querySelector(".dc");
+    b.classList.toggle("off", !mmOn());
+    if (!mmS) return;
+    if (!mmS.auth) {
+      nm.textContent = "Meemory と連携していません"; dc.textContent = ""; mmSync("", "");
+      b.dataset.tip = "拡張機能のアイコン（ポップアップ）から<br>Meemory と連携できます"; return;
+    }
+    delete b.dataset.tip;
+    if (!mmS.target) { nm.textContent = "Meemory の単語帳を読めませんでした"; dc.textContent = ""; mmSync("bad", "読み込めません"); return; }
+    nm.textContent = mmS.target.name;
+    if (swap) { nm.classList.remove("swap"); void nm.offsetWidth; nm.classList.add("swap"); }
+    const d = mmS.decks.find((x) => x.id === mmS.target.id);
+    dc.textContent = d ? d.count + "語" : mmS.target.movie ? "まだありません" : "";
+    if (!mmBusy) mmSync("", mmS.error ? "読み込めません" : "同期済み");
+    if (mmS.error) mmSync("bad", "読み込めません");
+  }
+  function mmMenuHtml() {
+    const tm = new Date(mmS.at || Date.now());
+    const ds = mmS.decks;
+    return `<div class="lb">Meemory の単語帳<span>同期 ${tm.getHours()}:${String(tm.getMinutes()).padStart(2, "0")}</span></div>` +
+      (ds.length ? ds.map((d) => `<button class="it${d.fresh ? " new2" : ""}" data-d="${esc(d.id)}"><span class="ck">${mmS.target.id === d.id ? "✓" : ""}</span><span class="nn">${esc(d.name)}</span><span class="c">${d.pending ? "これから作る" : d.count + "語"}</span></button>`).join("")
+        : `<div class="em">まだ自分の単語帳がありません。<br>何も選ばないと「映画の単語帳」に入ります。</div>`) +
+      `<hr><button class="it mk"><span class="pl">＋</span>新しい単語帳</button>
+      <div class="nf"><div><div class="row"><input maxlength="40" placeholder="単語帳の名前" autocomplete="off" spellcheck="false"><button class="ok">作る</button></div><div class="nt">Meemory にも同じ単語帳ができます（単語を送ったとき）</div></div></div>`;
+  }
+  function mmMenu(open) {
+    if (!wbEl) return;
+    if (open && !mmOn()) open = false;
+    const was = wbEl.dmenu.classList.contains("open");
+    if (open && !was) { wbEl.dmenu.innerHTML = mmMenuHtml(); mmLoad(true); }
+    wbEl.dmenu.classList.toggle("open", open); wbEl.dbtn.classList.toggle("on", open);
+  }
+  // 状態を Meemory（アカウント）から読み直す。前と変わった単語だけ札を替える
+  async function mmLoad(force, how) {
+    if (!wbEl || mmBusy) return;
+    mmBusy = true; if (mmS && mmS.auth) mmSync("ing", "同期中");
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: "meemoryState", force }); } catch (e) { r = { error: String(e.message || e) }; }
+    mmBusy = false;
+    if (!r) return;
+    if (r.error) { if (mmS) { mmS.error = r.error; mmHead(); } else { mmS = { auth: true, error: r.error, decks: [], target: null, status: {} }; mmHead(); } return; }
+    mmApply(r, how);
+  }
+  function mmLoadSoon() { clearTimeout(mmSoonT); mmSoonT = setTimeout(() => mmLoad(true), 600); }
+  function mmApply(r, how) {
+    const old = mmS, oldOn = mmOn(), changedTgt = old && old.target && r.target && old.target.id !== r.target.id;
+    if (old && old.decks && r.decks) for (const d of r.decks) if (!old.decks.some((x) => x.id === d.id) && how === "made") d.fresh = 1;
+    mmS = r;
+    mmHead(changedTgt);
+    if (wbEl.dmenu.classList.contains("open") && how !== "keepMenu") {
+      const nfOpen = wbEl.dmenu.querySelector(".nf.open"), sig = (x) => x && x.decks ? x.decks.map((d) => d.id + d.name + d.count + d.pending).join() + "|" + (x.target && x.target.id) : "";
+      if (!nfOpen && sig(old) !== sig(r)) wbEl.dmenu.innerHTML = mmMenuHtml();
+    }
+    if (!oldOn || !wbOpen) { if (wbOpen) wbDraw(); }
+    else {
+      // 送り先が替わったら上から順にくるっと替える。同じ送り先なら、変わった札だけ
+      let i = 0;
+      for (const c of wbEl.list.querySelectorAll(".wc")) {
+        const key = c.dataset.key, cur = c.querySelector(".st"); if (!cur) continue;
+        const was = (old && old.status && old.status[key]) || "go", now = mmSt(key);
+        if (cur.classList.contains("ing") || cur.classList.contains("ok")) continue;
+        if (changedTgt) { const n = mmNode(mmStHtml(key, "flip")); n.style.animationDelay = Math.min(i++, 10) * 40 + "ms"; cur.replaceWith(n); c.classList.remove("got"); continue; }
+        if (was === now) continue;
+        if (now === "in") mmGot(c);
+        else cur.replaceWith(mmNode(mmStHtml(key, "flip")));
+      }
+      mmSendBar();
+    }
+    // 受け取り待ちがあるあいだは、4秒ごとに Meemory が取り込んだか見る
+    clearTimeout(mmPollT);
+    if (wbOpen && mmOn() && Object.values(mmS.status || {}).includes("wait")) mmPollT = setTimeout(() => mmLoad(true), 4000);
+  }
+  // Meemory に入った：✓ がポンと出て消え、カードのふちが緑になってから元に戻る
+  function mmGot(c) {
+    const cur = c.querySelector(".st"); if (!cur) return;
+    const n = mmNode(`<span class="st ok">${MM_OK}</span>`); cur.replaceWith(n); mmTip(null);
+    c.classList.remove("got"); void c.offsetWidth; c.classList.add("got");
+    clearTimeout(c._gT); c._gT = setTimeout(() => c.classList.remove("got"), 2600);
+    setTimeout(() => { n.classList.add("bye"); setTimeout(() => { if (n.isConnected) n.replaceWith(mmNode(`<span class="st none"></span>`)); }, 400); }, 1100);
+    const dc = wbEl.dbtn.querySelector(".dc"); dc.classList.remove("bump"); void dc.offsetWidth; dc.classList.add("bump");
+  }
+  async function mmSendOne(key, c) {
+    const b = c && c.querySelector(".st.go"); if (b) b.classList.add("ing"); mmTip(null);
+    mmSending.add(key);
+    const t0 = Date.now();
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: "meemorySendTo", keys: [key] }); } catch (e) { r = { error: String(e.message || e) }; }
+    await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - t0)))); // 回るのを少し見せる
+    mmSending.delete(key);
+    const c2 = wbEl.list.querySelector(`.wc[data-key="${CSS.escape(key)}"]`);
+    if (!r || r.error || r.noAuth) {
+      if (c2) { const cur = c2.querySelector(".st"); if (cur) cur.replaceWith(mmNode(mmStHtml(key, "flip"))); }
+      mmToast(r && r.noAuth ? "Meemory と連携していません" : "送れませんでした：" + esc((r && r.error) || "")); mmSendBar(); return;
+    }
+    mmSetCards([key], r);
+  }
+  // 送ったあと：回っている札を新しい状態に替えてから、ほかの単語の状態も合わせる
+  function mmSetCards(keys, r) {
+    const next = r.status || {};
+    const old = mmS; mmS = r;
+    for (const key of keys) {
+      const c = wbEl.list.querySelector(`.wc[data-key="${CSS.escape(key)}"]`);
+      const cur = c && c.querySelector(".st");
+      if (cur && !cur.classList.contains("ok")) { if (mmSt(key) === "in") mmGot(c); else cur.replaceWith(mmNode(mmStHtml(key, "flip"))); }
+    }
+    mmS = old;
+    if (mmS && mmS.status) { mmS = { ...mmS, status: { ...mmS.status } }; for (const key of keys) mmS.status[key] = next[key] || "go"; }
+    mmApply(r);
+  }
+  function mmSendBar(list) {
+    if (!wbEl) return;
+    const L = list || [...wbEl.list.querySelectorAll(".wc")].map((c) => ({ key: c.dataset.key }));
+    const n = mmOn() ? L.filter((v) => mmSt(v.key) === "go").length : 0;
+    wbEl.send.classList.toggle("open", n > 0);
+    if (n) wbEl.send.querySelector(".stx").innerHTML = `「${esc(mmS.target.name)}」にない単語が <b>${n}</b> 語あります`;
+  }
+  async function mmSendAll() {
+    const all = wbEl.send.querySelector(".all"); all.classList.add("busy");
+    const cards = [...wbEl.list.querySelectorAll(".wc")].filter((c) => mmSt(c.dataset.key) === "go");
+    // 1枚ずつ少しずらして回し始め、まとめて送る
+    cards.forEach((c, i) => setTimeout(() => { const b = c.querySelector(".st.go"); if (b) b.classList.add("ing"); }, Math.min(i, 12) * 90));
+    const keys = cards.map((c) => c.dataset.key);
+    keys.forEach((k) => mmSending.add(k));
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: "meemorySendTo", keys }); } catch (e) { r = { error: String(e.message || e) }; }
+    await new Promise((ok) => setTimeout(ok, Math.max(600, Math.min(keys.length, 12) * 90 + 300)));
+    keys.forEach((k) => mmSending.delete(k));
+    all.classList.remove("busy");
+    if (!r || r.error || r.noAuth) { mmToast(r && r.noAuth ? "Meemory と連携していません" : "送れませんでした：" + esc((r && r.error) || "")); wbDraw(); return; }
+    mmSetCards(keys, r);
+    mmToast(`<b>${keys.length}</b> 語を「${esc(r.target.name)}」に送りました`);
+  }
+  async function mmPick(deck, how) {
+    mmMenu(false);
+    let r = null;
+    try { r = await chrome.runtime.sendMessage({ type: "meemorySetTarget", deck }); } catch (e) { r = { error: String(e.message || e) }; }
+    if (!r || r.error) return r;
+    mmApply(r, how);
+    mmToast(how === "made" ? `<b>${esc(r.target.name)}</b> を作りました。これからはここに送ります` : `これからは <b>${esc(r.target.name)}</b> に送ります`);
+    return r;
+  }
+  async function mmMake() {
+    const i = wbEl.dmenu.querySelector(".nf input"), nt = wbEl.dmenu.querySelector(".nf .nt"); if (!i) return;
+    const v = i.value.trim();
+    const bad = (m) => { i.classList.remove("bad"); void i.offsetWidth; i.classList.add("bad"); if (m) { nt.textContent = m; nt.classList.add("bad"); } };
+    if (!v) return bad("名前を入れてください");
+    if (mmS.decks.some((d) => d.name === v)) return bad("同じ名前の単語帳があります");
+    // 一覧にポンと加えてから、送り先にする
+    const fake = mmNode(`<button class="it new2"><span class="ck"></span><span class="nn">${esc(v)}</span><span class="c">これから作る</span></button>`);
+    const hr = wbEl.dmenu.querySelector("hr"); if (hr) hr.before(fake);
+    wbEl.dmenu.querySelector(".nf").classList.remove("open");
+    await new Promise((ok) => setTimeout(ok, 380));
+    const r = await mmPick({ name: v }, "made");
+    if (r && r.error) { mmToast("作れませんでした：" + esc(r.error)); fake.remove(); }
+  }
+  // ボタンにカーソルを合わせると説明を出す（0.25秒。ボタンの上に出す）
+  let mmTipEl = null, mmTipT = 0;
+  function mmTip(el) {
+    clearTimeout(mmTipT); mmTipEl = el;
+    const t = wbEl && wbEl.tip; if (!t) return;
+    if (!el) { t.classList.remove("on"); return; }
+    mmTipT = setTimeout(() => {
+      if (mmTipEl !== el || !el.isConnected) return;
+      t.innerHTML = el.dataset.tip; t.classList.remove("on", "dn");
+      const r = el.getBoundingClientRect(), w = Math.min(240, t.offsetWidth), h = t.offsetHeight;
+      const x = Math.max(8, Math.min(innerWidth - w - 8, r.right - w + 4));
+      let y = r.top - h - 9; if (y < 8) { y = r.bottom + 9; t.classList.add("dn"); }
+      t.style.left = x + "px"; t.style.top = y + "px"; t.style.setProperty("--ax", Math.max(8, r.left + r.width / 2 - x - 4) + "px");
+      void t.offsetWidth; t.classList.add("on");
+    }, 250);
+  }
+  function mmBind() {
+    // 送り先：三本線と同じく、乗せて 0.12秒で開き、外して 0.3秒で閉じる（押しても開く。名前を打っているあいだは閉じない）
+    let eT = 0, lT = 0;
+    wbEl.dbtn.addEventListener("mouseenter", () => { clearTimeout(lT); clearTimeout(eT); if (!wbEl.dmenu.classList.contains("open")) eT = setTimeout(() => mmMenu(true), 120); });
+    wbEl.dst.addEventListener("mouseenter", () => clearTimeout(lT));
+    wbEl.dst.addEventListener("mouseleave", () => { clearTimeout(eT); clearTimeout(lT); lT = setTimeout(() => { const a = shadow.activeElement; if (!(a && a.closest && a.closest(".nf"))) mmMenu(false); }, 300); });
+    wbEl.dbtn.addEventListener("click", (e) => { e.stopPropagation(); clearTimeout(eT); if (!wbEl.dmenu.classList.contains("open")) mmMenu(true); });
+    wbEl.dmenu.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const it = e.target.closest("[data-d]");
+      if (it) { const d = mmS.decks.find((x) => x.id === it.dataset.d); if (!d || d.id === mmS.target.id) mmMenu(false); else mmPick({ id: d.id, name: d.name }); return; }
+      if (e.target.closest(".mk")) { const nf = wbEl.dmenu.querySelector(".nf"); nf.classList.toggle("open"); if (nf.classList.contains("open")) setTimeout(() => nf.querySelector("input").focus(), 120); return; }
+      if (e.target.closest(".nf .ok")) mmMake();
+    });
+    wbEl.dmenu.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".nf input")) { e.preventDefault(); mmMake(); } else if (e.key === "Escape") { e.stopPropagation(); mmMenu(false); } });
+    wbEl.dmenu.addEventListener("input", (e) => { const nt = wbEl.dmenu.querySelector(".nf .nt"); if (nt && nt.classList.contains("bad")) { nt.classList.remove("bad"); nt.textContent = "Meemory にも同じ単語帳ができます（単語を送ったとき）"; } });
+    wbEl.send.querySelector(".all").addEventListener("click", mmSendAll);
+    wbEl.panel.addEventListener("mouseover", (e) => { const el = e.composedPath()[0].closest && e.composedPath()[0].closest("[data-tip]"); if (el !== mmTipEl) mmTip(el || null); });
+    wbEl.panel.addEventListener("mouseleave", () => mmTip(null));
+    wbEl.panel.addEventListener("mousedown", () => mmTip(null));
+    wbEl.list.addEventListener("scroll", () => mmTip(null));
+  }
+
   // 再生中に開いたら、見ているあいだは止めて、閉じたら再生に戻す（自分で止めていたときは止めたまま）
   let wbPausedV = null, wbOverBtn = false, wbMoveAt = 0, wbIdleT = 0;
   function wbShow() {
@@ -2499,10 +2829,11 @@
     if (v && !v.paused) { wbPausedV = v; v.pause(); }
     wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show");
     wbDraw("panel");
+    mmLoad(true);
   }
   function wbHide() {
     if (!wbEl || !wbOpen) return;
-    wbOpen = false; wbMenu(false);
+    wbOpen = false; wbMenu(false); mmMenu(false); mmTip(null); clearTimeout(mmPollT);
     wbEl.panel.classList.remove("open");
     try { wbEl.q.blur(); const a = shadow.activeElement; if (a && a.blur) a.blur(); } catch {}
     const v = wbPausedV; wbPausedV = null;
@@ -2554,7 +2885,7 @@
   try {
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "local" || !ch.wordbook || !wbEl) return;
-      if (wbOpen) { if (!wbEl.list.querySelector(".wc.out")) wbDraw(); } else wbEl.n.textContent = Object.keys(book).length;
+      if (wbOpen) { if (!wbEl.list.querySelector(".wc.out")) wbDraw(); mmLoadSoon(); } else wbEl.n.textContent = Object.keys(book).length;
     });
   } catch {}
 

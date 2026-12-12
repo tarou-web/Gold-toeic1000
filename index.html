@@ -3974,15 +3974,25 @@ async function pullInbox(){
     const box=await r.json(); if(!box||typeof box!=='object')return;
     const keys=Object.keys(box).filter(k=>box[k]&&box[k].en); if(!keys.length)return;
     keys.sort((a,b)=>(box[a].at||0)-(box[b].at||0));
-    let dk=S.decks.find(d=>d.movie), made=false;
-    if(!dk){dk={id:'d'+Date.now().toString(36),name:'映画の単語帳',movie:1,cards:[]};made=true}
-    const have=new Set(dk.cards.map(c=>normEn(c.en))); let n=0;
+    // 送り先（拡張機能 v3.11.0 から。dk＝単語帳の id、dn＝名前）。印が無い単語は今までどおり「映画の単語帳」へ
+    const got=new Map(); // 単語帳 → {dk, made, have, n}
+    const deckFor=w=>{
+      const id=w.dk?String(w.dk).slice(0,40):'', nm=String(w.dn||'').trim().slice(0,40);
+      let dk=id?S.decks.find(d=>d.id===id):null;
+      if(!dk&&id&&nm)dk=S.decks.find(d=>!d.movie&&d.name===nm);
+      if(!dk&&!(id&&nm))dk=S.decks.find(d=>d.movie);
+      let g=dk&&got.get(dk); if(g)return g;
+      for(const x of got.values())if(x.made&&((id&&nm&&x.dk.id===id)||(!(id&&nm)&&x.dk.movie)))return x;
+      let made=false;
+      if(!dk){dk=id&&nm?{id,name:nm,cards:[]}:{id:'d'+Date.now().toString(36),name:'映画の単語帳',movie:1,cards:[]};made=true}
+      g={dk,made,have:new Set(dk.cards.map(c=>normEn(c.en))),n:0}; got.set(dk,g); return g};
     for(const k of keys){const w=box[k]; const en=String(w.en||'').trim(), jp=String(w.jp||'').trim();
-      if(!en||!jp||have.has(normEn(en)))continue; have.add(normEn(en));
-      const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); dk.cards.push(c); n++}
-    if(n){ if(made)S.decks.push(dk); save(); renderDeckBar(); if(S.deck===dk.id){selectDeck(dk.id,true);header();refresh(false)}
+      if(!en||!jp)continue; const g=deckFor(w); if(g.have.has(normEn(en)))continue; g.have.add(normEn(en));
+      const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); g.dk.cards.push(c); g.n++}
+    const gs=[...got.values()].filter(g=>g.n), n=gs.reduce((a,g)=>a+g.n,0);
+    if(n){ gs.forEach(g=>{if(g.made)S.decks.push(g.dk)}); save(); renderDeckBar(); if(gs.some(g=>S.deck===g.dk.id)){selectDeck(S.deck,true);header();refresh(false)}
       if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib();
-      const say=()=>toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの「${esc(dk.name)}」に入っています</div>`);
+      const say=()=>toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの${gs.map(g=>`「${esc(g.dk.name)}」`).join('・')}に入っています</div>`);
       // アプリを開いている最中に届いたら、起動画面を流してから知らせる
       const sp=$('splash');
       if(!document.hidden&&window.meemorySplash&&sp&&sp.hidden){addEventListener('meemory:ready',say,{once:true});try{if(typeof goHome==='function')goHome()}catch(e){}window.meemorySplash()}
