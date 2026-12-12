@@ -2338,7 +2338,13 @@
       for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "keydown", "keyup", "keypress", "touchstart"])
         el.addEventListener(t, (e) => e.stopPropagation());
     }
-    wbEl.btn.addEventListener("click", wbShow);
+    // マウスを乗せるだけで開き（0.12秒）、単語帳から外すだけで閉じる（0.3秒。戻ってきたら閉じない）
+    let enterT = 0, leaveT = 0;
+    wbEl.btn.addEventListener("mouseenter", () => { wbOverBtn = true; clearTimeout(enterT); enterT = setTimeout(() => { if (wbOverBtn) wbShow(); }, 120); });
+    wbEl.btn.addEventListener("mouseleave", () => { wbOverBtn = false; clearTimeout(enterT); wbIdleArm(); });
+    wbEl.btn.addEventListener("click", () => { clearTimeout(enterT); wbShow(); });
+    wbEl.panel.addEventListener("mouseenter", () => clearTimeout(leaveT));
+    wbEl.panel.addEventListener("mouseleave", () => { clearTimeout(leaveT); leaveT = setTimeout(wbHide, 300); });
     wrap.querySelector(".wx").addEventListener("click", wbHide);
     wrap.querySelector(".wfull").addEventListener("click", () => { try { chrome.runtime.sendMessage({ type: "openWordbook" }).catch(() => {}); } catch {} });
     wbEl.seg.addEventListener("click", (e) => {
@@ -2431,18 +2437,25 @@
       if (c.classList.contains("open")) wbOpenCards.add(key); else wbOpenCards.delete(key);
     }
   }
+  // 再生中に開いたら、見ているあいだは止めて、閉じたら再生に戻す（自分で止めていたときは止めたまま）
+  let wbPausedV = null, wbOverBtn = false, wbMoveAt = 0, wbIdleT = 0;
   function wbShow() {
+    if (wbOpen) return;
     wbEnsure(); attachHost();
     wbOpen = true; wbArmed = null;
+    const v = wbMainVideo();
+    if (v && !v.paused) { wbPausedV = v; v.pause(); }
     wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show");
     wbDraw("panel");
-    setTimeout(() => { if (wbOpen) try { wbEl.q.focus({ preventScroll: true }); } catch {} }, 230);
   }
   function wbHide() {
     if (!wbEl || !wbOpen) return;
     wbOpen = false; wbMenu(false);
     wbEl.panel.classList.remove("open");
     try { wbEl.q.blur(); } catch {}
+    const v = wbPausedV; wbPausedV = null;
+    if (v && v.isConnected && v.paused) v.play().catch(() => {});
+    wbMoveAt = 0; // 閉じたあとはボタンを出しっぱなしにしない（マウスを動かすとまた出る）
     wbCheck();
   }
   // いちばん大きく映っている動画が、自分で一時停止されているか
@@ -2455,11 +2468,15 @@
     }
     return best;
   }
+  // ボタンを出すとき：自分で一時停止しているあいだ、または再生中にマウスを動かしてから2.5秒（Disney+ の再生ボタンや時間のバーが出ているあいだ）
+  // マウスを乗せて自動で止まったとき（字幕の辞書を見ているとき）は出さない
   function wbCheck() {
     const v = wbMainVideo();
-    const show = settings.enabled && v && v.paused && !v.ended && v.currentTime > 0 && !pausedByUs.includes(v);
+    const moving = wbOverBtn || Date.now() - wbMoveAt < IDLE_MS;
+    const show = settings.enabled && v && !v.ended && !pausedByUs.includes(v) &&
+      (v.paused ? v.currentTime > 0 : moving);
     if (!show) {
-      if (wbOpen && v && !v.paused) wbHide(); // 再生が始まったら閉じる
+      if (wbOpen && v && !v.paused) { wbPausedV = null; wbHide(); } // 開いているあいだに自分で再生を始めたら閉じる
       if (wbEl) wbEl.btn.classList.remove("show");
       return;
     }
@@ -2470,6 +2487,15 @@
   }
   let wbT = 0;
   const wbLater = () => { clearTimeout(wbT); wbT = setTimeout(wbCheck, 60); };
+  function wbIdleArm() { clearTimeout(wbIdleT); wbIdleT = setTimeout(wbCheck, IDLE_MS + 30); }
+  document.addEventListener("mousemove", (e) => {
+    if (wbOpen) return;
+    if (e.movementX === 0 && e.movementY === 0) return;
+    const now = Date.now();
+    const quick = now - wbMoveAt < 150; // 間引く
+    wbMoveAt = now; wbIdleArm();
+    if (!quick) wbCheck();
+  }, true);
   for (const t of ["pause", "play", "playing", "ended", "emptied", "seeked"]) document.addEventListener(t, (e) => { if (e.target instanceof HTMLVideoElement) wbLater(); }, true);
   document.addEventListener("fullscreenchange", () => setTimeout(wbCheck, 120));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wbOpen) wbEsc(); }, true);
