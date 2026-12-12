@@ -3932,9 +3932,12 @@ async function acctPull(){
 // ---- words sent from the Chrome extension (字幕ホバー辞書): inbox/{uid} → 「映画の単語帳」 ----
 // The extension only writes to inbox/{uid}; the app moves the words into a deck and removes them from the inbox.
 var inboxBusy=false;
+// アカウントの記録を読み込んでいる最中なら、それが終わってから取り込む（取り込んだカードを古い記録で上書きしないように）
+var acctLoadP=null;
 async function pullInbox(){
   if(inboxBusy||!AU||!FB_ON||window.__meemoryWiped)return; inboxBusy=true;
   try{
+    try{if(acctLoadP)await acctLoadP}catch(e){}
     const t=await auToken(); if(!t)return;
     const r=await fetch(`${FB_URL}/inbox/${AU.uid}.json?auth=${t}`); if(!r.ok)return;
     const box=await r.json(); if(!box||typeof box!=='object')return;
@@ -4025,7 +4028,7 @@ function initAcct(){initContact();
     }catch(e){acMsg(String(e.message||e),1);$('acDelGo').disabled=$('acDelCancel').disabled=false}
   };
   // on opening: if another phone saved newer progress to the account, take it
-  if(AU)acctPull().then(c=>{if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0))applyCloud(c);else{syncDirty=true;scheduleSync()}}).catch(()=>{});
+  if(AU)acctLoadP=acctPull().then(c=>{if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0))applyCloud(c);else{syncDirty=true;scheduleSync()}}).catch(()=>{});
 }
 // put a saved record (from the cloud) into this phone
 function applyCloud(d){
@@ -7271,9 +7274,10 @@ header(); setTab(tab); initSync(); initAcct();
 setTimeout(pullInbox,1500);
 // アプリに戻ってきたとき：ほかの端末（パソコンなど）で増えた記録を読み込み、拡張機能から届いた単語も取り込んで、画面を新しくする
 var resumeAt=0;
-async function resumeSync(){
-  if(document.hidden||!AU||window.__meemoryWiped||Date.now()-resumeAt<5000)return; resumeAt=Date.now();
-  try{const c=await acctPull(); if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){applyCloud(c);renderDeckBar();if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib()}}catch(e){}
+async function resumeSync(force){
+  if((document.hidden&&!force)||!AU||window.__meemoryWiped||Date.now()-resumeAt<5000)return; resumeAt=Date.now();
+  acctLoadP=acctPull().then(c=>{if(c&&c.known!==undefined&&(c.updatedAt||0)>(S.updatedAt||0)){applyCloud(c);renderDeckBar();if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib()}}).catch(()=>{});
+  await acctLoadP;
   pullInbox();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSync()});
@@ -7295,6 +7299,13 @@ async function inboxWatch(){
 setTimeout(inboxWatch,2500);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){try{inboxES&&inboxES.close()}catch(e){}inboxES=null}else inboxWatch()});
 setInterval(()=>{if(!document.hidden){inboxWatch();pullInbox()}},60000);
+// iOS アプリ（Capacitor）では、ホーム画面から戻ったときに 'resume'、離れたときに 'pause' が届く。
+// visibilitychange が来ないことや、裏にいるあいだに見張りの接続が切れたまま残ることがあるので、ここでもつなぎ直して取り込む。
+// 戻った直後は電波がまだつながっていないことがあるので、少し待ってもう一度だけ受け取り箱を見る。
+document.addEventListener('pause',()=>{try{inboxES&&inboxES.close()}catch(e){}inboxES=null});
+document.addEventListener('resume',()=>{try{inboxES&&inboxES.close()}catch(e){}inboxES=null; resumeAt=0;
+  setTimeout(()=>{resumeSync(true);inboxWatch()},400);
+  setTimeout(()=>{if(!document.hidden){inboxWatch();pullInbox()}},4000)});
 
 (function(){const s=document.getElementById('splash');if(!s)return;
   const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
