@@ -1,7 +1,7 @@
 // タブの音声を受け取り、そのまま再生しつつ（キャプチャ中はタブの音が消えるため）、
 //  1) 声の大きさを10ミリ秒ごとに測ってタブへ送る（すぐ反応する用）
 //  2) 音声認識モデル（wav2vec2）で字幕の単語が話された位置を求めてタブへ送る（正確に合わせる用）
-import { alignPrefix, greedyReach, wordsToTokens, logSoftmax, reachPosterior } from "./align.js";
+import { alignPrefix, greedyReach, wordsToTokens, logSoftmax } from "./align.js";
 
 let ctx = null, stream = null, tabId = null, external = false;
 let centerOn = false; // 左右の共通部分（セリフ）を取り出して使っているか
@@ -53,7 +53,7 @@ async function setupGraph(c, src, playback) {
     cen.port.onmessage = (e) => {
       if (!ctx) return;
       const d = e.data;
-      if (d.frames) { chrome.runtime.sendMessage({ type: "vad", tabId, t: heardEpoch(d.endTime), frames: d.frames, sf: d.sf }).catch(() => {}); return; }
+      if (d.frames) { chrome.runtime.sendMessage({ type: "vad", tabId, t: heardEpoch(d.endTime), frames: d.frames }).catch(() => {}); return; }
       const p = d.pcm;
       for (let i = 0; i < p.length; i++) ring[(ringPos + i) % RING] = p[i];
       ringPos += p.length;
@@ -381,32 +381,7 @@ async function step(now) {
   let commitTok = startTok;
   for (const [tk, ep] of tokEpoch) if (ep <= commitEpoch && tk + 1 > commitTok && tk < r.reached) commitTok = tk;
   c.commitHist.push({ epoch: commitEpoch, tok: commitTok });
-  // v3.9.1: 途中の結果（いまは記録だけ）。まだ時刻が決まっていない最初の2語について、
-  //  e: その単語の最初の文字の確率が 0.1 / 0.3 / 0.5 を初めて超えた時刻（前の単語の最後に聞き取った文字より後）
-  //  pm: 最初の文字の確率の一番大きい値、pr: いまの音声の終わりでその単語まで話し始めている確からしさ（すべての道の合計）
-  let soft = [];
-  try {
-    const targets = [];
-    for (let wi = 0; wi < c.wordFirstTok.length && targets.length < 2; wi++) if (c.wordFirstTok[wi] >= 0 && wordTimes[wi] == null) targets.push(wi);
-    if (targets.length) {
-      const pr = reachPosterior(logp, T, V, c.tokens, 0, startTok, targets.map((wi) => c.wordFirstTok[wi]));
-      soft = targets.map((wi, n) => {
-        const tk = c.wordFirstTok[wi], id = c.tokens[tk];
-        let lastEp = -Infinity;
-        for (const [k2, ep] of tokEpoch) if (k2 < tk && ep > lastEp) lastEp = ep;
-        const f0 = isFinite(lastEp) ? Math.max(0, Math.floor((lastEp - a.startEpoch) / FRAME_MS) + 1) : 0;
-        const e = [null, null, null], th = [0.1, 0.3, 0.5];
-        let pm = 0;
-        for (let f = f0; f < T; f++) {
-          const p = Math.exp(logp[f * V + id]);
-          if (p > pm) pm = p;
-          for (let q = 0; q < 3; q++) if (e[q] == null && p >= th[q]) e[q] = frameEpoch(f);
-        }
-        return { wi, e, pm: Math.round(pm * 100) / 100, pr: Math.round(pr[n] * 100) / 100 };
-      });
-    }
-  } catch {}
-  chrome.runtime.sendMessage({ type: "align", tabId: c.tabId, cueId: c.id, reachedWords, reachedTok: r.reached, totalTok: c.tokens.length, wordTimes, soft, audioEnd: now, ms: Math.round(lastRunMs) }).catch(() => {});
+  chrome.runtime.sendMessage({ type: "align", tabId: c.tabId, cueId: c.id, reachedWords, reachedTok: r.reached, totalTok: c.tokens.length, wordTimes, audioEnd: now, ms: Math.round(lastRunMs) }).catch(() => {});
 }
 
 // GPU を使うかどうか。前と変わったら、読み込み済みのモデルを捨てて、次に読み込み直す

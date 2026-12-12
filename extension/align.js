@@ -114,37 +114,3 @@ export function greedyReach(logp, T, V, tokens, blank, startTok = 0) {
   }
   return { reached: startTok + bj, hyp: H, cost: D[H][bj], times };
 }
-
-// v3.9.1: モデルの「途中の結果」。いま聞いた音声の終わりで、字幕の文字 targets[i] まで話し終えている（話し始めている）確からしさ（0〜1）。
-// alignPrefix は一番もっともらしい1本の道だけを見るが、ここではすべての道の確率を足す（前向きアルゴリズム）ので、
-// まだ「確か」とまでは言えない、話し始めたばかりの単語も少しずつ数が上がる
-export function reachPosterior(logp, T, V, tokens, blank, startTok, targets) {
-  const toks = tokens.slice(startTok);
-  const L = toks.length, S = 2 * L + 1, NEG = -1e30;
-  const lab = new Int32Array(S);
-  for (let s = 0; s < S; s++) lab[s] = s % 2 === 0 ? blank : toks[(s - 1) >> 1];
-  const lse = (a, b) => (a <= NEG / 2 ? b : b <= NEG / 2 ? a : a > b ? a + Math.log1p(Math.exp(b - a)) : b + Math.log1p(Math.exp(a - b)));
-  let prev = new Float64Array(S).fill(NEG), cur = new Float64Array(S);
-  prev[0] = logp[lab[0]];
-  if (S > 1) prev[1] = logp[lab[1]];
-  for (let t = 1; t < T; t++) {
-    const row = t * V;
-    for (let s = 0; s < S; s++) {
-      let a = prev[s];
-      if (s >= 1) a = lse(a, prev[s - 1]);
-      if (s >= 2 && lab[s] !== blank && lab[s] !== lab[s - 2]) a = lse(a, prev[s - 2]);
-      cur[s] = a <= NEG / 2 ? NEG : a + logp[row + lab[s]];
-    }
-    const tmp = prev; prev = cur; cur = tmp;
-  }
-  // 後ろから足していく：tail[s] = s 以降の状態で終わる確率の合計
-  const tail = new Float64Array(S + 1).fill(NEG);
-  for (let s = S - 1; s >= 0; s--) tail[s] = lse(tail[s + 1], prev[s]);
-  const total = tail[0];
-  return targets.map((tk) => {
-    const l = tk - startTok;
-    if (l < 0) return 1;
-    if (l >= L) return 0;
-    return Math.exp(tail[2 * l + 1] - total);
-  });
-}

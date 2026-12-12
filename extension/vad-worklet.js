@@ -89,12 +89,6 @@ class Center extends AudioWorkletProcessor {
     this.hs = [0, 0, 0, 0]; this.ls = [0, 0, 0, 0];
     this.vsum = 0; this.vn = 0; this.frames = [];
     this.lastInTime = 0;
-    // v3.9.1: 音の質の変化（スペクトル・フラックス）。声の帯域（250〜4000Hz）の各周波数の大きさ（dB）が、
-    // 前の計算（16ミリ秒前）より大きくなった分の平均。つながった音節で大きさが下がらなくても、音の質が変わると大きくなる。いまは記録だけ
-    // 細かい周波数ごとでは、同じ母音を出し続けても倍音の揺れで値が大きく動くので、250〜4000Hz を12の帯域（対数で等間隔）にまとめて比べる
-    this.bandEdge = [];
-    for (let b = 0; b <= 12; b++) this.bandEdge.push(Math.round((250 * Math.pow(4000 / 250, b / 12)) / (16000 / N)));
-    this.prevDb = new Float32Array(12).fill(-120); this.sfMax = -1; this.sfLast = 0; this.sfs = [];
   }
   static biquad(type, f0) {
     const w = (2 * Math.PI * f0) / 16000, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2);
@@ -137,19 +131,6 @@ class Center extends AudioWorkletProcessor {
       if (k > 0 && k < N / 2) { r1[N - k] = r1[k]; i1[N - k] = -i1[k]; }
     }
     i1[0] = 0; i1[N / 2] = 0;
-    { // v3.9.1: スペクトル・フラックス（中央の音で）
-      let s = 0;
-      for (let b = 0; b < 12; b++) {
-        let e = 0;
-        for (let k = this.bandEdge[b]; k < this.bandEdge[b + 1]; k++) e += r1[k] * r1[k] + i1[k] * i1[k];
-        const d = 10 * Math.log10(e / (this.bandEdge[b + 1] - this.bandEdge[b]) + 1e-10);
-        const up = d - Math.max(this.prevDb[b], -80);
-        if (up > 0 && d > -80) s += up;
-        this.prevDb[b] = d;
-      }
-      const f = s / 12;
-      if (f > this.sfMax) this.sfMax = f;
-    }
     this.fft(r1, i1, true);
     for (let i = 0; i < N; i++) this.ola[i] += (r1[i] / N) * w[i];
     // 前半 H 個はもう足し終わった → 出力
@@ -167,10 +148,7 @@ class Center extends AudioWorkletProcessor {
     if (++this.vn >= 160) {
       this.frames.push(Math.round(10 * Math.log10(this.vsum / this.vn + 1e-12) * 10) / 10);
       this.vsum = 0; this.vn = 0;
-      // この10ミリ秒のあいだに計算したフラックスの一番大きい値（計算は16ミリ秒ごとなので、なかったときは前の値）
-      if (this.sfMax >= 0) { this.sfLast = Math.round(this.sfMax * 10) / 10; this.sfMax = -1; }
-      this.sfs.push(this.sfLast);
-      if (this.frames.length >= 8) { this.port.postMessage({ frames: this.frames, sf: this.sfs, endTime: t }); this.frames = []; this.sfs = []; }
+      if (this.frames.length >= 8) { this.port.postMessage({ frames: this.frames, endTime: t }); this.frames = []; }
     }
   }
   process(inputs) {
