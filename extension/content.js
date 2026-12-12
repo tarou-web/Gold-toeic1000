@@ -1458,7 +1458,11 @@
   }
   function feedAudio(t, frames) {
     const v = sVid();
-    if (!v || v.paused || v.seeking) return;
+    // v3.10.4: 止めているあいだ・飛ばしているあいだも音声は届いている（無音）。届いた時刻だけは覚える
+    // （覚えないと、1.5秒以上止めたとき「音声がない」と判断して、その字幕を全部白くしていた。
+    //  単語を保存しようとマウスを乗せて止まったときに、まだ話していない単語まで白くなっていた）
+    if (v && (v.paused || v.seeking)) { lastAudioAt = Date.now(); return; }
+    if (!v) return;
     const now = Date.now(), rate = v.playbackRate || 1;
     for (let k = 0; k < frames.length; k++) {
       const ep = t - (frames.length - 1 - k) * 10; // このフレームが聞こえる時刻
@@ -1487,6 +1491,17 @@
       if (m && m.type === "audioEnded") lastAudioAt = 0;
     });
   } catch {}
+
+  // v3.10.4: 飛ばした直後の字幕で、もう話し終えた先頭の単語を外す（外した単語はふつうの白のまま。残りの単語の音節は0から数え直す）
+  const SYNC_SEEK_FRESH = 0.35; // 字幕が出てからこれ以内に飛んだときは、最初から声に合わせる
+  const SYNC_SEEK_ALL = 0.85; // 字幕の長さのこれ以上たっていたら、全部出す
+  function skipWords(b, skip) {
+    if (!skip) return b;
+    const words = b.words.slice(skip);
+    const base = words.length ? words[0].before : b.total;
+    for (const w of words) w.before -= base;
+    return { words, total: b.total - base };
+  }
 
   // 単語の音節数のおおよそ
   function syllables(w) {
@@ -1697,7 +1712,7 @@
   const autoLog = [];
   function endCue() {
     if (cur) { try { prevDetail = cueDetail(cur); } catch {} }
-    if (cur && prevDetail && cur.sent && !cur.all && cur.alLog && cur.alLog.length && prevDetail.replay && prevDetail.replay.db.length) {
+    if (cur && prevDetail && cur.sent && !cur.all && !cur.skip && cur.alLog && cur.alLog.length && prevDetail.replay && prevDetail.replay.db.length) {
       autoLog.push(prevDetail);
       if (autoLog.length > SYNC_AUTO_MAX) autoLog.shift();
     }
@@ -1716,18 +1731,36 @@
       const same = cur && cur.src === src; // 文は同じで部品だけ作り直された
       const b = buildWords(nodes);
       if (same) {
-        cur.words = b.words; cur.total = b.total;
+        const sb = skipWords(b, cur.skip || 0);
+        cur.words = sb.words; cur.total = sb.total;
       } else {
         endCue();
-        cur = {
-          id: ++cueSeq, src, words: b.words, total: b.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealBy: [], alLog: [], bornAt: performance.now(),
-          // 途中から見始めた（シーク直後に出た）字幕は、もう話している途中なので全部出す
-          all: Date.now() - lastSeekedAt < 400
-        };
+        let ct = null;
         try {
           const norms = nodes.map((x) => x.nodeValue.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).filter(Boolean);
-          cur.ct = window.__subdictCueTimes ? window.__subdictCueTimes(norms) : null;
-        } catch { cur.ct = null; }
+          ct = window.__subdictCueTimes ? window.__subdictCueTimes(norms) : null;
+        } catch { ct = null; }
+        // v3.10.4: 飛ばした直後に出た字幕。字幕データの時刻が分かれば、もう話し終えた単語だけ白く出し、残りは声に合わせる
+        // （今までは全部白く出していたので、飛ばしたあとの最初の字幕が、ふつうの白い字幕になっていた）
+        let all = false, skip = 0;
+        if (Date.now() - lastSeekedAt < 400) {
+          const lead = ct ? v.currentTime - ct.start : null; // 字幕が出てから、もう何秒たっているか
+          if (lead == null) all = true; // 字幕データの時刻が分からないときは今までどおり
+          else if (lead > SYNC_SEEK_FRESH) {
+            const f = lead / Math.max(0.5, ct.end - ct.start); // 話し終えたおおよその割合
+            if (f >= SYNC_SEEK_ALL) all = true;
+            else for (const w of b.words) { if (w.syl && w.before + w.syl / 2 <= f * b.total) skip = b.words.indexOf(w) + 1; }
+          }
+        }
+        const sb = skipWords(b, skip);
+        if (skip && !sb.words.some((w) => w.syl)) { all = true; skip = 0; }
+        const sb2 = skip ? sb : b;
+        cur = {
+          id: ++cueSeq, src, words: sb2.words, total: sb2.total, from: v.currentTime, done: 0, al: null, sent: false, revealAt: [], revealBy: [], alLog: [], bornAt: performance.now(),
+          all, skip
+        };
+        // 話し終えた単語を飛ばしたときは、残りの長さで締め切りを決める（字幕が消える時刻は同じ）
+        cur.ct = ct && skip ? { start: v.currentTime, end: ct.end } : ct;
         // 音声認識モデルに、この字幕の単語がいつ話されたかを調べてもらう
         if (!cur.all && Date.now() - lastAudioAt < 1500 && settings.syncModel !== false) {
           cur.sent = true;
