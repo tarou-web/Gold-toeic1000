@@ -3961,7 +3961,7 @@ async function pullInbox(){
       if(!en||!jp)continue; const g=deckFor(w); if(g.have.has(normEn(en)))continue; g.have.add(normEn(en));
       const c={id:S.nid++,en:en.slice(0,200),jp:jp.slice(0,200)}; const m=String(w.memo||'').trim(); if(m)c.memo=m.slice(0,120); g.dk.cards.push(c); g.n++}
     const gs=[...got.values()].filter(g=>g.n), n=gs.reduce((a,g)=>a+g.n,0);
-    if(n){ gs.forEach(g=>{if(g.made)S.decks.push(g.dk)}); save(); renderDeckBar(); if(gs.some(g=>S.deck===g.dk.id)){selectDeck(S.deck,true);header();refresh(false)}
+    if(n){ gs.forEach(g=>{if(g.made)S.decks.push(g.dk)}); save(); renderDeckBar(); if(gs.some(g=>S.deck===g.dk.id)){selectDeck(S.deck,true);P=[];header();refresh(false)}
       if($('libv')&&$('libv').classList.contains('open')&&!libSel)renderLib();
       const say=()=>toast(`<div><strong>映画の単語を${n}個追加しました</strong><br>ライブラリの${gs.map(g=>`「${esc(g.dk.name)}」`).join('・')}に入っています</div>`);
       // アプリを開いている最中に届いたら、起動画面を流してから知らせる
@@ -4128,6 +4128,8 @@ const rs=$('range');
 let RBASE=null;
 const rangeOpt=()=>rs.value==='custom'&&RBASE?RBASE:rs.selectedOptions[0];
 const rangeVal=()=>{const o=rangeOpt();return o&&o.value!=='custom'?o.value:'0-0'};
+// 「全部」を選んでいるか。全部は枚数が変わっても全部のまま（番号の範囲 "0-1" として持ち越すと、増えた単語が出ない）
+const rangeWhole=()=>!rs.options.length||rangeOpt()===rs.options[0];
 function clearCustomRange(){const o=rs.querySelector('option[data-custom]');if(o){if(rs.value==='custom'&&RBASE&&RBASE.parentNode)rs.value=RBASE.value;o.remove()}RBASE=null}
 function setCustomRange(label,n){clearCustomRange();RBASE=rs.selectedOptions[0]||null;const o=new Option(`${label}（${n}枚）`,'custom');o.dataset.custom='1';rs.add(o);rs.value='custom'}
 // a range picked with the two knobs (1-based, inclusive) is kept as one extra option "a–b"; value = "a-1 - b" like the others
@@ -4139,14 +4141,16 @@ function setRange(a,b){const N=DATA.length;a=Math.max(1,Math.min(a,N));b=Math.ma
 function buildRange(){
   const N=DATA.length,sets=[],gold=S.deck==='gold';
   for(let a=0;a<N;a+=100){const b=Math.min(N,a+100);sets.push(`<option value="${a}-${b}">${a+1}–${b}</option>`)}
-  const keep=rangeVal(); RBASE=null;
+  const keep=rangeVal(), whole=rangeWhole(); RBASE=null;
   rs.innerHTML=`<option value="0-${Math.max(N,1)}">全部</option>`+(N>100?sets.join(''):'');
-  if(ensureRange(keep))rs.value=keep;
+  if(!whole&&ensureRange(keep))rs.value=keep;
   if($('filter').selectedIndex<0)$('filter').value='all';
   try{ctlSync()}catch(e){}
 }
 const prefs=(()=>{try{return JSON.parse(localStorage.getItem(KEY+'-p')||'{}')}catch(e){return{}}})();
 selectDeck(S.deck,true);
+// 「全部」は 'all' で覚える。前の版の記録の "0-N"（100語の区切り以外）は、単語が少なかったときの「全部」とみなす
+{const m=/^0-(\d+)$/.exec(prefs.range||'');if(prefs.range==='all'||(prefs.rv!==2&&m&&+m[1]%100))delete prefs.range}
 if(prefs.range)ensureRange(prefs.range);
 for(const k of ['range','filter','dir','order','sound','vib','theme']) if(prefs[k]) $(k).value=prefs[k];
 applyTheme();
@@ -6905,7 +6909,7 @@ function setTab(t){
   for(const x of ['card','quiz','mc','test','list']){$('t-'+x).setAttribute('aria-selected',x===t);$('v-'+x).hidden=x!==t}
   savePrefs(); refresh(false); qmodeSync(); requestAnimationFrame(fitCard);
 }
-function savePrefs(){try{localStorage.setItem(KEY+'-p',JSON.stringify({lsort:typeof lsort==='string'?lsort:'no',range:rangeVal(),filter:$('filter').value,dir:$('dir').value,order:$('order').value,sound:$('sound').value,vib:$('vib').value,theme:$('theme').value,tab,testN:testN||10,testLast:typeof testLast!=='undefined'?testLast:null,testKinds:typeof testKinds!=='undefined'?testKinds:undefined}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(KEY+'-p',JSON.stringify({lsort:typeof lsort==='string'?lsort:'no',range:rangeWhole()?'all':rangeVal(),rv:2,filter:$('filter').value,dir:$('dir').value,order:$('order').value,sound:$('sound').value,vib:$('vib').value,theme:$('theme').value,tab,testN:testN||10,testLast:typeof testLast!=='undefined'?testLast:null,testKinds:typeof testKinds!=='undefined'?testKinds:undefined}))}catch(e){}}
 function refresh(reset=true){
   ctlSync();
   if(reset||!P.length){P=pool();ci=0}
