@@ -99,6 +99,7 @@
   }
   // 再生バーの中の、YouTube のものではない「ON」「OFF」と書かれた部品（ほかの拡張機能のボタン）
   function lrToggle() {
+    if (IS_NF) return nfLrToggle();
     const bar = document.querySelector(".ytp-chrome-bottom");
     if (!bar) return null;
     // v3.29.1: 実際に見えている文字だけ（LR のボタンには「ON」「OFF」の両方が入っていて、見える方だけを切り替えている）
@@ -120,6 +121,33 @@
     }
     return null;
   }
+  // Netflix 版：再生画面にある、Netflix のものではない「ON」「OFF」の部品（Netflix の画面には ON/OFF の文字がないので、ほかの拡張機能のもの）
+  let nfLr = null, nfLrAt = 0;
+  function nfLrToggle() {
+    if (!/^\/watch\//.test(location.pathname)) return null;
+    const shown = (x) => {
+      if (!x.getClientRects().length) return false;
+      for (let p = x; p; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) return false; }
+      return true;
+    };
+    const isToggleText = (el) => !el.children.length && /^(ON|OFF)$/i.test((el.textContent || "").trim());
+    // ページ全体を調べるのは重いので、見つけた部品は覚えておく
+    if (nfLr && (!nfLr.isConnected || !isToggleText(nfLr) || !shown(nfLr))) nfLr = null;
+    if (!nfLr && Date.now() - nfLrAt > 900) {
+      nfLrAt = Date.now();
+      for (const el of document.querySelectorAll("body *")) {
+        if (el === host || el === dpBtn || (dpBtn && dpBtn.contains(el)) || el.closest(".player-timedtext")) continue;
+        if (isToggleText(el) && shown(el)) { nfLr = el; break; }
+      }
+    }
+    if (!nfLr) return null;
+    return { el: nfLr.closest("button,[role=button],[role=switch],label,a") || nfLr.parentElement, on: nfLr.textContent.trim().toUpperCase() === "ON" };
+  }
+  // いまのサービス（YouTube / Netflix）の ON/OFF と、「最後にオンにした方」の記録の名前
+  const sbOnNow = () => IS_NF ? dpOnNow() : ytOnNow();
+  const sbSetOn = (on) => IS_NF ? dpSetOn(on) : ytSetOn(on);
+  const winKey = IS_NF ? "nfWinner" : "ytWinner";
+  const setWinner = (w) => { try { chrome.storage.sync.set({ [winKey]: w }); settings[winKey] = w; } catch {} };
   function ytOnNow() { return userEnabled && settings.ytEnabled !== false; }
   function ytSetOn(on) {
     settings.ytEnabled = on;
@@ -168,7 +196,7 @@
         const on = !ytOnNow();
         ytSetOn(on);
         if (on) {
-          try { chrome.storage.sync.set({ ytWinner: "us" }); settings.ytWinner = "us"; } catch {}
+          setWinner("us");
           const lr = lrToggle();
           if (lr && lr.on) { lr.el.click(); lrLastOn = false; lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにして、SubBleatをオンにしました"); }
           else sdToast("SubBleatをオンにしました");
@@ -188,12 +216,12 @@
     const lrOn = lr ? lr.on : null;
     lrOnTicks = lrOn === true ? lrOnTicks + 1 : 0;
     if (lrOn === true && lrOnTicks < 2) return; // v3.29.1: 2回続けて（約1秒）オンに見えたときだけ「オンになった」とみなす
-    if (lrOn === true && ytOnNow()) {
+    if (lrOn === true && sbOnNow()) {
       if (lrLastOn === false) { // 相手がオンにされた → こちらを休ませる
-        ytSetOn(false); try { chrome.storage.sync.set({ ytWinner: "lr" }); settings.ytWinner = "lr"; } catch {}
+        sbSetOn(false); setWinner("lr");
         sdToast("ほかの拡張機能（LR）がオンになったので、SubBleatをオフにしました");
       } else if (lrLastOn === null) { // 開いたときに両方オン → 最後にオンにした方を残す
-        if (settings.ytWinner === "lr") { ytSetOn(false); sdToast("LR を使っているので、SubBleatはオフにしています"); }
+        if (settings[winKey] === "lr") { sbSetOn(false); sdToast("LR を使っているので、SubBleatはオフにしています"); }
         else { lr.el.click(); lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにしました（SubBleatを使います）"); lrLastOn = false; return; }
       }
     }
@@ -208,6 +236,8 @@
   const dpUp = (e) => e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
   const dpName = (e) => [e.tagName, typeof e.className === "string" ? e.className : "", e.getAttribute("aria-label") || "", e.getAttribute("data-testid") || "", e.getAttribute("title") || ""].join(" ");
   function dpFindVolume() {
+    // Netflix の音量ボタン（操作バーが出ているあいだだけページにある）
+    if (IS_NF) return document.querySelector('[data-uia^="control-volume"]');
     const found = [], stack = [document.documentElement];
     while (stack.length) {
       const el = stack.pop();
@@ -236,13 +266,15 @@
     }
     return o < 0.05 ? 0 : o;
   }
-  function dpOnNow() { return userEnabled && settings.dpEnabled !== false; }
+  const dpKey = () => IS_NF ? "nfEnabled" : "dpEnabled";
+  function dpOnNow() { return userEnabled && settings[dpKey()] !== false; }
   function dpSetOn(on) {
-    settings.dpEnabled = on;
+    const k = dpKey();
+    settings[k] = on;
     if (on) userEnabled = true;
     applyEnabled();
     if (!settings.enabled) { try { press = null; clearPhrase(); hideNow(); resumeVideo(); } catch {} }
-    try { chrome.storage.sync.set(on ? { dpEnabled: true, enabled: true } : { dpEnabled: false }); } catch {}
+    try { chrome.storage.sync.set(on ? { [k]: true, enabled: true } : { [k]: false }); } catch {}
     dpPaint();
   }
   function dpPaint() {
@@ -273,14 +305,17 @@
       e.preventDefault(); e.stopPropagation();
       const on = !dpOnNow();
       dpSetOn(on);
-      sdToast(on ? "SubBleatをオンにしました" : "SubBleatをオフにしました（Disney+ の字幕に戻ります）");
+      const lr = IS_NF && on ? lrToggle() : null;
+      if (IS_NF && on) setWinner("us");
+      if (lr && lr.on) { lr.el.click(); lrLastOn = false; lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにして、SubBleatをオンにしました"); }
+      else sdToast(on ? "SubBleatをオンにしました" : "SubBleatをオフにしました（" + (IS_NF ? "Netflix" : "Disney+") + " の字幕に戻ります）");
     });
   }
   function dpTick() {
     if (!settingsLoaded) return;
     const v = wbMainVideo();
     if (!v || v.ended) { if (dpBtn) { dpBtn.style.opacity = "0"; dpBtn.style.pointerEvents = "none"; } dpOver = false; return; }
-    if ((!dpVol || !dpVol.isConnected) && Date.now() - dpVolAt > 1000) { dpVolAt = Date.now(); dpVol = dpFindVolume(); if (dpVol) dpSeen = true; }
+    if ((!dpVol || !dpVol.isConnected) && Date.now() - dpVolAt > (IS_NF ? 0 : 1000)) { dpVolAt = Date.now(); dpVol = dpFindVolume(); if (dpVol) dpSeen = true; }
     if (!dpBtn) dpMake();
     if (!shadow) return;
     if (dpBtn.parentNode !== shadow) shadow.appendChild(dpBtn);
@@ -291,7 +326,8 @@
       o = dpShownness(dpVol);
       if (o) {
         const r = dpVol.getBoundingClientRect();
-        dpBtn.style.left = Math.round(r.left - 84 - 16) + "px";
+        // Netflix は音量ボタンの左に「10秒送り」があるので、右に置く
+        dpBtn.style.left = Math.round(IS_NF ? r.right + 16 : r.left - 84 - 16) + "px";
         dpBtn.style.top = Math.round(r.top + r.height / 2 - 18) + "px";
         dpBtn.style.right = dpBtn.style.bottom = "auto";
       }
@@ -304,9 +340,22 @@
     dpBtn.style.opacity = String(o);
     dpBtn.style.pointerEvents = o ? "auto" : "none";
   }
-  if (IS_DP) {
+  if (IS_DP || IS_NF) {
     document.addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) dpMoveAt = Date.now(); }, true);
     setInterval(() => { try { dpTick(); } catch {} }, 100);
+  }
+  if (IS_NF) {
+    setInterval(() => { try { ytWatchLr(); } catch {} }, 500);
+    // v3.35.0: Netflix の字幕は太い等幅の字なので、Disney+ / YouTube と同じふつうの太さの字にする（オフのあいだは Netflix のまま）
+    let nfStyle = null;
+    setInterval(() => {
+      if (settings.enabled && settingsLoaded && !nfStyle) {
+        nfStyle = document.createElement("style");
+        nfStyle.textContent = '.player-timedtext-text-container{left:0!important;right:0!important;text-align:center!important}'
+          + '.player-timedtext span{font-family:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif!important;font-weight:400!important;letter-spacing:normal!important;-webkit-text-stroke:0!important;text-shadow:0 0 4px rgba(0,0,0,.9),0 1px 2px rgba(0,0,0,.9)!important}';
+        (document.head || document.documentElement).appendChild(nfStyle);
+      } else if (!settings.enabled && nfStyle) { nfStyle.remove(); nfStyle = null; }
+    }, 200);
   }
   // 日本語字幕などを出してよい下の端（YouTube は動画の枠の中）
   function bottomLimit() {
@@ -316,10 +365,10 @@
     return r && r.height ? Math.min(window.innerHeight, r.bottom) : window.innerHeight;
   }
 
-  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true };
+  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true, nfEnabled: true, nfWinner: "us" };
   // v3.29.0: YouTube の再生バーのボタンで YouTube だけ休ませる（ytEnabled）。settings.enabled は「ポップアップでオン」かつ「YouTube ならボタンもオン」
   let userEnabled = true, settingsLoaded = false;
-  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false); };
+  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false) && !(IS_NF && settings.nfEnabled === false); };
   try {
     chrome.storage.sync.get(settings, (s) => { settings = { ...settings, ...s }; userEnabled = settings.enabled !== false; applyEnabled(); settingsLoaded = true; });
     chrome.storage.onChanged.addListener((ch, area) => {
@@ -1288,6 +1337,7 @@
     dupSubs: (() => { try { return dupDiag; } catch { return null; } })(),
     hostParent: host && host.parentNode ? (host.parentNode.nodeName || "?") : null,
     settings: { enabled: settings.enabled, pauseOnHover: settings.pauseOnHover, hideCursor: settings.hideCursor, showJaSub: settings.showJaSub },
+    nf: IS_NF ? (() => { try { const l = lrToggle(); return { on: dpOnNow(), vol: !!(dpVol && dpVol.isConnected), lr: l ? { on: l.on, html: l.el.outerHTML.slice(0, 200) } : null }; } catch (e) { return String(e); } })() : null,
     yt: IS_YT ? (() => { try {
       const segs = [...document.querySelectorAll(".ytp-caption-segment")];
       return { containers: scanRoots().length, segments: segs.slice(0, 4).map((e) => e.textContent.slice(0, 50)), enNodes: nativeEnglishNodes().length,
@@ -2935,6 +2985,7 @@
       el.querySelector(".micx").addEventListener("click", (e) => { e.preventDefault(); micClosedAt = Date.now(); showMicNote(false); });
     }
     if (on) { sbIconPaint(el.querySelector(".micico"), true); micKeys(el.querySelector(".mictip")); }
+    if (IS_NF) el.style.bottom = "110px"; // Netflix は左下に音量と ON/OFF ボタンがあるので、その上に出す
     el.style.display = on ? "block" : "none";
   }
   // Chrome に設定されているショートカットキーを読んで、キーの絵にして出す（chrome://extensions/shortcuts で変えても合う）

@@ -37,6 +37,13 @@
   const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
   // Netflix は video.currentTime を直接書くとエラーで止まるので、ページ側（hook.js）にプレーヤーの移動を頼む
   const setTime = (v, t) => { if (IS_NF) window.postMessage({ __subdict: "nfseek", t }, "*"); else v.currentTime = t; };
+  // Netflix で SubBleat を休ませているあいだは、←/→ を横取りしない（ほかの拡張機能に任せる）
+  let nfOff = false;
+  if (IS_NF) try {
+    const read = () => chrome.storage.sync.get({ enabled: true, nfEnabled: true }, (s) => (nfOff = !s.enabled || !s.nfEnabled));
+    read();
+    chrome.storage.onChanged.addListener((ch) => { if (ch.enabled || ch.nfEnabled) read(); });
+  } catch {}
   let enabled = true;
   try {
     chrome.storage.sync.get({ arrowNav: true }, (s) => (enabled = s.arrowNav));
@@ -388,7 +395,7 @@
 
 
   function onKey(e) {
-    if (!enabled) return;
+    if (!enabled || nfOff) return;
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e)) return;
     if (e.type !== "keydown") {
