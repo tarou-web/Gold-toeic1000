@@ -34,6 +34,9 @@
   } catch {}
 
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
+  const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
+  // Netflix は video.currentTime を直接書くとエラーで止まるので、ページ側（hook.js）にプレーヤーの移動を頼む
+  const setTime = (v, t) => { if (IS_NF) window.postMessage({ __subdict: "nfseek", t }, "*"); else v.currentTime = t; };
   let enabled = true;
   try {
     chrome.storage.sync.get({ arrowNav: true }, (s) => (enabled = s.arrowNav));
@@ -106,7 +109,7 @@
     }
     if (added) { cues.sort((a, b) => a.start - b.start); logCues("en"); }
     // YouTube は字幕データの時刻がそのまま動画の時刻
-    if (IS_YT && added && !deltas.length) { deltas.push(0); offset = 0; }
+    if ((IS_YT || IS_NF) && added && !deltas.length) { deltas.push(0); offset = 0; }
   });
 
 
@@ -195,7 +198,8 @@
       if (node.shadowRoot) visit(node.shadowRoot);
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
-    if (document.body) visit(document.body);
+    if (IS_NF) document.querySelectorAll(".player-timedtext").forEach(visit);
+    else if (document.body) visit(document.body);
     return [...out.keys()];
   }
 
@@ -305,7 +309,7 @@
     lastTargetAt = Date.now();
     if (v.seeking) { queued = target; return; } // 前の移動が終わってから
     log(`seek ${v.currentTime.toFixed(2)} -> ${target.toFixed(2)} (buffered=${isBuffered(v, target)})`);
-    v.currentTime = Math.max(0, target + 0.02);
+    setTime(v, Math.max(0, target + 0.02));
     afterSeek();
     startWatchdog(v, target);
   }
@@ -317,7 +321,7 @@
     if (queued != null) {
       const t = queued;
       queued = null;
-      v.currentTime = Math.max(0, t + 0.02);
+      setTime(v, Math.max(0, t + 0.02));
       startWatchdog(v, t);
       return;
     }
@@ -335,7 +339,7 @@
       pendingNative = null;
       lastSeekAt = Date.now();
       log(`line-up after native seek -> ${p.target.toFixed(2)}`);
-      v.currentTime = Math.max(0, p.target + 0.02);
+      setTime(v, Math.max(0, p.target + 0.02));
       afterSeek();
       startWatchdog(v, p.target);
     }
@@ -374,7 +378,7 @@
         if (stuckFor >= 2500 && !nudged) {
           nudged = true;
           log("watchdog: stuck with data -> nudge");
-          v.currentTime = v.currentTime + 0.05;
+          setTime(v, v.currentTime + 0.05);
         }
       }
       setTimeout(tick, 500);
@@ -403,7 +407,7 @@
     // 見つからない・遠すぎる（字幕データの範囲外）ときは Disney+ 本来の10秒移動のまま
     if (target == null || Math.abs(target - from) > 90) return;
 
-    if (!IS_YT && !isBuffered(v, target) && !v.seeking) {
+    if (!IS_YT && !IS_NF && !isBuffered(v, target) && !v.seeking) {
       // 移動先がまだ読み込まれていない：Disney+ 本来の移動に任せて読み込ませ、そのあと合わせる
       // （10秒移動で行き過ぎない範囲のときだけ）
       if (Math.abs(target - from) <= 10) {

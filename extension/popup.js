@@ -33,7 +33,7 @@ document.getElementById("copyLog").addEventListener("click", async () => {
   const msg = document.getElementById("logMsg");
   try {
     const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    const tab = tabs.find((t) => /disneyplus\.com|youtube\.com/.test(t.url || "")) || tabs[0];
+    const tab = tabs.find((t) => /disneyplus\.com|youtube\.com|netflix\.com/.test(t.url || "")) || tabs[0];
     const res = await chrome.tabs.sendMessage(tab.id, { type: "getLog" });
     // v3.13.0: ずれの自動記録（大きくずれた単語の例）も付ける
     const { syncEval = {} } = await chrome.storage.local.get({ syncEval: {} });
@@ -53,7 +53,7 @@ document.getElementById("copyReplay").addEventListener("click", async () => {
   const msg = document.getElementById("replayMsg");
   try {
     const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    const tab = tabs.find((t) => /disneyplus\.com/.test(t.url || "")) || tabs[0];
+    const tab = tabs.find((t) => /disneyplus\.com|netflix\.com/.test(t.url || "")) || tabs[0];
     const res = await chrome.tabs.sendMessage(tab.id, { type: "getReplay" }, { frameId: 0 });
     const n = res && res.cues ? res.cues.length : 0;
     if (!n) { msg.textContent = "まだ記録がありません。音声を使って（Option+Shift+S）字幕をいくつか見てから押してください。"; return; }
@@ -74,7 +74,7 @@ const audioMsg = document.getElementById("audioMsg");
 let audioOn = false;
 async function activeTab() {
   const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return tabs.find((t) => /disneyplus\.com|youtube\.com/.test(t.url || "")) || tabs[0];
+  return tabs.find((t) => /disneyplus\.com|youtube\.com|netflix\.com/.test(t.url || "")) || tabs[0];
 }
 // ショートカットキーで開かれたとき（quick）は、何も見せずに音声を使い始めて、すぐ閉じる
 // v3.23.3: ボタンを押したあと、どの段階で止まったか分かるようにする（何も起きないように見えるのを防ぐ）
@@ -137,7 +137,7 @@ audioBtn.addEventListener("click", async () => {
     }
     audioMsg.textContent = "押されました。始めています…";
     const tab = await withStep("タブを確かめています", activeTab());
-    if (!tab || (tab.url && !/disneyplus\.com|youtube\.com/.test(tab.url))) { audioMsg.textContent = "ディズニープラスかYouTubeの動画の画面を開いた状態で押してください。"; return; }
+    if (!tab || (tab.url && !/disneyplus\.com|youtube\.com|netflix\.com/.test(tab.url))) { audioMsg.textContent = "ディズニープラス・Netflix・YouTubeの動画の画面を開いた状態で押してください。"; return; }
     let streamId;
     try { streamId = await withStep("タブの音声の許可をもらっています", chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id })); }
     catch (e) {

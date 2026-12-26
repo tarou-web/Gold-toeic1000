@@ -7,7 +7,10 @@
   // YouTube では、ページのほかの文字（タイトルやコメント）を拾わないよう、プレーヤーの字幕の中だけを調べる
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
   const IS_DP = /(^|\.)disneyplus\.com$/.test(location.hostname);
+  const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
   function scanRoots() {
+    // Netflix は字幕の枠の中だけを調べる（作品名やメニューの英語を拾わない）
+    if (IS_NF) return [...document.querySelectorAll(".player-timedtext")];
     if (!IS_YT) return [document.body || document.documentElement];
     if (ytOverlayOn()) return [ytOv]; // v3.28.0: 自動字幕を拡張機能が出しているときは、それだけを調べる
     return [...document.querySelectorAll(".ytp-caption-window-container")];
@@ -728,7 +731,7 @@
   // v3.23.2: 字幕の文字だけに反応する（設定画面・メニュー・作品名などの英語には反応しない）
   const UI_ANCESTOR = "button,a,label,input,textarea,select,[role=button],[role=link],[role=menu],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=radio],[role=radiogroup],[role=option],[role=listbox],[role=checkbox],[role=switch],[role=tab],[role=tablist],[role=dialog],[role=slider]";
   function isSubtitleNode(node, text, lineRect) {
-    if (IS_YT) return true; // YouTube はもともと字幕の枠の中だけを調べている
+    if (IS_YT || IS_NF) return true; // YouTube と Netflix はもともと字幕の枠の中だけを調べている
     const parent = node.parentElement;
     if (parent && parent.closest(UI_ANCESTOR)) return false;
     let r = null;
@@ -1321,7 +1324,7 @@
     (root === document ? document.head || document.documentElement : root).appendChild(st);
   }
   function hideCursor() {
-    if (IS_YT || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer() || wbOpen || aiOpen) return; // YouTube は自分でカーソルを消す。単語帳・AIに聞くを開いているあいだは消さない
+    if (IS_YT || IS_NF || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer() || wbOpen || aiOpen) return; // YouTube は自分でカーソルを消す。単語帳・AIに聞くを開いているあいだは消さない
     injectCursorCss(document);
     document.querySelectorAll("*").forEach((el) => el.shadowRoot && injectCursorCss(el.shadowRoot));
     document.documentElement.classList.add("__subdict-nocursor");
@@ -1390,7 +1393,20 @@
     try { chrome.storage.local.set({ wordbook: book }); } catch {}
   }
   // 単語帳に記録する作品名（ページのタイトルから、サービス名などを取り除く）
-  const pageTitle = () => (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim();
+  // Netflix はページの題名が作品名ではないので、操作バーに出た作品名を覚えておく
+  let nfMeta = { path: "", title: "", ep: "" };
+  function nfReadTitle() {
+    if (nfMeta.path !== location.pathname) nfMeta = { path: location.pathname, title: "", ep: "" };
+    const el = document.querySelector('[data-uia="video-title"]');
+    if (el) {
+      const h = el.querySelector("h4");
+      nfMeta.title = (h || el).textContent.trim();
+      nfMeta.ep = h ? [...el.querySelectorAll("span")].map((s) => s.textContent.trim()).filter(Boolean).join(" ") : "";
+    }
+    return nfMeta;
+  }
+  if (IS_NF) setInterval(() => { try { nfReadTitle(); } catch {} }, 1000);
+  const pageTitle = () => IS_NF ? nfReadTitle().title : (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim();
 
   let lastToggleAt = 0;
   async function toggleSave(hit) {
@@ -1691,7 +1707,7 @@
   function unstale(el) { el.style.removeProperty("opacity"); staleHidden.delete(el); }
 
   function hideDuplicateSubs() {
-    if (IS_YT) return; // YouTube には二重字幕の問題はない
+    if (IS_YT || IS_NF) return; // YouTube と Netflix には二重字幕の問題はない
     if (!settings.enabled || !settings.hideDupSubs) {
       [...hiddenInfo.keys()].forEach(restoreDup);
       return;
@@ -1873,7 +1889,7 @@
         if (!t || !/[A-Za-z]{2}/.test(t) || JA_CHARS.test(t) || !node.parentElement) return;
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect();
-        if (!r.width || !r.height || (!IS_YT && r.top + sbDy(node.parentElement) + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
+        if (!r.width || !r.height || (!IS_YT && !IS_NF && r.top + sbDy(node.parentElement) + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
         if (node.parentElement.closest("input,textarea,select")) return;
         if (!isVisibleText(node.parentElement, r)) return;
         out.push(node);
@@ -4213,6 +4229,7 @@
     let ep = q(".subtitle-field") || q('[data-testid="subtitle-field"]');
     if (!ep && !aiMetaC.ep) ep = aiFindEp();
     if (!title) title = pageTitle().replace(/^(Watch|視聴)\s+/i, "").replace(/\s*を視聴$/, "");
+    if (IS_NF) { const nf = nfReadTitle(); title = nf.title; ep = nf.ep; }
     if (title) aiMetaC.title = title;
     if (ep) aiMetaC.ep = ep;
     return { title: aiMetaC.title, ep: aiMetaC.ep };

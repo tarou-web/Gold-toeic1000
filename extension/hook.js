@@ -223,6 +223,112 @@
     }
   }
 
+  // =====================================================================
+  //  Netflix（v3.34.0）：プレーヤーが受け取る作品情報から字幕ファイルの場所を読む
+  //  ・作品情報を頼むとき（JSON.stringify）に、文字の字幕（WebVTT）も返してもらうように足す
+  //  ・返ってきた作品情報（JSON.parse）から、英語と日本語の字幕の URL を覚える
+  //  ・←/→ の移動は Netflix のプレーヤーに頼む（video.currentTime を直接書くと Netflix がエラーで止まる）
+  // =====================================================================
+  if (/(^|\.)netflix\.com$/.test(location.hostname)) {
+    const VTT = "webvtt-lssdh-ios8";
+    const origParse = JSON.parse, origStringify = JSON.stringify;
+    const titles = new Map(); // movieId -> { en: [url...], ja: [url...] }
+    let active = "";
+
+    const addProfile = (o, depth) => {
+      if (!o || typeof o !== "object" || depth > 4) return;
+      if (Array.isArray(o.profiles) && o.profiles.some((p) => /^(heaac|imsc1|dfxp|simplesdh|playready)/.test(p))) {
+        if (!o.profiles.includes(VTT)) o.profiles.unshift(VTT);
+        if ("showAllSubDubTracks" in o) o.showAllSubDubTracks = true;
+        if ("showAllSubTracks" in o) o.showAllSubTracks = true;
+      }
+      for (const k in o) if (o[k] && typeof o[k] === "object" && !Array.isArray(o[k])) addProfile(o[k], depth + 1);
+    };
+    JSON.stringify = function stringify(value) {
+      try { addProfile(value, 0); } catch {}
+      return origStringify.apply(this, arguments);
+    };
+
+    const urlsOf = (d) => !d ? [] : d.urls ? d.urls.map((u) => u.url || u) : Object.values(d.downloadUrls || {});
+    function readTracks(r) {
+      const list = r && r.movieId && (r.timedtexttracks || r.textTracks);
+      if (!Array.isArray(list)) return;
+      const pick = (re) => {
+        const c = list.filter((t) => re.test(t.language || "") && !t.isForcedNarrative && !t.isNoneTrack);
+        c.sort((a, b) => (a.rawTrackType === "closedcaptions" ? 1 : 0) - (b.rawTrackType === "closedcaptions" ? 1 : 0));
+        for (const t of c) {
+          const ds = t.ttDownloadables || t.downloadables || {};
+          for (const p of [VTT, "imsc1.1", "dfxp-ls-sdh", "simplesdh"]) { const u = urlsOf(ds[p]).filter(Boolean); if (u.length) return u; }
+        }
+        return [];
+      };
+      const en = pick(/^en/i), ja = pick(/^ja/i);
+      if (!en.length && !ja.length) return;
+      titles.set(String(r.movieId), { en, ja });
+      if (titles.size > 30) titles.delete(titles.keys().next().value);
+      hlog(`netflix ${r.movieId}: 字幕 ${list.length}本（英語 ${en.length ? "あり" : "なし"}・日本語 ${ja.length ? "あり" : "なし"}）`);
+    }
+    JSON.parse = function parse() {
+      const data = origParse.apply(this, arguments);
+      try { if (data && data.result) for (const r of [].concat(data.result)) readTracks(r); } catch {}
+      return data;
+    };
+
+    // WebVTT でなく TTML（XML）が来たとき
+    function parseTtml(text) {
+      const doc = new DOMParser().parseFromString(text, "text/xml");
+      const root = doc.documentElement;
+      const rate = +(root.getAttribute("ttp:tickRate") || 0) || 1e7;
+      const sec = (s) => !s ? 0 : /t$/.test(s) ? parseFloat(s) / rate : toSec(s);
+      const read = (n) => [...n.childNodes].map((c) => c.nodeType === 3 ? c.nodeValue : /(^|:)br$/.test(c.nodeName) ? "\n" : read(c)).join("");
+      return [...doc.getElementsByTagName("p")]
+        .map((p) => [sec(p.getAttribute("begin")), sec(p.getAttribute("end")), read(p).replace(/[ \t]+/g, " ").trim()])
+        .filter((c) => c[2]);
+    }
+    async function load(urls, lang, myGen) {
+      for (const url of urls) {
+        try {
+          const res = await origFetch(url);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const text = await res.text();
+          const cues = /^﻿?WEBVTT/.test(text) ? parseVtt(text) : parseTtml(text);
+          if (myGen !== gen) return;
+          hlog(`netflix の ${lang} 字幕を読んだ：${cues.length} 件`);
+          post(cues, lang, myGen);
+          return;
+        } catch (e) { hlog(`netflix の ${lang} 字幕を読めない：${(e && e.message) || e}`); }
+      }
+    }
+
+    const videoPlayer = () => window.netflix.appContext.state.playerApp.getAPI().videoPlayer;
+    const player = () => {
+      const api = videoPlayer(), ids = api.getAllPlayerSessionIds();
+      return api.getVideoPlayerBySessionId(ids.find((i) => /^watch/.test(i)) || ids[0]);
+    };
+    // いま再生している作品の字幕を読み込む（次の話へ自動で進んだときも）
+    setInterval(() => {
+      const m = location.pathname.match(/^\/watch\/(\d+)/);
+      if (!m) return;
+      let id = m[1];
+      try { const p = String(player().getMovieId()); if (titles.has(p)) id = p; } catch {}
+      const t = titles.get(id);
+      if (!t || id === active) return;
+      active = id;
+      gen++;
+      window.postMessage({ __subdict: "reset", gen }, "*");
+      load(t.en, "en", gen);
+      load(t.ja, "ja", gen);
+    }, 500);
+
+    window.addEventListener("message", (e) => {
+      const d = e.data;
+      if (e.source !== window || !d || d.__subdict !== "nfseek" || !Number.isFinite(d.t)) return;
+      try { player().seek(Math.max(0, Math.round(d.t * 1000))); }
+      catch (err) { hlog("netflix の移動に失敗：" + ((err && err.message) || err)); }
+    });
+    return; // Netflix では、下の Disney+ / YouTube 用ののぞき見は入れない
+  }
+
   // 字幕データらしいURLだけを対象にする（動画本体などには一切触れない）
   const isSubUrl = (u) => /\.(m3u8|vtt|webvtt)(\?|#|$)/i.test(u || "");
   const isSubType = (ct) => /text\/vtt|mpegurl/i.test(ct || "");
