@@ -2807,6 +2807,9 @@
     }
     if (!cur || cur.src !== src || cur.words.some((w) => !w.node.isConnected)) {
       const same = cur && cur.src === src; // 文は同じで部品だけ作り直された
+      // v3.35.2: 文字の部品が新しくなったら必ず塗り直す（同じ文・同じ進み具合だと「変化なし」とみなして、
+      // 薄くする指定が古い文字に残り、字幕が全部白くなっていた。Netflix は同じ字幕をよく作り直す）
+      if (shownSig) shownSig = "repaint";
       const b = buildWords(nodes);
       const ytTimed = ytOverlayOn() && nodes.every((x) => ytOv.contains(x)); // v3.28.0: YouTube の自動字幕を拡張機能が出している
       if (same) {
