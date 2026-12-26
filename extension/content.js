@@ -1091,7 +1091,13 @@
       if (!g) rows.push((g = { l: r.left, r: r.right, t: r.top, b: r.bottom }));
       g.l = Math.min(g.l, r.left); g.r = Math.max(g.r, r.right); g.t = Math.min(g.t, r.top); g.b = Math.max(g.b, r.bottom);
     }
-    return rows.sort((p, q) => p.t - q.t).map((g) => ({ left: g.l - 5, top: g.t - 2, right: g.r + 5, bottom: g.b + 2 }));
+    const out = rows.sort((p, q) => p.t - q.t).map((g) => ({ left: g.l - 5, top: g.t - 2, right: g.r + 5, bottom: g.b + 2 }));
+    // v3.35.4: Netflix は行の間隔が狭く、上下の箱が重なるので、重なるところは境目で分ける
+    if (IS_NF) for (let k = 0; k + 1 < out.length; k++) {
+      const u = out[k], d = out[k + 1];
+      if (u.bottom > d.top - 2) { const m = (u.bottom + d.top) / 2; u.bottom = m - 1; d.top = m + 1; }
+    }
+    return out;
   }
   function drawBands(list, a, b) {
     ensureUI(); attachHost();
