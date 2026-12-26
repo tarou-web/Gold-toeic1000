@@ -18,6 +18,8 @@
   const post = (cues, lang = "en", g = gen) => {
     if (cues.length) window.postMessage({ __subdict: "cues", lang, cues, gen: g }, "*");
   };
+  // v3.21.2: 字幕データの読み込みの様子を、診断ログ（nav.js）に残す
+  const hlog = (m) => { try { window.postMessage({ __subdict: "log", m: "hook: " + m }, "*"); } catch {} };
 
 
   // ---- WebVTT の解析 ----
@@ -51,10 +53,22 @@
 
   async function getText(url) {
     const r = await origFetch(url, { credentials: "include" });
-    return r.ok ? r.text() : "";
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
   }
 
   async function handleMaster(text, base) {
+    // 英語の字幕トラック（強制字幕以外）を探す
+    const entries = text.split("\n").filter((l) => l.startsWith("#EXT-X-MEDIA:") && /TYPE=SUBTITLES/.test(l));
+    const attr = (l, k) => (l.match(new RegExp(k + '="([^"]*)"')) || [])[1] || (l.match(new RegExp(k + "=([^,]*)")) || [])[1] || "";
+    const en = entries.filter((l) => /^en/i.test(attr(l, "LANGUAGE")) && !/FORCED=YES/.test(l));
+    en.sort((a, b) => (/SDH|describes/i.test(a) ? 1 : 0) - (/SDH|describes/i.test(b) ? 1 : 0));
+    // 日本語の字幕トラックも読む（デュアル字幕の拡張機能が動かないときに日本語を自分で出すため）
+    const ja = entries.filter((l) => /^ja/i.test(attr(l, "LANGUAGE")) && !/FORCED=YES/.test(l));
+    // v3.21.2→3: 英語も日本語もないマスター（Disney+ は作品のマスターのすぐあとに、字幕1本だけの別のマスターを読む）は、
+    // 新しい作品とみなさない。前は番号を進めてしまい、作品のマスターで始めた日本語の読み込みが「前の作品」として捨てられていた
+    // （英語は Disney+ 自身が読むので戻るが、日本語は戻らず、冒頭で日本語字幕が出なかった）
+    if (!en.length && !ja.length) { hlog(`字幕 ${entries.length}本で英語・日本語なしのマスターは無視（gen ${gen} のまま）`); return; }
     // 新しい作品：番号を進めて、前の作品の字幕データを捨ててもらう
     const masterKey = String(base).split("?")[0];
     if (masterKey !== currentMaster) {
@@ -65,13 +79,7 @@
       window.postMessage({ __subdict: "reset", gen }, "*");
     }
     const myGen = gen;
-    // 英語の字幕トラック（強制字幕以外）を探す
-    const entries = text.split("\n").filter((l) => l.startsWith("#EXT-X-MEDIA:") && /TYPE=SUBTITLES/.test(l));
-    const attr = (l, k) => (l.match(new RegExp(k + '="([^"]*)"')) || [])[1] || (l.match(new RegExp(k + "=([^,]*)")) || [])[1] || "";
-    const en = entries.filter((l) => /^en/i.test(attr(l, "LANGUAGE")) && !/FORCED=YES/.test(l));
-    en.sort((a, b) => (/SDH|describes/i.test(a) ? 1 : 0) - (/SDH|describes/i.test(b) ? 1 : 0));
-    // 日本語の字幕トラックも読む（デュアル字幕の拡張機能が動かないときに日本語を自分で出すため）
-    const ja = entries.filter((l) => /^ja/i.test(attr(l, "LANGUAGE")) && !/FORCED=YES/.test(l));
+    hlog(`master gen ${myGen}: 字幕 ${entries.length}本（英語 ${en.length}・日本語 ${ja.length}）`);
     for (const [pick, lang] of [[en[0], "en"], [ja[0], "ja"]]) {
       if (!pick) continue;
       const uri = attr(pick, "URI");
@@ -79,7 +87,8 @@
       const url = resolve(uri, base);
       if (seenPlaylists.has(url)) continue;
       seenPlaylists.add(url);
-      getText(url).then((t) => handleMedia(t, url, lang, myGen)).catch(() => {});
+      // v3.21.2: 読めなかったら、次にマスターが来たときにもう一度試せるようにする
+      getText(url).then((t) => handleMedia(t, url, lang, myGen)).catch((e) => { seenPlaylists.delete(url); hlog(`${lang} の一覧を読めない（gen ${myGen}）：${e && e.message || e}`); });
     }
   }
 
@@ -97,17 +106,24 @@
       post(sample, lang, myGen);
       queue = queue.slice(3);
     }
-    let i = 0;
+    let i = 0, ok = 0, fail = 0, n = 0;
     const worker = async () => {
       while (i < queue.length) {
         if (myGen !== gen) return; // 別の作品に変わったら、前の作品の読み込みはやめる
         const s = queue[i++];
         if (seenSegments.has(s)) continue;
         seenSegments.add(s);
-        try { post(parseVtt(await getText(s)), lang, myGen); } catch {}
+        try {
+          const cs = parseVtt(await getText(s));
+          // v3.21.2: 読んでいる途中で作品の番号が変わった（Disney+ が始めにマスターを2回読むことがある）ときは、
+          // この部分を「読んでいない」に戻す。新しい番号の読み込みで、もう一度読む（冒頭の日本語字幕が抜ける不具合の対策）
+          if (myGen !== gen) { seenSegments.delete(s); continue; }
+          post(cs, lang, myGen); ok++; n += cs.length;
+        } catch { seenSegments.delete(s); fail++; }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
+    if (myGen === gen) hlog(`${lang} の字幕を読んだ（gen ${myGen}）：${ok}/${queue.length} 部分・${n} 件${fail ? `・失敗 ${fail}` : ""}`);
   }
 
   function inspect(url, text) {

@@ -6,9 +6,304 @@
   const TEXT_CHARS = /[A-Za-z぀-ヿ㐀-鿿]/;
   // YouTube では、ページのほかの文字（タイトルやコメント）を拾わないよう、プレーヤーの字幕の中だけを調べる
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
+  const IS_DP = /(^|\.)disneyplus\.com$/.test(location.hostname);
   function scanRoots() {
     if (!IS_YT) return [document.body || document.documentElement];
+    if (ytOverlayOn()) return [ytOv]; // v3.28.0: 自動字幕を拡張機能が出しているときは、それだけを調べる
     return [...document.querySelectorAll(".ytp-caption-window-container")];
+  }
+
+  // ---------- v3.28.0: YouTube の自動字幕を、拡張機能が1行ずつ出す ----------
+  // YouTube の自動字幕は、単語が次々に流れてきて古い単語から消える出し方。字幕データの「単語ごとの時刻」だけを使い、
+  // 今までどおり「1行を薄く出して、話した単語から白くする」出し方にする。YouTube の字幕は見えなくする
+  // （字幕データを受け取るため、YouTube の字幕はオンのまま）。人が付けた字幕（単語の時刻がない）は今までどおり YouTube の字幕を使う
+  let ytOv = null, ytOvKey = "", ytHide = null;
+  let sbYtLift = 0; // v3.33.0: YouTube の自前字幕を、ふだんより上げている量（px）
+  const YT_LEAD = 0.05; // 単語の時刻のこれだけ前に白くする（秒）
+  function ytOverlayOn() { return !!(IS_YT && ytOv && ytOv.isConnected && ytOv.firstChild); }
+  function ytRender() {
+    let want = false, line = null, player = null, v = null;
+    try {
+      player = document.querySelector(".html5-video-player");
+      v = player && player.querySelector("video");
+      want = !!(settings.enabled && player && v && window.__subdictYtHasWords && window.__subdictYtHasWords());
+      if (want) line = window.__subdictYtLine(v.currentTime);
+      // v3.28.1: [music]・[applause] などの角かっこの言葉は出さない（自動字幕が行の途中に入れる）
+      if (line) { line = { ...line, words: line.words.filter(([, w]) => !/^\[[^\]]*\]$/.test(w)) }; if (!line.words.length) line = null; }
+    } catch { want = false; }
+    if (want && !ytHide) {
+      ytHide = document.createElement("style");
+      ytHide.textContent = ".ytp-caption-window-container .caption-window{opacity:0!important}";
+      (document.head || document.documentElement).appendChild(ytHide);
+    }
+    if (!want && ytHide) { ytHide.remove(); ytHide = null; }
+    if (!want) { if (ytOv) { ytOv.remove(); ytOv = null; ytOvKey = ""; } return; }
+    if (!ytOv || ytOv.parentElement !== player) {
+      if (ytOv) ytOv.remove();
+      ytOv = document.createElement("div");
+      ytOv.id = "__subdict_ytcap";
+      ytOv.style.cssText = "position:absolute;left:0;right:0;text-align:center;pointer-events:none;z-index:40;";
+      player.appendChild(ytOv);
+      ytOvKey = "";
+    }
+    const r = player.getBoundingClientRect();
+    const ctl = !player.classList.contains("ytp-autohide"); // 再生バーが出ているか
+    const fs = Math.round(Math.max(13, Math.round(r.height * 0.034)) * sbK("subEn")); // v3.28.2: 少し小さく（0.042→0.034）。まとまりを2行で出すため
+    const key = (line ? line.start + "|" + line.words.map((x) => x[1]).join(" ") : "") + "|" + fs + "|" + ctl;
+    if (key === ytOvKey) { sbYtPlace(r, ctl); return; }
+    ytOvKey = key;
+    // v3.28.2: 次のまとまりの日本語訳を先に頼んでおく（出たときにすぐ訳が出るように）
+    if (line && settings.showJaSub) for (const nx of [line.text, line.next, line.next2]) if (nx) { try { getSentence(nx).catch(() => {}); } catch {} }
+    sbYtPlace(r, ctl);
+    if (!line) { ytOv.textContent = ""; ytOv.__times = null; return; }
+    // 1行を1つの文字のかたまりにする（1文字の単語 I・a も字幕として数えられるように）。単語の時刻は文字の位置で覚える
+    let text = "";
+    const times = [];
+    for (const [t, w] of line.words) { if (text) text += " "; times.push({ a: text.length, t }); text += w; }
+    const sp = document.createElement("span");
+    sp.style.cssText = `display:inline-block;max-width:80%;background:rgba(8,8,8,.75);color:#fff;padding:.08em .4em;border-radius:2px;font:${fs}px/1.35 "YouTube Noto",Roboto,Arial,Helvetica,sans-serif;white-space:pre-wrap;`;
+    sp.textContent = text;
+    ytOv.textContent = "";
+    ytOv.appendChild(sp);
+    ytOv.__times = times;
+    sbYtPlace(r, ctl);
+  }
+  // その単語（文字の位置 start）の、字幕データ上の話し始めの時刻
+  function ytTimeAt(node, start) {
+    const T = ytOv && ytOv.__times;
+    if (!T || !ytOv.contains(node)) return null;
+    let t = null;
+    for (const e of T) { if (e.a <= start) t = e.t; else break; }
+    return t;
+  }
+  if (IS_YT) setInterval(() => { try { ytRender(); } catch {} }, 50);
+
+  // ---------- v3.29.0: YouTube の再生バーのオン・オフボタン（見本 https://claude.ai/artifact/BBmBmR2bqmKoWYMUnxmgfP） ----------
+  // 時間表示の右に「字 ON/OFF」。オフのときは YouTube でだけこの拡張機能を休ませる。
+  // ほかの拡張機能（Language Reactor など）の ON/OFF ボタンと、どちらか一方だけがオンになるようにする：
+  // こちらをオンにしたら相手のボタンを代わりに押してオフに、相手がオンになったらこちらをオフにする。開いたとき両方オンなら、最後にオンにした方（ytWinner）を残す
+  let ytBtn = null, lrLastOn = null, lrOnTicks = 0, lrClickedAt = 0;
+  function sdToast(msg, ms = 2400) {
+    try {
+      ensureUI(); attachHost();
+      const d = document.createElement("div");
+      d.textContent = msg;
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      shadow.appendChild(d);
+      setTimeout(() => { d.style.opacity = "0"; }, ms);
+      setTimeout(() => d.remove(), ms + 400);
+    } catch {}
+  }
+  // 再生バーの中の、YouTube のものではない「ON」「OFF」と書かれた部品（ほかの拡張機能のボタン）
+  function lrToggle() {
+    const bar = document.querySelector(".ytp-chrome-bottom");
+    if (!bar) return null;
+    // v3.29.1: 実際に見えている文字だけ（LR のボタンには「ON」「OFF」の両方が入っていて、見える方だけを切り替えている）
+    const shown = (x) => {
+      if (!x.getClientRects().length) return false;
+      for (let p = x; p && p !== bar; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0 && p !== bar) return false; }
+      return true;
+    };
+    for (const el of bar.querySelectorAll("*")) {
+      if (el.children.length || (ytBtn && ytBtn.contains(el))) continue;
+      const t = (el.textContent || "").trim().toUpperCase();
+      if (t !== "ON" && t !== "OFF") continue;
+      if (!shown(el)) continue;
+      const own = (x) => x && typeof x.className === "string" && /(^|\s)ytp-/.test(x.className);
+      if (own(el) || own(el.parentElement)) continue;
+      const btn = el.closest("button,[role=button],a") || el.parentElement;
+      if (!btn || !bar.contains(btn) || (ytBtn && ytBtn.contains(btn))) continue;
+      return { el: btn, on: t === "ON" };
+    }
+    return null;
+  }
+  function ytOnNow() { return userEnabled && settings.ytEnabled !== false; }
+  function ytSetOn(on) {
+    settings.ytEnabled = on;
+    if (on) { userEnabled = true; }
+    applyEnabled();
+    if (!settings.enabled) { try { press = null; clearPhrase(); hideNow(); resumeVideo(); } catch {} }
+    try { chrome.storage.sync.set(on ? { ytEnabled: true, enabled: true } : { ytEnabled: false }); } catch {}
+    ytBtnPaint();
+  }
+  // ON/OFF ボタンのアイコン（見本 Y11）。状態が変わったときだけ描き直す
+  function sbIconPaint(box, on) {
+    if (box.dataset.on === String(on)) return;
+    box.dataset.on = String(on);
+    const S = "M11 3C9.500 1.200 7.800.5 6 .5 3 .5 1 2.200 1 4.800c0 2.700 2.200 3.600 5 4.200 3 .7 5.200 1.700 5.200 4.400 0 2.600-2.200 4.100-5.200 4.100-2.300 0-4.200-.9-5.500-2.700";
+    const line = (d, c, w) => `<path d="${d}" style="fill:none;stroke:${c};stroke-width:${w};stroke-linecap:round;stroke-linejoin:round"/>`;
+    const shape = (sc, lc) => `<g transform="translate(5 7) scale(1.35)">${line(S, sc, 2.815)}</g>${line("M26 24h9", lc, 3.6)}${line("M26 31h6", lc, 3.6)}`;
+    let shadow = "";
+    if (on) for (let i = 30; i >= 1; i--) shadow += `<g transform="translate(${i * 0.8} ${i * 0.8})">${shape("#e2a200", "#e2a200")}</g>`;
+    box.innerHTML = `<svg width="26" height="26" viewBox="0 0 40 40" aria-hidden="true" style="display:block;width:26px;height:26px"><rect width="40" height="40" style="fill:${on ? "#ffc800" : "#585858"}"/>${shadow}${on ? shape("#ffffff", "#ffffff") : shape("#d0d0d0", "#a0a0a0")}</svg>`;
+  }
+
+  function ytBtnPaint() {
+    if (!ytBtn) return;
+    const on = ytOnNow();
+    const [ic, tx] = ytBtn.children;
+    sbIconPaint(ic, on);
+    tx.textContent = on ? "ON" : "OFF";
+    tx.style.color = on ? "#ffffff" : "#9e9e9e";
+    const label = on ? "SubBleat：オン（押すと休む）" : "SubBleat：オフ（押すと使う）";
+    ytBtn.title = label; ytBtn.setAttribute("aria-label", label); ytBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  function ytBtnEnsure() {
+    const left = document.querySelector(".html5-video-player .ytp-left-controls");
+    if (!left) return;
+    if (!ytBtn) {
+      ytBtn = document.createElement("button");
+      ytBtn.id = "__subdict_ytbtn";
+      ytBtn.style.cssText = "height:36px;align-self:center;border:0;border-radius:18px;background:rgba(0,0,0,.35);display:inline-flex;align-items:center;gap:7px;padding:0 12px 0 5px;margin:0 6px;cursor:pointer;transition:background .15s ease,transform .1s ease;flex:none;";
+      ytBtn.innerHTML = '<span style="width:26px;height:26px;border-radius:7px;overflow:hidden;display:block;flex:none"></span><span style="font:700 13px/1 Roboto,Arial,sans-serif;letter-spacing:.04em"></span>';
+      ytBtn.addEventListener("mouseenter", () => { ytBtn.style.background = "rgba(255,255,255,.12)"; });
+      ytBtn.addEventListener("mouseleave", () => { ytBtn.style.background = "rgba(0,0,0,.35)"; ytBtn.style.transform = ""; });
+      ytBtn.addEventListener("mousedown", (e) => { e.stopPropagation(); ytBtn.style.transform = "scale(.94)"; });
+      ytBtn.addEventListener("mouseup", () => { ytBtn.style.transform = ""; });
+      ytBtn.addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const on = !ytOnNow();
+        ytSetOn(on);
+        if (on) {
+          try { chrome.storage.sync.set({ ytWinner: "us" }); settings.ytWinner = "us"; } catch {}
+          const lr = lrToggle();
+          if (lr && lr.on) { lr.el.click(); lrLastOn = false; lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにして、SubBleatをオンにしました"); }
+          else sdToast("SubBleatをオンにしました");
+        } else sdToast("SubBleatをオフにしました（YouTube の字幕に戻ります）");
+      });
+    }
+    if (ytBtn.parentElement !== left) {
+      const td = left.querySelector(".ytp-time-display");
+      if (td && td.nextSibling) left.insertBefore(ytBtn, td.nextSibling); else left.appendChild(ytBtn);
+    }
+    ytBtnPaint();
+  }
+  function ytWatchLr() {
+    if (!settingsLoaded) return;
+    if (Date.now() - lrClickedAt < 1500) return; // v3.29.1: 相手のボタンを押した直後は、相手の表示が変わり終わるまで待つ
+    const lr = lrToggle();
+    const lrOn = lr ? lr.on : null;
+    lrOnTicks = lrOn === true ? lrOnTicks + 1 : 0;
+    if (lrOn === true && lrOnTicks < 2) return; // v3.29.1: 2回続けて（約1秒）オンに見えたときだけ「オンになった」とみなす
+    if (lrOn === true && ytOnNow()) {
+      if (lrLastOn === false) { // 相手がオンにされた → こちらを休ませる
+        ytSetOn(false); try { chrome.storage.sync.set({ ytWinner: "lr" }); settings.ytWinner = "lr"; } catch {}
+        sdToast("ほかの拡張機能（LR）がオンになったので、SubBleatをオフにしました");
+      } else if (lrLastOn === null) { // 開いたときに両方オン → 最後にオンにした方を残す
+        if (settings.ytWinner === "lr") { ytSetOn(false); sdToast("LR を使っているので、SubBleatはオフにしています"); }
+        else { lr.el.click(); lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにしました（SubBleatを使います）"); lrLastOn = false; return; }
+      }
+    }
+    lrLastOn = lrOn;
+  }
+  if (IS_YT) setInterval(() => { try { ytBtnEnsure(); ytWatchLr(); } catch {} }, 500);
+  // ---------- v3.30.0: Disney+ の音量ボタンの左の「字 ON/OFF」（見本 https://claude.ai/artifact/HYWuNjjcwPZPDHa28C4xsM） ----------
+  // Disney+ の操作バーの中には入れず、音量ボタンの左に重ねて置き、音量ボタンの見え方（消える・出る・薄さ）をそのまま写す。
+  // 音量ボタンが見つからないときは、右下に、マウスを動かした直後と一時停止中だけ出す
+  let dpBtn = null, dpVol = null, dpVolAt = 0, dpOver = false, dpMoveAt = 0, dpSeen = false;
+  const DP_VOL_RE = /volume|mute|audio-?toggle|音量|ミュート/i;
+  const dpUp = (e) => e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
+  const dpName = (e) => [e.tagName, typeof e.className === "string" ? e.className : "", e.getAttribute("aria-label") || "", e.getAttribute("data-testid") || "", e.getAttribute("title") || ""].join(" ");
+  function dpFindVolume() {
+    const found = [], stack = [document.documentElement];
+    while (stack.length) {
+      const el = stack.pop();
+      if (el === host) continue;
+      if (el.shadowRoot) for (const c of el.shadowRoot.children) stack.push(c);
+      for (const c of el.children) stack.push(c);
+      if (!DP_VOL_RE.test(dpName(el))) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 16 || r.width > 90 || r.height < 16 || r.height > 90) continue;
+      if (r.top < window.innerHeight * 0.6 || r.left < window.innerWidth * 0.4) continue;
+      found.push({ el, r, btn: /button/i.test(el.tagName) || el.getAttribute("role") === "button" });
+    }
+    found.sort((a, b) => (b.btn - a.btn) || (a.r.left - b.r.left));
+    return found[0] ? found[0].el : null;
+  }
+  // 見えている濃さ（0 なら見えない）。親（shadow の外側も）の薄さを掛け合わせる
+  function dpShownness(el) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.top >= window.innerHeight || r.bottom <= 0) return 0;
+    if (getComputedStyle(el).visibility === "hidden") return 0;
+    let o = 1;
+    for (let e = el; e; e = dpUp(e)) {
+      const cs = getComputedStyle(e);
+      if (cs.display === "none") return 0;
+      o *= parseFloat(cs.opacity);
+    }
+    return o < 0.05 ? 0 : o;
+  }
+  function dpOnNow() { return userEnabled && settings.dpEnabled !== false; }
+  function dpSetOn(on) {
+    settings.dpEnabled = on;
+    if (on) userEnabled = true;
+    applyEnabled();
+    if (!settings.enabled) { try { press = null; clearPhrase(); hideNow(); resumeVideo(); } catch {} }
+    try { chrome.storage.sync.set(on ? { dpEnabled: true, enabled: true } : { dpEnabled: false }); } catch {}
+    dpPaint();
+  }
+  function dpPaint() {
+    if (!dpBtn) return;
+    const on = dpOnNow();
+    const [ic, tx] = dpBtn.children;
+    sbIconPaint(ic, on);
+    tx.textContent = on ? "ON" : "OFF";
+    tx.style.color = on ? "#ffffff" : "#9e9e9e";
+    const label = on ? "SubBleat：オン（押すと休む）" : "SubBleat：オフ（押すと使う）";
+    if (dpBtn.title !== label) { dpBtn.title = label; dpBtn.setAttribute("aria-label", label); dpBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
+  }
+  function dpMake() {
+    ensureUI();
+    dpBtn = document.createElement("button");
+    dpBtn.id = "__subdict_dpbtn";
+    dpBtn.style.cssText = "position:fixed;z-index:2147483645;box-sizing:border-box;width:84px;height:36px;border:0;border-radius:18px;background:rgba(0,0,0,.35);display:flex;align-items:center;gap:7px;padding:0 0 0 5px;margin:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .12s linear,transform .1s ease;";
+    dpBtn.innerHTML = '<span style="width:26px;height:26px;border-radius:7px;overflow:hidden;display:block;flex:none"></span><span style="font:700 13px/1 system-ui,sans-serif;letter-spacing:.04em"></span>';
+    dpBtn.addEventListener("mouseenter", () => { dpOver = true; dpBtn.style.background = "rgba(255,255,255,.12)"; });
+    dpBtn.addEventListener("mouseleave", () => { dpOver = false; dpMoveAt = Date.now(); dpBtn.style.background = "rgba(0,0,0,.35)"; dpBtn.style.transform = ""; });
+    // Disney+ 側に押したことが届くと、再生／一時停止してしまうので止める
+    for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "dblclick"]) dpBtn.addEventListener(t, (e) => {
+      e.stopPropagation();
+      if (t === "mousedown") { e.preventDefault(); dpBtn.style.transform = "scale(.94)"; }
+      if (t === "mouseup") dpBtn.style.transform = "";
+    });
+    dpBtn.addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const on = !dpOnNow();
+      dpSetOn(on);
+      sdToast(on ? "SubBleatをオンにしました" : "SubBleatをオフにしました（Disney+ の字幕に戻ります）");
+    });
+  }
+  function dpTick() {
+    if (!settingsLoaded) return;
+    const v = wbMainVideo();
+    if (!v || v.ended) { if (dpBtn) { dpBtn.style.opacity = "0"; dpBtn.style.pointerEvents = "none"; } dpOver = false; return; }
+    if ((!dpVol || !dpVol.isConnected) && Date.now() - dpVolAt > 1000) { dpVolAt = Date.now(); dpVol = dpFindVolume(); if (dpVol) dpSeen = true; }
+    if (!dpBtn) dpMake();
+    if (!shadow) return;
+    if (dpBtn.parentNode !== shadow) shadow.appendChild(dpBtn);
+    attachHost();
+    dpPaint();
+    let o = 0;
+    if (dpVol && dpVol.isConnected) {
+      o = dpShownness(dpVol);
+      if (o) {
+        const r = dpVol.getBoundingClientRect();
+        dpBtn.style.left = Math.round(r.left - 84 - 16) + "px";
+        dpBtn.style.top = Math.round(r.top + r.height / 2 - 18) + "px";
+        dpBtn.style.right = dpBtn.style.bottom = "auto";
+      }
+    } else if (!dpSeen && (v.paused ? v.currentTime > 0 : Date.now() - dpMoveAt < IDLE_MS)) {
+      o = 1;
+      dpBtn.style.left = dpBtn.style.top = "auto";
+      dpBtn.style.right = "230px"; dpBtn.style.bottom = "28px";
+    }
+    if (dpOver) o = 1; // ボタンの上にいるあいだは消さない（Disney+ の操作バーが先に消えても押せるように）
+    dpBtn.style.opacity = String(o);
+    dpBtn.style.pointerEvents = o ? "auto" : "none";
+  }
+  if (IS_DP) {
+    document.addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) dpMoveAt = Date.now(); }, true);
+    setInterval(() => { try { dpTick(); } catch {} }, 100);
   }
   // 日本語字幕などを出してよい下の端（YouTube は動画の枠の中）
   function bottomLimit() {
@@ -18,13 +313,18 @@
     return r && r.height ? Math.min(window.innerHeight, r.bottom) : window.innerHeight;
   }
 
-  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true };
+  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true };
+  // v3.29.0: YouTube の再生バーのボタンで YouTube だけ休ませる（ytEnabled）。settings.enabled は「ポップアップでオン」かつ「YouTube ならボタンもオン」
+  let userEnabled = true, settingsLoaded = false;
+  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false); };
   try {
-    chrome.storage.sync.get(settings, (s) => (settings = { ...settings, ...s }));
+    chrome.storage.sync.get(settings, (s) => { settings = { ...settings, ...s }; userEnabled = settings.enabled !== false; applyEnabled(); settingsLoaded = true; });
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== "sync") return;
       for (const k in ch) settings[k] = ch[k].newValue;
-      if (!settings.enabled) { hideNow(); resumeVideo(); }
+      if ("enabled" in ch) userEnabled = ch.enabled.newValue !== false;
+      applyEnabled();
+      if (!settings.enabled) { press = null; clearPhrase(); hideNow(); resumeVideo(); }
     });
   } catch {}
 
@@ -51,12 +351,14 @@
         .savebtn { margin-left: auto; cursor: pointer; background: #2d3340; color: #ddd; border: 0; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
         .savebtn.on { background: #5a4a00; color: #ffd84d; }
         .savebtn:hover { filter: brightness(1.2); }
-        .micnote { position: fixed; left: 16px; bottom: 16px; z-index: 2147483644; display: none; pointer-events: auto; max-width: 440px;
-          background: rgba(0,0,0,.78); color: #eee; font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; padding: 8px 10px; border-radius: 10px; }
-        .micnote .micbtn { all: unset; cursor: pointer; background: #3a3f4b; color: #eee; font-weight: 600; padding: 4px 10px; border-radius: 8px; margin-left: 10px; }
-        .micnote .micbtn:hover { filter: brightness(1.08); }
-        .micnote .mictip { color: #ffd84d; font-weight: 600; }
-        .micnote .micx { all: unset; cursor: pointer; color: #999; margin-left: 8px; padding: 0 4px; }
+        .micnote { position: fixed; left: 16px; bottom: 16px; z-index: 2147483644; display: none; pointer-events: auto; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px);
+          background: rgba(17,17,17,.92); color: #fff; font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; padding: 9px 10px; border: 2px solid #ffd600; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+        .micnote .microw { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+        .micnote .micico { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; display: block; flex: none; }
+        .micnote .micico svg { width: 30px !important; height: 30px !important; }
+        .micnote kbd { display: inline-block; min-width: 12px; text-align: center; padding: 1px 6px; margin-right: 3px; background: #2a2a2a; border: 1px solid #555; border-bottom-width: 3px; border-radius: 6px; color: #fff; font: 700 13px/1.5 -apple-system, "Hiragino Sans", sans-serif; }
+        .micnote .micx { all: unset; cursor: pointer; color: #aaa; font-size: 14px; padding: 0 4px; }
+        .micnote .micx:hover { color: #fff; }
         .micnote .micerr { display: block; color: #ff9b8a; margin-top: 4px; }
         .micnote .micerr:empty { display: none; }
         .jasub { position: fixed; z-index: 2147483643; display: none; pointer-events: none; text-align: center;
@@ -94,11 +396,25 @@
         .pick { margin-top: 6px; color: #fff; }
         .pick:empty { display: none; }
         .pick b { color: #ffd84d; }
+        /* v3.17.0 なぞって選んだフレーズの帯 */
+        .pband { position: fixed; z-index: 2147483645; pointer-events: none; border-radius: 8px; background: rgba(110,190,255,.26);
+          box-shadow: 0 0 0 2px rgba(110,190,255,.9), 0 0 18px rgba(110,190,255,.35);
+          transition: left .22s cubic-bezier(.34,1.56,.64,1), width .22s cubic-bezier(.34,1.56,.64,1), top .22s, height .22s;
+          animation: pbIn .25s cubic-bezier(.22,1,.36,1) both; }
+        @keyframes pbIn { from { opacity: 0; transform: scaleY(.6); } }
+        .pband.out { animation: pbOut .22s ease-in forwards; }
+        @keyframes pbOut { to { opacity: 0; transform: scale(.96); } }
+        .ptag { font-size: 11px; font-weight: 700; color: #1c1f26; background: #9fd0ff; border-radius: 4px; padding: 0 6px; line-height: 18px; align-self: center; }
+        .parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+        .parts span { font-size: 12px; background: #262a33; border: 1px solid #3a3f4b; border-radius: 6px; padding: 1px 7px; color: #dfe2e7; }
+        .parts span b { color: #ffd84d; font-weight: 600; margin-left: 4px; }
+        @media (prefers-reduced-motion: reduce) { .pband { animation: none; transition: none; } }
       </style>
       <div class="savedlayer"></div>
+      <div class="pbands"></div>
       <div class="mark"></div>
       <div class="jasub"><span></span><br><span class="m"></span></div>
-      <div class="micnote"><span class="mictip">🎙 声に合わせるには ${/Mac/.test(navigator.platform) ? "⌥ Option + ⇧ Shift + S" : "Alt + Shift + S"} を押す</span><button class="micbtn" title="画面共有のしくみで音声を取り込みます（画面の上に共有中の表示が出ます）">共有で始める</button><button class="micx" title="閉じる">✕</button><span class="micerr"></span></div>
+      <div class="micnote"><div class="microw"><span class="micico"></span><span class="mictip"></span><button class="micx" title="閉じる">✕</button></div><span class="micerr"></span></div>
       <div class="box"></div>`;
     mark = shadow.querySelector(".mark");
     box = shadow.querySelector(".box");
@@ -409,6 +725,20 @@
     return true;
   }
 
+  // v3.23.2: 字幕の文字だけに反応する（設定画面・メニュー・作品名などの英語には反応しない）
+  const UI_ANCESTOR = "button,a,label,input,textarea,select,[role=button],[role=link],[role=menu],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=radio],[role=radiogroup],[role=option],[role=listbox],[role=checkbox],[role=switch],[role=tab],[role=tablist],[role=dialog],[role=slider]";
+  function isSubtitleNode(node, text, lineRect) {
+    if (IS_YT) return true; // YouTube はもともと字幕の枠の中だけを調べている
+    const parent = node.parentElement;
+    if (parent && parent.closest(UI_ANCESTOR)) return false;
+    let r = null;
+    try { r = window.__subdictIsCueText ? window.__subdictIsCueText(text) : null; } catch {}
+    if (r !== null) return r; // 字幕データと照らし合わせられたら、それで決める
+    // 字幕データがまだないとき：覚えている字幕の入れ物の中か、画面の下の方の文字だけ
+    if (subRegion && subRegion.isConnected) return subRegion.contains(node);
+    return lineRect.top + lineRect.height / 2 >= window.innerHeight * 0.35;
+  }
+
   function scanAt(x, y) {
     let hit = null, overText = false, lineText = "";
     const range = document.createRange();
@@ -424,6 +754,7 @@
         for (const r of range.getClientRects()) if (inRect(r, x, y, 4)) { onLine = r; break; }
         if (!onLine) return;
         if (!isVisibleText(parent, onLine)) return; // 見えない字幕は無視
+        if (!isSubtitleNode(node, text, onLine)) return; // 字幕以外の英語（設定画面など）は無視
         overText = true;
         if (/[A-Za-z]/.test(text)) lineText = text;
         WORD_RE.lastIndex = 0;
@@ -571,6 +902,11 @@
   function update() {
     rafPending = false;
     if (!settings.enabled) return;
+    if (press) return; // 字幕をなぞっている間は、ほかの判定をしない
+    if (phrase) { // フレーズを開いている間：帯（と吹き出し）から出たらすぐ閉じる
+      if (inPhraseZone(lastX, lastY, false)) return;
+      clearPhrase();
+    }
     if (inPopupZone(lastX, lastY)) return; // ポップアップを見ている間はそのまま
 
     const { hit, overText, lineText } = scanAt(lastX, lastY);
@@ -606,7 +942,7 @@
   }, true);
 
   // マウスが画面外に出たら閉じて再開
-  const onLeave = () => { mouseInside = false; hideNow(); resumeVideo(); };
+  const onLeave = () => { mouseInside = false; press = null; clearPhrase(); hideNow(); resumeVideo(); };
   document.documentElement.addEventListener("mouseleave", onLeave);
   window.addEventListener("blur", onLeave);
 
@@ -616,20 +952,328 @@
 
   // 単語の上で押されたか判定して保存する（nav.js がページ読み込み前に登録した window の
   // リスナーから呼ばれる。Disney+ より先に受け取るため）。単語の上なら true を返す。
+  // v3.17.0 押したときは覚えておくだけ。離したときに、動かしていなければ今までどおり単語を保存、
+  // なぞっていればその範囲をフレーズにする（nav.js がページ読み込み前に登録した window のリスナーから呼ばれる）
   window.__subdictWordPress = (e) => {
     if (!settings.enabled) return false;
     const path = e.composedPath ? e.composedPath() : [];
     if (box && path.includes(box)) return false; // ポップアップ内のボタンなど
     const x = e.clientX, y = e.clientY;
+    if (phrase && inPhraseZone(x, y, true)) { // フレーズの帯の上（単語のすき間も含む）
+      press = { x, y, inPhrase: true, list: phrase.list, i: -1, moved: false };
+      return true;
+    }
     const hit = current && inRect(current.rect, x, y, 2) ? current : scanAt(x, y).hit;
     if (!hit) return false;
     log("press on word: " + hit.word + (path.includes(mark) ? " (mark)" : " (covered)"));
-    if (Date.now() - lastToggleAt >= 400) {
-      if (!current || current.node !== hit.node || current.start !== hit.start) show(hit);
-      toggleSave(hit);
-    }
+    if (phrase) clearPhrase();
+    const list = subtitleWords(hit);
+    const i = list.findIndex((w) => w.node === hit.node && w.start === hit.start);
+    press = { x, y, hit, list, i, moved: false };
     return true;
   };
+
+  // ---------- v3.17.0 字幕をなぞってフレーズにする ----------
+  let press = null;  // 押している間 { x, y, hit, list, i, a, b, moved, inPhrase }
+  let phrase = null; // 開いているフレーズ { list, a, b, words, key, display, ctx, rect }
+  const normW = (t) => t.replace(/[’]/g, "'");
+  const wordRect = (w) => {
+    try { const r = document.createRange(); r.setStart(w.node, w.start); r.setEnd(w.node, w.end); return r.getClientRects()[0] || null; } catch { return null; }
+  };
+  const hitOf = (w) => ({ word: w.text, rect: wordRect(w) || w.rect, node: w.node, start: w.start, end: w.end });
+  // その単語がある字幕（2行ならその両方）の単語を、読む順に並べる
+  function subtitleWords(hit) {
+    let el = hit.node.parentElement;
+    if (!el) return [];
+    while (el.parentElement && el.parentElement !== document.body) {
+      const t = el.parentElement.textContent || "";
+      if (t.length > 300 || JA_RE.test(t)) break;
+      el = el.parentElement;
+    }
+    const out = [];
+    const range = document.createRange();
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const text = n.nodeValue;
+      if (!text || !/[A-Za-z]/.test(text) || !n.parentElement) continue;
+      if (host && host.contains(n)) continue;
+      range.selectNodeContents(n);
+      const lr = range.getBoundingClientRect();
+      if (!lr.width || !isVisibleText(n.parentElement, lr)) continue;
+      WORD_RE.lastIndex = 0;
+      let m;
+      while ((m = WORD_RE.exec(text))) {
+        const w = { text: normW(m[0]), node: n, start: m.index, end: m.index + m[0].length };
+        w.rect = wordRect(w);
+        if (w.rect && w.rect.width) out.push(w);
+      }
+    }
+    if (!out.some((w) => w.node === hit.node && w.start === hit.start))
+      out.push({ text: normW(hit.word), node: hit.node, start: hit.start, end: hit.end, rect: hit.rect });
+    return out;
+  }
+  // カーソルに一番近い単語（単語のすき間や行の上下にいても選べるように）
+  function nearestWord(list, x, y) {
+    let best = -1, bd = 1e9;
+    list.forEach((w, i) => {
+      const r = wordRect(w) || w.rect;
+      if (!r) return;
+      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const d = dy * 4 + dx;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return bd < 160 ? best : -1;
+  }
+  // 範囲の単語を行ごとにまとめた枠（帯）
+  function lineRects(list, a, b) {
+    const rows = [];
+    for (let i = a; i <= b; i++) {
+      const r = wordRect(list[i]);
+      if (!r || !r.width) continue;
+      let g = rows.find((q) => Math.abs((q.t + q.b) / 2 - (r.top + r.bottom) / 2) < r.height * 0.5);
+      if (!g) rows.push((g = { l: r.left, r: r.right, t: r.top, b: r.bottom }));
+      g.l = Math.min(g.l, r.left); g.r = Math.max(g.r, r.right); g.t = Math.min(g.t, r.top); g.b = Math.max(g.b, r.bottom);
+    }
+    return rows.sort((p, q) => p.t - q.t).map((g) => ({ left: g.l - 5, top: g.t - 2, right: g.r + 5, bottom: g.b + 2 }));
+  }
+  function drawBands(list, a, b) {
+    ensureUI(); attachHost();
+    const layer = shadow.querySelector(".pbands");
+    const rows = lineRects(list, a, b);
+    const els = [...layer.querySelectorAll(".pband:not(.out)")];
+    rows.forEach((g, k) => {
+      let el = els[k];
+      if (!el) { el = document.createElement("div"); el.className = "pband"; layer.appendChild(el); }
+      Object.assign(el.style, { left: g.left + "px", top: g.top + "px", width: g.right - g.left + "px", height: g.bottom - g.top + "px" });
+    });
+    for (let k = rows.length; k < els.length; k++) els[k].remove();
+    return rows;
+  }
+  function clearBands(fade) {
+    if (!shadow) return;
+    for (const el of shadow.querySelectorAll(".pband")) {
+      if (!fade) { el.remove(); continue; }
+      el.classList.add("out"); setTimeout(() => el.remove(), 230);
+    }
+  }
+  const bandRects = () => (shadow ? [...shadow.querySelectorAll(".pband:not(.out)")].map((el) => el.getBoundingClientRect()).sort((p, q) => p.top - q.top) : []);
+  // 帯の上か（2行のときは行のつなぎ目のあたりも含む）。bandOnly でないときは吹き出しと、そこへ移る途中も含む
+  function inPhraseZone(x, y, bandOnly) {
+    const rs = bandRects();
+    if (rs.some((r) => inRect(r, x, y, 0))) return true;
+    for (let k = 0; k + 1 < rs.length; k++) {
+      const u = rs[k], d = rs[k + 1], m = (u.bottom + d.top) / 2, h = Math.min(u.height, d.height) * 0.4;
+      if (y >= m - h && y <= m + h && x >= Math.min(u.left, d.left) && x <= Math.max(u.right, d.right)) return true;
+    }
+    if (bandOnly || !box || box.style.display === "none" || !rs.length) return false;
+    const b = box.getBoundingClientRect();
+    if (inRect(b, x, y, 0)) return true;
+    if (x < b.left || x > b.right) return false;
+    const top = rs[0], bot = rs[rs.length - 1];
+    return (y >= b.bottom - 1 && y <= top.top + 1) || (y >= bot.bottom - 1 && y <= b.top + 1);
+  }
+  function clearPhrase() {
+    if (!phrase) { if (!press) clearBands(true); return; }
+    phrase = null;
+    cancelAnimationFrame(phraseFollowId);
+    clearBands(true);
+    if (box && !current) box.style.display = "none";
+  }
+
+  window.addEventListener("pointermove", (e) => {
+    const p = press;
+    if (!p) return;
+    if (!(e.buttons & 1)) { endPress(); return; } // 画面の外で離した
+    if (!p.moved) {
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+      if (p.inPhrase) p.i = nearestWord(p.list, p.x, p.y);
+      if (p.i < 0) { press = null; return; }
+      p.moved = true;
+      if (phrase) { phrase = null; cancelAnimationFrame(phraseFollowId); clearBands(false); }
+      hideNow();
+      if (!hoverSuspended) pauseVideo();
+    }
+    const j = nearestWord(p.list, e.clientX, e.clientY);
+    if (j < 0) return;
+    p.a = Math.min(p.i, j); p.b = Math.max(p.i, j);
+    drawBands(p.list, p.a, p.b);
+  }, true);
+  function endPress() {
+    const p = press;
+    press = null;
+    if (!p) return;
+    window.__subdictSwallowUntil = Date.now() + 500; // 離したあとの click を Disney+ に渡さない（nav.js）
+    if (!p.moved) { // クリック＝保存（今までどおり）
+      if (p.inPhrase) { if (phrase) togglePhraseSave(); return; }
+      if (Date.now() - lastToggleAt >= 400) {
+        if (!current || current.node !== p.hit.node || current.start !== p.hit.start) show(p.hit);
+        toggleSave(p.hit);
+      }
+      return;
+    }
+    if (p.a == null || p.a === p.b) { // 1語だけになった：ふつうの説明
+      clearBands(false);
+      const w = p.list[p.a == null ? p.i : p.a];
+      if (w) show(hitOf(w));
+      return;
+    }
+    openPhrase(p.list, p.a, p.b);
+  }
+  window.addEventListener("pointerup", endPress, true);
+  window.addEventListener("pointercancel", () => { if (press) { press = null; clearBands(false); } }, true);
+
+  let phraseFollowId = 0, phraseToken = 0;
+  function unionRect(rows) {
+    const l = Math.min(...rows.map((g) => g.left)), r = Math.max(...rows.map((g) => g.right));
+    const t = Math.min(...rows.map((g) => g.top)), b = Math.max(...rows.map((g) => g.bottom));
+    return { left: l, right: r, top: t, bottom: b, width: r - l, height: b - t };
+  }
+  function openPhrase(list, a, b) {
+    const words = list.slice(a, b + 1);
+    const key = words.map((w) => w.text.toLowerCase()).join(" ");
+    const first = hitOf(words[0]), last = hitOf(words[words.length - 1]);
+    const ctx = contextOf(first), ctx2 = contextOf(last);
+    // 見出し：同じ行の中は字幕の文字そのまま（"you, no" のカンマも残す）、行が変わるところは空白1つ
+    let display = words[0].text;
+    for (let k = 1; k < words.length; k++) {
+      const pw = words[k - 1], w = words[k];
+      const gap = pw.node === w.node ? w.node.nodeValue.slice(pw.end, w.start).replace(/\s+/g, " ") : "";
+      const cross = pw.node.nodeValue.slice(pw.end) + " " + w.node.nodeValue.slice(0, w.start);
+      display += (pw.node === w.node ? gap : cross.replace(/\s+/g, " ")) + w.text;
+    }
+    display = display.replace(/ +/g, " ").replace(/([,.;:!?])(?=\S)/g, "$1 ");
+    // 「この字幕では」の文の中で黄色にする部分（文はつなげ方が違うことがあるので、文から切り出す）
+    let hlText = "";
+    if (ctx.sentence && ctx.sentence === ctx2.sentence && ctx2.offset + last.word.length > ctx.offset)
+      hlText = ctx.sentence.slice(ctx.offset, ctx2.offset + last.word.length);
+    const rows = drawBands(list, a, b);
+    phrase = { list, a, b, words, key, display, hlText, ctx, rect: unionRect(rows), token: ++phraseToken };
+    log("phrase: " + key);
+    ensureUI(); attachHost();
+    box.style.display = "block";
+    const d0 = done.get(key);
+    if (d0) renderPhrase(d0); else {
+      box.innerHTML = `<div class="head"><span class="w">${esc(display)}</span><span class="ptag">フレーズ</span></div><div class="muted">調べています…</div>`;
+      getData(key).then((d) => { if (phrase && phrase.key === key) { renderPhrase(d); position(phrase.rect); } });
+    }
+    position(phrase.rect);
+    followPhrase();
+  }
+  // 字幕が動いたら帯と吹き出しもついていく。字幕が切り替わったら閉じる
+  function followPhrase() {
+    cancelAnimationFrame(phraseFollowId);
+    const tick = () => {
+      const ph = phrase;
+      if (!ph) return;
+      if (ph.words.some((w) => !w.node.isConnected || normW(w.node.nodeValue.slice(w.start, w.end)) !== w.text)) { clearPhrase(); return; }
+      const rows = lineRects(ph.list, ph.a, ph.b);
+      if (rows.length) {
+        const u = unionRect(rows);
+        if (Math.abs(u.left - ph.rect.left) > 0.5 || Math.abs(u.top - ph.rect.top) > 0.5 || Math.abs(u.width - ph.rect.width) > 0.5) {
+          ph.rect = u; drawBands(ph.list, ph.a, ph.b); position(u);
+        }
+      }
+      phraseFollowId = requestAnimationFrame(tick);
+    };
+    phraseFollowId = requestAnimationFrame(tick);
+  }
+  function renderPhrase(data) {
+    const ph = phrase;
+    if (!ph) return;
+    const ja = data && !data.error ? data.ja : null;
+    const isSaved = !!book[ph.key];
+    let h = `<div class="head"><span class="w">${esc(ph.display)}</span><span class="ptag">フレーズ</span>`;
+    h += `<button class="savebtn${isSaved ? " on" : ""}" title="フレーズを単語帳に保存">${isSaved ? "★" : "☆"}</button>`;
+    h += `<button class="spk" style="margin-left:0" title="発音">🔊</button></div>`;
+    h += `<div class="save${isSaved ? " on" : ""}">${isSaved ? "★ フレーズとして保存済み（帯をクリックで削除）" : "帯をクリックするとフレーズとして保存します"}</div>`;
+    if (ja && ja.main) h += `<div class="ja">${esc(ja.main)}</div>`;
+    else h += `<div class="muted">意味を取得できませんでした</div>`;
+    for (const p of (ja && ja.byPos) || [])
+      h += `<div class="jpos"><span class="tag">${esc(p.pos)}</span>${p.terms.map((t) => esc(t)).join("、")}</div>`;
+    const c = ph.ctx;
+    if (c.sentence) {
+      const hs = ph.hlText;
+      h += `<hr><div class="label">この字幕では</div>`;
+      h += hs
+        ? `<div class="en-s">${esc(c.sentence.slice(0, c.offset))}<span class="hl">${esc(hs)}</span>${esc(c.sentence.slice(c.offset + hs.length))}</div>`
+        : `<div class="en-s">${esc(c.sentence)}</div>`;
+      h += `<div class="ja-s"><span class="muted">文の訳を調べています…</span></div>`;
+    }
+    h += `<hr><div class="label">単語ごと</div><div class="parts">${ph.words.map((w, k) => `<span data-k="${k}">${esc(w.text.toLowerCase())}<b></b></span>`).join("")}</div>`;
+    box.innerHTML = h;
+    const spk = box.querySelector(".spk");
+    if (spk) spk.onclick = (e) => { e.stopPropagation(); speak(ph.display); };
+    const sb = box.querySelector(".savebtn");
+    if (sb) sb.onclick = (e) => { e.stopPropagation(); togglePhraseSave(); };
+    const token = ph.token;
+    if (c.sentence) getSentence(c.sentence).then((t) => {
+      if (!phrase || phrase.token !== token) return;
+      const el = box.querySelector(".ja-s");
+      if (el) el.innerHTML = t ? `訳: ${esc(t)}` : `<span class="muted">文の訳を取得できませんでした</span>`;
+      position(phrase.rect);
+    }).catch(() => {});
+    ph.words.forEach((w, k) => getData(w.text).then((d) => {
+      if (!phrase || phrase.token !== token) return;
+      const el = box.querySelector(`.parts span[data-k="${k}"] b`);
+      const m = d && d.ja && d.ja.main ? d.ja.main.split(/[、,]/)[0] : "";
+      if (el) el.textContent = m;
+    }).catch(() => {}));
+  }
+  async function togglePhraseSave() {
+    const ph = phrase;
+    if (!ph) return;
+    if (Date.now() - lastToggleAt < 400) return;
+    lastToggleAt = Date.now();
+    const key = ph.key;
+    if (book[key]) {
+      delete book[key];
+      rebuildForms(); persist(); afterPhraseToggle(false);
+      return;
+    }
+    const d0 = done.get(key);
+    book[key] = {
+      word: ph.display,
+      base: key,
+      phrase: true,
+      ja: d0 && d0.ja ? d0.ja.main || "" : "",
+      terms: d0 && d0.ja ? (d0.ja.byPos || []).map((p) => ({ pos: p.pos, terms: p.terms.slice(0, 5) })) : [],
+      phonetic: "",
+      sentence: ph.ctx.sentence || "",
+      offset: ph.ctx.offset || 0,
+      sentenceJa: "",
+      title: pageTitle(),
+      platform: platformOf(),
+      savedAt: Date.now()
+    };
+    rebuildForms(); persist(); afterPhraseToggle(true);
+    try { chrome.runtime.sendMessage({ type: "meemoryNow", keys: [key] }).catch(() => {}); } catch {}
+    try {
+      if (!book[key].ja) {
+        const d = await getData(key);
+        if (book[key] && d && d.ja) {
+          book[key].ja = d.ja.main || "";
+          book[key].terms = (d.ja.byPos || []).map((p) => ({ pos: p.pos, terms: p.terms.slice(0, 5) }));
+          persist();
+        }
+      }
+      if (book[key] && book[key].sentence) {
+        const sj = await getSentence(book[key].sentence);
+        if (book[key] && sj) { book[key].sentenceJa = sj; persist(); }
+      }
+    } catch {}
+  }
+  function afterPhraseToggle(saved) {
+    refreshSaved(true);
+    if (!phrase || !box || box.style.display === "none") return;
+    const sb = box.querySelector(".savebtn");
+    const line = box.querySelector(".save");
+    if (sb) { sb.classList.toggle("on", saved); sb.textContent = saved ? "★" : "☆"; }
+    if (line) {
+      line.classList.toggle("on", saved);
+      line.textContent = saved ? "★ フレーズとして保存しました（帯をもう一度クリックで削除）" : "単語帳から削除しました";
+    }
+  }
   window.__subdictDiag = () => ({
     wordbook: Object.keys(book).length,
     savedOnScreen: savedHits.length,
@@ -645,7 +1289,11 @@
       const segs = [...document.querySelectorAll(".ytp-caption-segment")];
       return { containers: scanRoots().length, segments: segs.slice(0, 4).map((e) => e.textContent.slice(0, 50)), enNodes: nativeEnglishNodes().length,
         visible: segs.slice(0, 2).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), e.firstChild ? isVisibleText(e, r) : null]; }),
-        jaHost: !!(host && host.isConnected), jaBox: shadow ? (shadow.querySelector(".jasub") || {}).style?.display : null };
+        jaHost: !!(host && host.isConnected), jaBox: shadow ? (shadow.querySelector(".jasub") || {}).style?.display : null,
+        // v3.29.0: 再生バーのボタンと、ほかの拡張機能の部品（LR などの見つけ方を直すため）
+        dp: IS_DP ? { on: dpOnNow(), vol: dpVol && dpVol.isConnected ? dpName(dpVol).slice(0, 120) : null, shown: dpBtn ? dpBtn.style.opacity : null } : null,
+        btn: { on: ytOnNow(), shown: !!(ytBtn && ytBtn.isConnected), lr: (() => { const l = lrToggle(); return l ? { on: l.on, tag: l.el.tagName, cls: String(l.el.className || "").slice(0, 60) } : null; })() },
+        foreign: [...(document.querySelector(".ytp-chrome-bottom") || document.createElement("i")).querySelectorAll("*")].filter((e) => { const c = typeof e.className === "string" ? e.className : ""; return !/(^|\s)ytp-/.test(c) && e.id !== "__subdict_ytbtn" && !(ytBtn && ytBtn.contains(e)) && !e.closest("svg"); }).slice(0, 20).map((e) => [e.tagName, e.id || "", String(e.className || "").slice(0, 50), (e.children.length ? "" : (e.textContent || "").trim().slice(0, 20)), e.getClientRects().length ? getComputedStyle(e).display + "/" + getComputedStyle(e).visibility + "/" + getComputedStyle(e).opacity : "hidden"]) };
     } catch (e) { return String(e); } })() : undefined
   });
 
@@ -673,7 +1321,7 @@
     (root === document ? document.head || document.documentElement : root).appendChild(st);
   }
   function hideCursor() {
-    if (IS_YT || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer() || wbOpen) return; // YouTube は自分でカーソルを消す。単語帳を開いているあいだは消さない
+    if (IS_YT || !settings.enabled || !settings.hideCursor || !mouseInside || !hasPlayer() || wbOpen || aiOpen) return; // YouTube は自分でカーソルを消す。単語帳・AIに聞くを開いているあいだは消さない
     injectCursorCss(document);
     document.querySelectorAll("*").forEach((el) => el.shadowRoot && injectCursorCss(el.shadowRoot));
     document.documentElement.classList.add("__subdict-nocursor");
@@ -698,6 +1346,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Shift") { shiftDown = true; schedule(); }
     if (e.key === "Escape" && current) hideNow();
+    if (e.key === "Escape" && (phrase || press)) { press = null; clearPhrase(); }
   }, true);
   document.addEventListener("keyup", (e) => {
     if (e.key === "Shift") { shiftDown = false; schedule(); }
@@ -824,6 +1473,8 @@
   function scanSaved() {
     const out = [];
     if (!savedForms.size) return out;
+    const phr = Object.keys(book).filter((k) => k.includes(" ")).map((k) => k.split(" "));
+    const seq = []; // 画面の単語を読む順に（フレーズの照合用）
     const range = document.createRange();
     const visit = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -840,6 +1491,7 @@
         while ((m = WORD_RE.exec(text))) {
           if (formsOf(m[0]).some((f) => savedForms.has(f)))
             out.push({ node, start: m.index, end: m.index + m[0].length });
+          if (phr.length) seq.push({ node, start: m.index, end: m.index + m[0].length, lw: m[0].toLowerCase().replace(/[’]/g, "'") });
         }
         return;
       }
@@ -851,6 +1503,11 @@
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
     for (const r of scanRoots()) visit(r);
+    // 保存したフレーズ（"give up on" など）に一致する並びの単語も塗る
+    for (const ws of phr)
+      for (let i = 0; i + ws.length <= seq.length; i++)
+        if (ws.every((w, j) => seq[i + j].lw === w))
+          for (let j = 0; j < ws.length; j++) { const h = seq[i + j]; if (!out.some((o) => o.node === h.node && o.start === h.start)) out.push({ node: h.node, start: h.start, end: h.end }); }
     return out;
   }
 
@@ -1014,9 +1671,9 @@
       if (res) { matchTimes.push(now); continue; }
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
-      const fs = parseFloat(getComputedStyle(el).fontSize) || 0;
+      const fs = sbBaseFs(el);
       // 字幕らしい場所（画面の下寄り・中央・大きめの文字）にあるものだけ
-      if (r.top + r.height / 2 < H * 0.45 || Math.abs((r.left + r.right) / 2 - W / 2) > W * 0.25 || fs < H * 0.02) continue;
+      if (r.top + sbDy(el) + r.height / 2 < H * 0.45 || Math.abs((r.left + r.right) / 2 - W / 2) > W * 0.25 || fs < H * 0.02) continue;
       cand.push(el);
     }
     matchTimes = matchTimes.filter((t) => now - t < 20000).slice(-50);
@@ -1072,7 +1729,9 @@
       for (let i = 0; el && i < 5; i++, el = el.parentElement) {
         if ((el.textContent || "").length > 600) break;
         const L = letters(el.textContent);
-        if (L.length >= 3) { if (!blocks.some((b) => b.el === el)) blocks.push({ el, L }); break; }
+        // v3.21.2: 英語の文字（数字を除く）が4つ以上あるときだけ、デュアル字幕とみなす。
+        // Disney+ の画面の上に出る作品名（「ワンダヴィジョン S1：第5話「…」」）の "S1" をデュアル字幕と間違えて、冒頭で日本語を止めていた
+        if (L.length >= 3 && L.replace(/[0-9]/g, "").length >= 4) { if (!blocks.some((b) => b.el === el)) blocks.push({ el, L }); break; }
       }
     }
     if (blocks.length) lastDualSeen = Date.now(); // デュアル字幕が最後に出ていた時刻（セリフの合間は空になるため）
@@ -1199,6 +1858,8 @@
   //  Disney+ の英語字幕のすぐ下に、同じ時間の日本語字幕を表示する
   // =====================================================================
   let jaNodes = [];   // いま画面に出ている Disney+ の英語字幕の文字
+  let shiftEl = null, enShift = 0; // ずらしている字幕の入れ物と、日本語を入れるために自動で上げている量
+  let sbDyWant = 0;                // v3.33.0: 自分で上げた量（px）
   let jaText = "";
   let jaLastPos = null;
 
@@ -1212,7 +1873,7 @@
         if (!t || !/[A-Za-z]{2}/.test(t) || JA_CHARS.test(t) || !node.parentElement) return;
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect();
-        if (!r.width || !r.height || (!IS_YT && r.top + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
+        if (!r.width || !r.height || (!IS_YT && r.top + sbDy(node.parentElement) + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
         if (node.parentElement.closest("input,textarea,select")) return;
         if (!isVisibleText(node.parentElement, r)) return;
         out.push(node);
@@ -1251,6 +1912,7 @@
     return c;
   }
   function currentEnglishNodes() {
+    if (ytOverlayOn()) return nativeEnglishNodes(ytOv); // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、その中だけ
     if (subRegion && subRegion.isConnected) {
       const got = nativeEnglishNodes(subRegion);
       if (got.length) return got;
@@ -1284,7 +1946,12 @@
     inUpdate = true;
     try { updateJa2(); } finally { inUpdate = false; }
   }
+  let jaHideLogAt = 0;
   function updateJa2() {
+    // v3.21.1: デュアル字幕の拡張機能が出ていると思って日本語を出さないときは、診断ログに残す（10秒に1回まで）
+    if (settings.enabled && settings.showJaSub && !jaVisibleWanted() && Date.now() - jaHideLogAt > 10000) {
+      jaHideLogAt = Date.now(); try { window.__subdictLog && window.__subdictLog("ja hidden: dual subtitles seen " + Math.round(Date.now() - lastDualSeen) + "ms ago"); } catch {}
+    }
     if (!jaVisibleWanted() || !window.__subdictJaNow) { jaText = ""; jaText2 = ""; jaSrc = ""; drawJa(); return; }
     jaNodes = currentEnglishNodes();
     jaSrc = jaNodes.map((n) => n.nodeValue.trim()).join(" ");
@@ -1294,6 +1961,19 @@
       jaText2 = "";
       if (!src) { machineSrc = ""; jaText = ""; drawJa(); return; }
       machineFor(src, (ja) => { if (settings.jaMachine) { jaText = ja; drawJa(); } });
+      return;
+    }
+    // v3.28.1: YouTube の自動字幕を拡張機能が出しているときは、いまの行と同じ時刻の日本語を1つだけ出す。
+    // [music] などが入った行（訳に「音楽」が混ざる）と、日本語が見つからない行は、角かっこの言葉を除いた英語を機械翻訳する
+    // v3.28.2: まとまりで出すようにしたので、まとまり全体を機械翻訳する（行ごとの訳をつなげるより自然）。
+    // 機械翻訳が取れないあいだは、YouTube の訳（行ごとに同じ時刻のものをつなげたもの。[music] が入った行は使わない）を出す
+    if (ytOverlayOn()) {
+      let yj = null;
+      try { const v0 = sVid(); yj = v0 && window.__subdictYtJa ? window.__subdictYtJa(v0.currentTime) : null; } catch {}
+      jaText2 = "";
+      if (!src) { machineSrc = ""; jaText = ""; drawJa(); return; }
+      const fb = yj && yj.text && !yj.noisy ? yj.text : "";
+      machineFor(src, (ja) => { if (ytOverlayOn()) { jaText = ja || fb; drawJa(); } });
       return;
     }
     const norms = jaNodes.map((n) => n.nodeValue.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).filter(Boolean);
@@ -1326,20 +2006,31 @@
   // 並びは常に 上=英語 / 真ん中=Disney+の日本語 / 下=機械翻訳。
   // 画面の下に入りきらないときは英語字幕の入れ物ごと上へずらす。
   // 位置は毎フレーム「実際に見えている英語字幕の下端」を測り直して決めるので、英語と重ならない。
-  let shiftEl = null, enShift = 0;
   function appliedShift() {
     if (!shiftEl || !shiftEl.isConnected) return 0;
     const v = shiftEl.style.getPropertyValue("translate");
     const m = v && v.match(/-?([\d.]+)px\s*$/);
-    return m ? parseFloat(m[1]) : 0; // Disney+ が書き換えて消えていたら 0
+    return m ? Math.max(0, parseFloat(m[1]) - (shiftEl.__sbLift || 0)) : 0; // Disney+ が書き換えて消えていたら 0
   }
   function setShift(px) {
     enShift = px;
-    if (!shiftEl) return;
-    if (px > 0) shiftEl.style.setProperty("translate", "0px -" + px + "px", "important");
-    else shiftEl.style.removeProperty("translate");
+    applyShift();
   }
-  function clearShift() { if (shiftEl && shiftEl.isConnected) shiftEl.style.removeProperty("translate"); shiftEl = null; enShift = 0; }
+  function applyShift() { // 日本語のための自動の量と、自分で上げた量を足してずらす
+    if (!shiftEl) return;
+    const t = enShift + sbDyWant;
+    const v = t > 0 ? "0px -" + Math.round(t * 100) / 100 + "px" : "";
+    if (v) shiftEl.style.setProperty("translate", v, "important");
+    else shiftEl.style.removeProperty("translate");
+    shiftEl.__sbLift = sbDyWant;
+  }
+  function useRegion(region) {
+    if (region === shiftEl) return;
+    if (shiftEl) { if (shiftEl.isConnected) shiftEl.style.removeProperty("translate"); shiftEl.__sbLift = 0; }
+    shiftEl = region; enShift = 0;
+    applyShift();
+  }
+  function clearShift() { if (shiftEl) setShift(0); }
   function measure(nodes) {
     let left = Infinity, right = -Infinity, bottom = -Infinity, fs = 0;
     const range = document.createRange();
@@ -1350,9 +2041,112 @@
         if (!r.width || !r.height) continue;
         left = Math.min(left, r.left); right = Math.max(right, r.right); bottom = Math.max(bottom, r.bottom);
       }
-      fs = Math.max(fs, parseFloat(getComputedStyle(n.parentElement).fontSize) || 0);
+      fs = Math.max(fs, sbBaseFs(n.parentElement)); // 大きさを変える前の値
     }
     return bottom > -Infinity ? { x: (left + right) / 2, bottom, fs } : null;
+  }
+
+  // ---------- v3.33.0: 字幕の位置と大きさの調整 ----------
+  function sbClamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+  function sbK(key) { return settings.enabled ? sbClamp(Number(settings[key]) || 100, 60, 180) / 100 : 1; }
+  function sbWantPos() { return settings.enabled ? Math.max(0, Number(settings.subPos) || 0) : 0; }
+  function sbActive() { return sbWantPos() > 0 || sbK("subEn") !== 1; }
+  function sbLiftNow() { return ytOverlayOn() ? sbYtLift : (shiftEl && shiftEl.isConnected && shiftEl.__sbLift) || 0; }
+  // 上げた字幕の中の部品なら、上げた量を返す
+  function sbDy(el) { return shiftEl && shiftEl.__sbLift && shiftEl.contains(el) ? shiftEl.__sbLift : 0; }
+  function sbBaseFs(el) {
+    if (el.__sbFs) return el.__sbFs.base;
+    const f = parseFloat(getComputedStyle(el).fontSize) || 0;
+    return ytOverlayOn() && ytOv.contains(el) ? f / sbK("subEn") : f;
+  }
+  // 字幕の文字だけを選ぶ（「イントロをスキップ」などのボタンの文字は大きくしない）
+  function sbOnlySubs(nodes) {
+    const range = document.createRange();
+    return nodes.filter((n) => {
+      if (!n.isConnected || !n.parentElement) return false;
+      range.selectNodeContents(n);
+      return isSubtitleNode(n, n.nodeValue, range.getBoundingClientRect());
+    });
+  }
+  // ずらす入れ物。画面全体（ボタンやパネルまで含むもの）は選ばない（いっしょに動いてしまうので）
+  function sbRegion(nodes) {
+    const r = regionOf(nodes);
+    if (!r || r === document.body || r === document.documentElement || (host && r.contains(host))) return nodes[0].parentElement;
+    return r;
+  }
+  const sbSized = new Set(); // 大きさを変えた英語の部品
+  function sbSizeEl(el, k) {
+    let m = el.__sbFs;
+    if (m && el.style.getPropertyValue("font-size") !== m.set) m = null; // Disney+ が書き換えた
+    if (!m) {
+      const cs = getComputedStyle(el);
+      let base = parseFloat(cs.fontSize) || 0, lh = parseFloat(cs.lineHeight) || 0;
+      // 親を大きくしたのを引き継いでいるだけのときは、親の元の大きさから計算する（2回大きくしない）
+      for (let p = el.parentElement; p; p = p.parentElement) if (p.__sbFs) {
+        if (Math.abs(parseFloat(p.__sbFs.set) - base) < 0.5) { base = p.__sbFs.base; lh = p.__sbFs.lh; }
+        break;
+      }
+      if (!base) return;
+      const st = el.style;
+      m = el.__sbFs = { base, lh, set: "", fs: st.getPropertyValue("font-size"), fsP: st.getPropertyPriority("font-size"), h: st.getPropertyValue("line-height"), hP: st.getPropertyPriority("line-height") };
+    }
+    sbSized.add(el);
+    const want = Math.round(m.base * k * 100) / 100 + "px";
+    if (m.set === want) return;
+    el.style.setProperty("font-size", want, "important");
+    m.set = el.style.getPropertyValue("font-size");
+    if (m.lh) el.style.setProperty("line-height", Math.round(m.lh * k * 100) / 100 + "px", "important");
+  }
+  function sbUnsize(el) {
+    const m = el.__sbFs;
+    if (m && el.style.getPropertyValue("font-size") === m.set) {
+      if (m.fs) el.style.setProperty("font-size", m.fs, m.fsP); else el.style.removeProperty("font-size");
+      if (m.h) el.style.setProperty("line-height", m.h, m.hP); else el.style.removeProperty("line-height");
+    }
+    delete el.__sbFs; sbSized.delete(el);
+  }
+  function sbTopOf(nodes) {
+    let top = Infinity;
+    const range = document.createRange();
+    for (const n of nodes) { range.selectNodeContents(n); for (const r of range.getClientRects()) if (r.width && r.height) top = Math.min(top, r.top); }
+    return top;
+  }
+  // 毎フレーム：選んだ大きさと位置を、英語字幕に当て直す（YouTube の自前字幕は ytRender が行う）
+  function sbApply() {
+    const k = sbK("subEn"), pos = sbWantPos();
+    if (k === 1 && !pos && !sbSized.size && !sbDyWant) return;
+    for (const el of [...sbSized]) if (!el.isConnected || k === 1 || ytOverlayOn()) sbUnsize(el);
+    if (ytOverlayOn() || !pos) { sbDyWant = 0; applyShift(); }
+    if (ytOverlayOn()) return;
+    const nodes = sbOnlySubs(currentEnglishNodes());
+    if (!nodes.length) return;
+    useRegion(sbRegion(nodes));
+    if (k !== 1) for (const n of nodes) sbSizeEl(n.parentElement, k);
+    if (pos) {
+      const top = sbTopOf(nodes); // いま上げている分を含んだ位置
+      sbDyWant = top < Infinity ? sbClamp(pos, 0, Math.max(0, top + (shiftEl.__sbLift || 0) - 12)) : pos;
+    }
+    applyShift();
+  }
+  function sbYtPlace(r, ctl) {
+    if (!ytOv) return;
+    const base = Math.round(ctl ? Math.max(60, r.height * 0.1) : r.height * 0.05);
+    let lift = sbWantPos();
+    const sp = ytOv.firstChild;
+    if (lift && sp && sp.nodeType === 1) lift = sbClamp(lift, 0, Math.max(0, sp.getBoundingClientRect().top - r.top + sbYtLift - 12));
+    sbYtLift = lift;
+    const b = Math.round(base + lift) + "px";
+    if (ytOv.style.bottom !== b) ytOv.style.bottom = b;
+  }
+  // いちばん上まで上げられる量
+  function sbMaxPos() {
+    if (ytOverlayOn()) {
+      const sp = ytOv.firstChild, p = ytOv.parentElement;
+      if (sp && sp.nodeType === 1 && p) return Math.max(0, sp.getBoundingClientRect().top - p.getBoundingClientRect().top + sbYtLift - 12);
+    }
+    const nodes = sbOnlySubs(currentEnglishNodes()), top = sbTopOf(nodes);
+    if (top < Infinity) return Math.max(0, top + sbLiftNow() - 12);
+    return Math.max(0, window.innerHeight - 220); // 字幕が出ていない間
   }
 
   function drawJa() {
@@ -1382,14 +2176,15 @@
     span.style.fontFamily = nf.fontFamily + ', "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif';
     span.style.fontWeight = nf.fontWeight;
     span.style.textShadow = nf.textShadow === "none" ? "" : nf.textShadow;
-    paintNativeBg(nodes);
+    // 位置決めには字幕の文字だけを使う（画面の下の「イントロをスキップ」などの文字を混ぜない）
+    const own = sbOnlySubs(nodes), subs = own.length ? own : nodes;
+    paintNativeBg(subs);
 
     // ずらす入れ物（英語の行を全部含むもの）
-    const region = subRegion && subRegion.isConnected && nodes.every((n) => subRegion.contains(n)) ? subRegion : regionOf(nodes);
-    if (region !== shiftEl) { clearShift(); shiftEl = region; }
+    useRegion(sbRegion(subs));
 
-    let pos = measure(nodes);
-    const jfs = Math.max(14, Math.round((pos.fs || 28) * 0.78));
+    let pos = measure(subs);
+    const jfs = Math.round(Math.max(14, Math.round((pos.fs || 28) * 0.78)) * sbK("subJa"));
     span.style.fontSize = jfs + "px";
     m.style.fontSize = Math.max(12, Math.round(jfs * 0.8)) + "px";
     m.style.fontFamily = span.style.fontFamily; m.style.textShadow = span.style.textShadow;
@@ -1399,13 +2194,13 @@
 
     const H = bottomLimit(), h = box.offsetHeight || 0;
     const cur = appliedShift();
-    const overflow = pos.bottom + 6 + h - (H - 8); // はみ出す量（マイナスなら余裕）
+    const overflow = pos.bottom + sbLiftNow() + 6 + h - (H - 8); // はみ出す量（マイナスなら余裕）
     let want = cur;
     if (overflow > 0) want = cur + Math.ceil(overflow);
     else if (cur > 0 && overflow < -4) want = Math.max(0, cur + Math.ceil(overflow) + 2);
     if (want !== cur || enShift !== cur) {
       setShift(want);
-      pos = measure(nodes) || pos; // ずらしたあとの実際の位置を測り直す
+      pos = measure(subs) || pos; // ずらしたあとの実際の位置を測り直す
     }
     // 英語のすぐ下に置く（測った実際の位置なので、英語と重ならない）
     box.style.left = pos.x + "px";
@@ -1414,7 +2209,7 @@
 
   setInterval(updateJa, 200);
   // 英語字幕が動いても（操作バーの表示など）ついていく
-  (function followJa() { try { if (jaText || jaText2) drawJa(); } catch {} requestAnimationFrame(followJa); })();
+  (function followJa() { try { sbApply(); if (jaText || jaText2) drawJa(); } catch {} requestAnimationFrame(followJa); })();
 
   // 音声を使っている（タブを取り込んでいる）間は、Chrome の決まりで全画面が「タブの中だけ」になる。
   // そこで Disney+ が全画面になったら、ブラウザのウィンドウごと全画面にしてもらう。
@@ -1441,6 +2236,42 @@
   // =====================================================================
   const env = []; // { vt: 動画の時刻, db }
   let lastAudioAt = 0, lastSeekedAt = 0, audioFrames = 0;
+  // v3.25.0: 動画の時刻が止まっていた時間（一時停止・読み込み中のくるくる）を覚えておき、
+  // 音声の時刻（epoch）→ 動画の時刻 の換算で差し引く（今までは止まっていた時間も「進んだ」として換算していた）
+  const frozenLog = []; // { a, b }（epoch ミリ秒。b = null は今も止まっている）
+  let vtMovedAt = 0, vtLast = -1;
+  function setFrozen(on, at) {
+    const last = frozenLog[frozenLog.length - 1];
+    if (on) { if (!last || last.b != null) frozenLog.push({ a: at || Date.now(), b: null }); }
+    else if (last && last.b == null) last.b = Date.now();
+    while (frozenLog.length > 1 && frozenLog[0].b != null && Date.now() - frozenLog[0].b > 60000) frozenLog.shift();
+  }
+  let lateStartAt = 0; // v3.27.0: 字幕の途中で音声が届いた時刻（その字幕を作り直す）
+  // v3.27.0: いま止まっているか、止まっていたのが ms ミリ秒以内か
+  function frozenRecent(ms) { const f = frozenLog[frozenLog.length - 1]; return !!f && (f.b == null || Date.now() - f.b < ms); }
+  function frozenBetween(a, b) {
+    let s = 0;
+    for (const f of frozenLog) { const x = Math.max(f.a, a), y = Math.min(f.b == null ? b : f.b, b); if (y > x) s += y - x; }
+    return s;
+  }
+  // 読み込み中（止めていないのに動画の時刻が進まない・まだ再生できるだけのデータがない）
+  function vidStalled(v) {
+    if (!v || v.paused || v.seeking || v.ended) return false;
+    if (v.readyState < 3) return true;
+    return vtMovedAt > 0 && Date.now() - vtMovedAt > 300;
+  }
+  function trackFrozen() {
+    const v = sVid();
+    if (!v) return false;
+    if (v.currentTime !== vtLast) { vtLast = v.currentTime; vtMovedAt = Date.now(); }
+    const st = vidStalled(v);
+    setFrozen(v.paused || st, v.paused ? Date.now() : Math.min(Date.now(), vtMovedAt || Date.now()));
+    return st;
+  }
+  setInterval(trackFrozen, 100);
+  document.addEventListener("pause", (e) => { if (e.target instanceof HTMLVideoElement && e.target === sVid()) setFrozen(true); }, true);
+  document.addEventListener("waiting", (e) => { if (e.target instanceof HTMLVideoElement && e.target === sVid() && !e.target.seeking) setFrozen(true); }, true);
+  document.addEventListener("playing", (e) => { if (e.target instanceof HTMLVideoElement && e.target === sVid()) { vtMovedAt = Date.now(); vtLast = e.target.currentTime; setFrozen(false); } }, true);
   document.addEventListener("seeked", (e) => { if (e.target instanceof HTMLVideoElement) { lastSeekedAt = Date.now(); env.length = 0; } }, true);
   document.addEventListener("seeking", (e) => { if (e.target instanceof HTMLVideoElement) lastSeekedAt = Date.now(); }, true);
   function mainVid() {
@@ -1461,7 +2292,7 @@
     // v3.10.4: 止めているあいだ・飛ばしているあいだも音声は届いている（無音）。届いた時刻だけは覚える
     // （覚えないと、1.5秒以上止めたとき「音声がない」と判断して、その字幕を全部白くしていた。
     //  単語を保存しようとマウスを乗せて止まったときに、まだ話していない単語まで白くなっていた）
-    if (v && (v.paused || v.seeking)) { lastAudioAt = Date.now(); return; }
+    if (v && (v.paused || v.seeking || vidStalled(v))) { lastAudioAt = Date.now(); return; } // v3.25.0: 読み込み中も同じ
     if (!v) return;
     const now = Date.now(), rate = v.playbackRate || 1;
     for (let k = 0; k < frames.length; k++) {
@@ -1476,7 +2307,7 @@
   let vadMsLast = null;
   function feedVadP(t, step, ps) {
     const v = sVid();
-    if (!v || v.paused || v.seeking) return;
+    if (!v || v.paused || v.seeking || vidStalled(v)) return;
     const now = Date.now(), rate = v.playbackRate || 1;
     for (let k = 0; k < ps.length; k++) {
       const ep = t - (ps.length - 1 - k) * step; // このまとまりの終わりが聞こえる時刻
@@ -1484,9 +2315,26 @@
     }
     while (vpEnv.length > 1000) vpEnv.shift(); // 32秒分
   }
+  // v3.21.0: 声らしさ その2（TEN VAD）。10ミリ秒ごと。いまは記録だけ（判定器の学習用）
+  const tvEnv = [];
+  let tenMsLast = null;
+  const tenLags = []; // v3.22.0: 最後の10ミリ秒が聞こえてから、ここに届くまでのミリ秒（最近50回）
+  const tenLagMed = () => { if (!tenLags.length) return null; const b = [...tenLags].sort((x, y) => x - y); return b[b.length >> 1]; };
+  function feedTenP(t, step, ps) {
+    const v = sVid();
+    if (!v || v.paused || v.seeking || vidStalled(v)) return;
+    const now = Date.now(), rate = v.playbackRate || 1;
+    tenLags.push(now - t); if (tenLags.length > 50) tenLags.shift();
+    for (let k = 0; k < ps.length; k++) {
+      const ep = t - (ps.length - 1 - k) * step; // その10ミリ秒の終わりが聞こえる時刻
+      tvEnv.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, p: ps[k] });
+    }
+    while (tvEnv.length > 3000) tvEnv.shift(); // 30秒分
+  }
   try {
     chrome.runtime.onMessage.addListener((m) => {
       if (m && m.type === "vadp" && Array.isArray(m.ps)) { feedVadP(m.t, m.step || 32, m.ps); vadMsLast = m.ms; }
+      if (m && m.type === "tvadp" && Array.isArray(m.ps)) { feedTenP(m.t, m.step || 10, m.ps); tenMsLast = m.ms; }
       if (m && m.type === "vad" && Array.isArray(m.frames)) feedAudio(m.t, m.frames);
       if (m && m.type === "audioEnded") lastAudioAt = 0;
     });
@@ -1495,6 +2343,7 @@
   // v3.10.4: 飛ばした直後の字幕で、もう話し終えた先頭の単語を外す（外した単語はふつうの白のまま。残りの単語の音節は0から数え直す）
   const SYNC_SEEK_FRESH = 0.35; // 字幕が出てからこれ以内に飛んだときは、最初から声に合わせる
   const SYNC_SEEK_ALL = 0.85; // 字幕の長さのこれ以上たっていたら、全部出す
+  const SYNC_LATE_FRESH = 1.0; // v3.27.0: 止まったあと（くるくる・一時停止）に出た字幕は、これ以上たっているときだけ途中からとみなす（字幕データの時刻の小さなずれで単語を外さないように）
   function skipWords(b, skip) {
     if (!skip) return b;
     const words = b.words.slice(skip);
@@ -1513,6 +2362,10 @@
     return Math.max(1, n);
   }
   const SW_RE = /[A-Za-z0-9’']+(?:-[A-Za-z0-9’']+)*/g;
+  // v3.27.0: 言いよどみ（uh・um など）。モデルは文字として聞き取りにくく、並び順どおりに合わせる処理がそこで止まって、
+  // 後ろの単語を全部待たせていた（I've been, uh, you know, で I've のあと 1.5秒進まなかった。7本の記録でも、言いよどみの後ろの単語は
+  // ±0.15秒以内 45%・0.5秒以上遅い 12.6%（ほかの単語は 54%・7.5%））。モデルには頼まず、次の単語と一緒に白くする
+  const FILLER_RE = /^(uh|um|uhm|er|erm|ah|hmm|hm|mm|mhm)$/i;
   function buildWords(nodes) {
     const words = [];
     for (const node of nodes) {
@@ -1526,7 +2379,7 @@
       while ((m = SW_RE.exec(text))) {
         const a = m.index, b = a + m[0].length;
         const silent = skip.some(([x, y]) => a >= x && b <= y);
-        words.push({ node, start: a, end: b, syl: silent ? 0 : syllables(m[0]) });
+        words.push({ node, start: a, end: b, syl: silent ? 0 : syllables(m[0]), filler: !silent && FILLER_RE.test(m[0]) });
       }
     }
     let c = 0;
@@ -1648,18 +2501,32 @@
 
   let cur = null; // { id, src, from, words, total, all, done, al }
   let lastInfo = null, cueSeq = 0, modelStatus = null, lastAlign = null;
+  // v3.25.0: モデルが「準備中」とはっきり分かっているとき（状態が届いていないときは今までどおり頼む）
+  const modelNotReady = () => !!(settings.syncModel !== false && modelStatus && modelStatus.state && modelStatus.state !== "ready" && Date.now() - (modelStatus.at || 0) < 10 * 60 * 1000);
+  // v3.25.0: モデルの返事がこれより遅れた字幕は「返事が遅い」として、ずれの記録を別にする（ミリ秒）
+  const SYNC_SLOW_LAG = 700;
   const alignHist = [], cueHist = [];
   // ---- v3.2: ずれた瞬間の記録（Z キー）。診断ログの wordSync.zure に入る ----
   // 単語ごとに「モデルが聞き取った話し始め（said）」「白くした時刻（shown）」を、字幕が出た時刻からの秒で残す
   let prevDetail = null;
   const zureLog = [];
+  // v3.25.0: 待ちの理由（読み込み中・モデルの準備中・モデルの返事が遅い）。精度の分析から外すのに使う
+  function cueWait(c) {
+    const stall = (c.stallMs || 0) + (c.stallFrom ? Date.now() - c.stallFrom : 0);
+    const w = {};
+    if (c.wasStalled) w.stall = stall;
+    if (c.notReady) w.notReady = 1;
+    if (c.lagMax != null) { w.lag = c.lagMax; w.ms = Math.round(c.msMax || 0); }
+    if (c.slowN) w.slow = c.slowN;
+    return w;
+  }
   function cueDetail(c) {
     if (!c) return null;
     const v = sVid();
     return {
-      text: c.src.replace(/\n/g, " / ").slice(0, 120), sec: v ? +(v.currentTime - c.from).toFixed(2) : null,
+      id: c.id, text: c.src.replace(/\n/g, " / ").slice(0, 120), sec: v ? +(v.currentTime - c.from).toFixed(2) : null,
       ct: c.ct ? [+(c.ct.start - c.from).toFixed(2), +(c.ct.end - c.from).toFixed(2)] : null,
-      all: !!c.all, voice: c.voiceRel != null ? c.voiceRel : null,
+      all: !!c.all, voice: c.voiceRel != null ? c.voiceRel : null, wait: cueWait(c),
       model: c.al ? { words: c.al.reachedWords, tok: c.al.reachedTok + "/" + c.al.totalTok } : (c.sent ? "結果なし" : "使っていない"),
       words: c.words.map((w, i) => ({ w: w.node.nodeValue.slice(w.start, w.end), syl: w.syl, said: c.saidRel ? c.saidRel[i] : null, shown: c.revealAt && c.revealAt[i] != null ? c.revealAt[i] : null, by: c.revealBy && c.revealBy[i] || null })),
       // v3.6.4: 再現テスト用。字幕が出る0.3秒前から今までの音の大きさ（0.01秒ごと・dB）と、モデルの結果の記録
@@ -1669,7 +2536,18 @@
           // v3.8.0: 声らしさ（Silero VAD）。vp = [[字幕が出た時刻からの秒（その32ミリ秒の終わり）, 声らしさ], ...]
           const vps = vpEnv.filter((e) => e.vt >= c.from - 0.3 && e.vt <= (v ? v.currentTime : Infinity));
           return { t0: seg.length ? +(seg[0].vt - c.from).toFixed(2) : null, db: seg.map((e) => Math.round(e.db)), thr: lastInfo ? +lastInfo.thr.toFixed(1) : null, model: c.alLog || [],
-            vp: vps.map((e) => [+(e.vt - c.from).toFixed(3), e.p]) };
+            vp: vps.map((e) => [+(e.vt - c.from).toFixed(3), e.p]),
+            // v3.21.0: 声らしさ その2（TEN VAD）。10ミリ秒ごとなので、つながっている部分ごとに [始まりの秒（その10ミリ秒の終わり）, [声らしさ×100, …]]
+            tv: (() => {
+              const out = []; let cur = null, last = null;
+              for (const e of tvEnv) {
+                if (e.vt < c.from - 0.3 || e.vt > (v ? v.currentTime : Infinity)) continue;
+                if (!cur || e.vt - last > 0.015 || e.vt - last < 0.005) { cur = [+(e.vt - c.from).toFixed(3), []]; out.push(cur); }
+                cur[1].push(Math.round(e.p * 100)); last = e.vt;
+              }
+              return out;
+            })(),
+            tvLag: tenLagMed() }; // v3.22.0: TEN VAD が届くまでの遅れ（ミリ秒、真ん中）。再生で同じ遅れにするため
         } catch { return null; }
       })()
     };
@@ -1685,6 +2563,25 @@
       setTimeout(() => d.remove(), 1600);
     } catch {}
   }
+  // v3.25.0: 拡張機能がオフにされたり入れ直されたりすると、開いたままのページの拡張機能はつながりが切れて動かなくなる。
+  // それに気づいたら、ずれの記録と同じ形の表示で ⌘R（読み込み直し）を案内する（1回だけ・少し長めに出す）
+  let orphanShown = false;
+  const orphanTimer = setInterval(() => {
+    let alive = false;
+    try { alive = !!(chrome.runtime && chrome.runtime.id); } catch {}
+    if (alive || orphanShown) return;
+    orphanShown = true; clearInterval(orphanTimer);
+    if (window !== window.top) return;
+    try {
+      ensureUI(); attachHost();
+      const d = document.createElement("div");
+      d.textContent = "SubBleatが止められたか、入れ直されました。使うときは ⌘R でページを読み込み直してください";
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      shadow.appendChild(d);
+      setTimeout(() => { d.style.opacity = "0"; }, 6000);
+      setTimeout(() => d.remove(), 6400);
+    } catch {}
+  }, 2000);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "z" && e.key !== "Z") return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -1706,7 +2603,8 @@
     cur.held = hold;
     try { chrome.runtime.sendMessage({ type: "alignHold", cueId: cur.id, hold }).catch(() => {}); } catch {}
   });
-  const vtOf = (v, epoch) => v.currentTime - ((Date.now() - epoch) / 1000) * (v.playbackRate || 1);
+  // v3.25.0: 止まっていた時間（一時停止・読み込み中）は差し引く
+  const vtOf = (v, epoch) => { const now = Date.now(); return v.currentTime - ((now - epoch - frozenBetween(epoch, now)) / 1000) * (v.playbackRate || 1); };
   // v3.7.0: 字幕が変わるたびに、再現用の記録を自動で残す（音声とモデルを使った字幕だけ。最新 SYNC_AUTO_MAX 個）。
   // ポップアップの「再現用の記録をコピー」で取り出し、作業側で前の版と今の版を数字で比べる
   const autoLog = [];
@@ -1716,20 +2614,129 @@
       autoLog.push(prevDetail);
       if (autoLog.length > SYNC_AUTO_MAX) autoLog.shift();
     }
-    if (cur) { cueHist.push({ w: cur.words.length, done: cur.done, al: cur.al ? cur.al.reachedWords : null, ct: !!cur.ct, sec: +((sVid() ? sVid().currentTime : 0) - cur.from).toFixed(1) }); if (cueHist.length > 15) cueHist.shift(); }
-    if (cur && cur.sent) { try { chrome.runtime.sendMessage({ type: "alignEnd", cueId: cur.id }).catch(() => {}); } catch {} }
+    if (cur) { cueHist.push({ w: cur.words.length, done: cur.done, al: cur.al ? cur.al.reachedWords : null, ct: !!cur.ct, sec: +((sVid() ? sVid().currentTime : 0) - cur.from).toFixed(1), wait: cueWait(cur) }); if (cueHist.length > 15) cueHist.shift(); }
+    // v3.13.0: ずれを自動で測る用に、白くした時刻を残しておく（答えは字幕が消えたあと offscreen から alignRef で届く）
+    let evalOk = false;
+    if (cur && cur.sent) {
+      const v0 = sVid();
+      evalOk = !cur.all && !cur.skip && !cur.wasPaused && !cur.wasSeeked && !cur.noAudioShown && (!v0 || (v0.playbackRate || 1) === 1) && cur.revealAt.some((x) => x != null);
+      // v3.25.0: 読み込み中・モデルの準備中があった字幕は、ずれを測らない（判定器のずれではないので）。外した数は数える
+      if (evalOk && (cur.wasStalled || cur.notReady)) { evalOk = false; evalWaitSkip(cur.wasStalled ? "stall" : "notReady"); }
+      if (evalOk) {
+        evalCues.set(cur.id, { slow: (cur.slowN || 0) > 0, from: cur.from, revealAt: cur.revealAt.slice(), revealBy: cur.revealBy.slice(), words: cur.words.map((w) => ({ t: w.node.nodeValue.slice(w.start, w.end), syl: w.syl })), src: cur.src.replace(/\n/g, " / ").slice(0, 100), kind: ((modelStatus && modelStatus.model) || "base") + (modelStatus && modelStatus.dn ? "+dn" : "") + " " + chrome.runtime.getManifest().version, at: Date.now() });
+        for (const k of evalCues.keys()) { if (evalCues.size <= 12) break; evalCues.delete(k); }
+      }
+    }
+    if (cur && cur.sent) { try { chrome.runtime.sendMessage({ type: "alignEnd", cueId: cur.id, ok: evalOk }).catch(() => {}); } catch {} }
     cur = null;
   }
+  // ---- v3.13.0: ずれを自動で測る（Z キーの代わり） ----
+  // 答え（大きいモデルが字幕の音声全部を聞き直して求めた、各単語の話し始め）と、白くした時刻の差を単語ごとに記録する。
+  // 差 = 白くした時刻 − 話し始め（プラス＝遅い、マイナス＝早い）。モデルごと（base / large）に storage.local の syncEval へ。ポップアップで見る
+  const evalCues = new Map();
+  let evalBuf = null, evalSaveT = 0;
+  const EVAL_KEEP = 1500, EVAL_MIN_CONF = -2.5;
+  async function evalLoad() {
+    if (evalBuf) return evalBuf;
+    try { const r = await chrome.storage.local.get({ syncEval: {} }); evalBuf = r.syncEval || {}; } catch { evalBuf = {}; }
+    return evalBuf;
+  }
+  async function evalGot(m) {
+    // v3.13.2: 再現用の記録（autoLog）にも答え（各単語の話し始め。字幕が出た時刻からの秒）を付ける。作業側で、記録を再生して値を調べるのに使う
+    try {
+      const d = autoLog.find((x) => x && x.id === m.cueId);
+      if (d) {
+        d.ref = m.wordRel; d.refOk = !!m.complete; d.refConf = m.conf;
+        // v3.15.0: 判定器の学習用に、拡張機能の保存場所（storage.local の trainLog）にもためる（ページを開き直しても消えない）
+        if (d.refOk && d.replay && Array.isArray(d.replay.model) && d.replay.model.some((x) => x.pp)) trainSave(d);
+      }
+    } catch {}
+    const rec = evalCues.get(m.cueId);
+    if (!rec) return;
+    evalCues.delete(m.cueId);
+    const all = await evalLoad();
+    const S0 = all[rec.kind] || (all[rec.kind] = { errs: [], cues: 0, skipped: 0, worst: [] });
+    // v3.25.0: モデルの返事が遅かった字幕は、ふつうの記録（errs）に混ぜず、別の記録（slow）にためる
+    const S = rec.slow ? (S0.slow || (S0.slow = { errs: [], cues: 0, skipped: 0, worst: [] })) : S0;
+    if (!m.complete || (m.conf != null && m.conf < EVAL_MIN_CONF) || !Array.isArray(m.wordRel)) { S.skipped++; evalSave(); return; }
+    let first = true, n = 0;
+    rec.words.forEach((w, i) => {
+      if (!w.syl) return;
+      const shown = rec.revealAt[i], said = m.wordRel[i];
+      if (shown == null || said == null) { first = false; return; }
+      const e = +(shown - said).toFixed(3);
+      S.errs.push([e, first ? 1 : 0, rec.revealBy[i] || ""]);
+      if (Math.abs(e) > 0.3) { S.worst.push({ at: new Date().toLocaleTimeString(), w: w.t, e, by: rec.revealBy[i] || "", first: first ? 1 : 0, text: rec.src }); if (S.worst.length > 30) S.worst.shift(); }
+      first = false; n++;
+    });
+    if (S.errs.length > EVAL_KEEP) S.errs.splice(0, S.errs.length - EVAL_KEEP);
+    if (n) S.cues++;
+    S.refMs = m.ms; S.dropped = m.dropped; S.updated = Date.now();
+    evalSave();
+  }
+  // v3.15.0: 学習用の記録をためる（5秒ごとにまとめて保存。最新 TRAIN_MAX 字幕まで）
+  // v3.26.0: 映画1本がまるごと残るように 5000字幕まで（約3本）にした。全部を読み書きすると重いので、
+  // 新しい分だけを小分けの入れ物（trainC_…）に足し、目次（trainIdx）に並べる。古い入れ物から消す。前の版の trainLog はポップアップで一緒に保存する
+  const TRAIN_MAX = 5000, trainQ = [];
+  let trainT = 0;
+  function trainSave(d) {
+    trainQ.push({ ...d, title: pageTitle().slice(0, 60), ver: chrome.runtime.getManifest().version, dn: !!(modelStatus && modelStatus.dn), at: Date.now() });
+    clearTimeout(trainT);
+    trainT = setTimeout(async () => {
+      const add = trainQ.splice(0);
+      if (!add.length) return;
+      try {
+        const key = "trainC_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        await chrome.storage.local.set({ [key]: add });
+        const { trainIdx = [] } = await chrome.storage.local.get({ trainIdx: [] });
+        trainIdx.push({ k: key, n: add.length, title: add[0].title || "", at: Date.now() });
+        let total = trainIdx.reduce((s, x) => s + x.n, 0);
+        const drop = [];
+        while (trainIdx.length > 1 && total - trainIdx[0].n >= TRAIN_MAX) { const x = trainIdx.shift(); total -= x.n; drop.push(x.k); }
+        await chrome.storage.local.set({ trainIdx });
+        if (drop.length) await chrome.storage.local.remove(drop);
+      } catch {}
+    }, 5000);
+  }
+  // v3.25.0: 待ちの理由でずれを測らなかった字幕の数（いまのモデル・版ごと）
+  async function evalWaitSkip(why) {
+    try {
+      const all = await evalLoad();
+      const kind = ((modelStatus && modelStatus.model) || "base") + (modelStatus && modelStatus.dn ? "+dn" : "") + " " + chrome.runtime.getManifest().version;
+      const S = all[kind] || (all[kind] = { errs: [], cues: 0, skipped: 0, worst: [] });
+      S.wait = S.wait || {}; S.wait[why] = (S.wait[why] || 0) + 1;
+      evalSave();
+    } catch {}
+  }
+  function evalSave() {
+    clearTimeout(evalSaveT);
+    evalSaveT = setTimeout(() => { try { chrome.storage.local.set({ syncEval: evalBuf }); } catch {} }, 1500);
+  }
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.syncEval && !(ch.syncEval.newValue && Object.keys(ch.syncEval.newValue).length)) evalBuf = {}; }); // ポップアップで消したとき
+  } catch {}
+
   function syncTick() {
     const mode = settings.enabled ? settings.wordSync : "off";
     if (!mode || mode === "off") { endCue(); clearSync(); showMicNote(false); return; }
     const v = sVid();
+    const stalledNow = trackFrozen(); // v3.25.0: 読み込み中（くるくる）か
     const nodes = currentEnglishNodes();
     const src = nodes.map((n) => n.nodeValue).join("\n");
-    if (!v || !nodes.length || !src.trim()) { endCue(); clearSync(); return; }
+    if (!v || !nodes.length || !src.trim()) {
+      // v3.27.0: 読み込み中（くるくる）・一時停止の間（と戻った直後）に Disney+ が字幕を消して出し直すことがある。
+      // 今までは「字幕が終わった」として状態を捨て、出し直された字幕を「いま出たばかり」として頭から聞き取ろうとしたので、
+      // モデルが文の頭を見つけられず、次の字幕まで白くならなかった。止まっている間は捨てずに待つ（同じ文が戻れば続きから）
+      if (cur && v && (stalledNow || v.paused || frozenRecent(1500))) {
+        if (!cur.hiddenFrozen) { cur.hiddenFrozen = true; log("sync: 止まっている間に字幕が消えた → 状態を保って待つ"); }
+        return;
+      }
+      endCue(); clearSync(); return;
+    }
     if (!cur || cur.src !== src || cur.words.some((w) => !w.node.isConnected)) {
       const same = cur && cur.src === src; // 文は同じで部品だけ作り直された
       const b = buildWords(nodes);
+      const ytTimed = ytOverlayOn() && nodes.every((x) => ytOv.contains(x)); // v3.28.0: YouTube の自動字幕を拡張機能が出している
       if (same) {
         const sb = skipWords(b, cur.skip || 0);
         cur.words = sb.words; cur.total = sb.total;
@@ -1743,10 +2750,13 @@
         // v3.10.4: 飛ばした直後に出た字幕。字幕データの時刻が分かれば、もう話し終えた単語だけ白く出し、残りは声に合わせる
         // （今までは全部白く出していたので、飛ばしたあとの最初の字幕が、ふつうの白い字幕になっていた）
         let all = false, skip = 0;
-        if (Date.now() - lastSeekedAt < 400) {
+        // v3.27.0: 飛ばした直後だけでなく、止まったあと（くるくる・一時停止）と、字幕の途中で音声が届いたとき（lateStartAt）も同じにする
+        const lateStart = Date.now() - lateStartAt < 400 || frozenRecent(3000);
+        if (!ytTimed && (Date.now() - lastSeekedAt < 400 || lateStart)) {
           const lead = ct ? v.currentTime - ct.start : null; // 字幕が出てから、もう何秒たっているか
-          if (lead == null) all = true; // 字幕データの時刻が分からないときは今までどおり
-          else if (lead > SYNC_SEEK_FRESH) {
+          if (lateStart && lead != null && lead > SYNC_LATE_FRESH) log("sync: 途中から始まった字幕（" + lead.toFixed(2) + "秒たっている）→ 話し終えた単語を外す");
+          if (lead == null) { if (!lateStart || Date.now() - lastSeekedAt < 400 || Date.now() - lateStartAt < 400) all = true; } // 字幕データの時刻が分からないときは今までどおり（止まったあとで時刻が分からないときは頭から合わせる）
+          else if (lead > (Date.now() - lastSeekedAt < 400 || Date.now() - lateStartAt < 400 ? SYNC_SEEK_FRESH : SYNC_LATE_FRESH)) {
             const f = lead / Math.max(0.5, ct.end - ct.start); // 話し終えたおおよその割合
             if (f >= SYNC_SEEK_ALL) all = true;
             else for (const w of b.words) { if (w.syl && w.before + w.syl / 2 <= f * b.total) skip = b.words.indexOf(w) + 1; }
@@ -1761,22 +2771,38 @@
         };
         // 話し終えた単語を飛ばしたときは、残りの長さで締め切りを決める（字幕が消える時刻は同じ）
         cur.ct = ct && skip ? { start: v.currentTime, end: ct.end } : ct;
+        // v3.25.0: モデルの準備（ダウンロード・読み込み）がまだなら、この字幕は音の大きさだけで進める（待ちの理由として記録）
+        if (modelNotReady()) cur.notReady = true;
         // 音声認識モデルに、この字幕の単語がいつ話されたかを調べてもらう
-        if (!cur.all && Date.now() - lastAudioAt < 1500 && settings.syncModel !== false) {
+        if (!ytTimed && !cur.all && !modelNotReady() && Date.now() - lastAudioAt < 1500 && settings.syncModel !== false) {
           cur.sent = true;
           try {
             chrome.runtime.sendMessage({ type: "alignCue", cueId: cur.id, startEpoch: Date.now(),
-              words: cur.words.map((w) => (w.syl ? w.node.nodeValue.slice(w.start, w.end) : null)) }).catch(() => {});
+              words: cur.words.map((w) => (w.syl && !w.filler ? w.node.nodeValue.slice(w.start, w.end) : null)) }).catch(() => {});
           } catch {}
         }
       }
     }
+    // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、字幕データの単語の時刻で白くする（音声・モデル・ショートカットは要らない）
+    if (ytOverlayOn() && cur.words.length && cur.words.every((w) => ytOv.contains(w.node))) {
+      cur.timed = true;
+      const now = v.currentTime;
+      let n = 0;
+      for (let i = 0; i < cur.words.length; i++) { const t = ytTimeAt(cur.words[i].node, cur.words[i].start); if (t != null && t <= now + YT_LEAD) n = i + 1; }
+      while (n > 0 && n < cur.words.length && cur.words[n].syl === 0 && cur.words[n - 1].syl === 0) n++;
+      const done = Math.max(cur.done, n);
+      for (let i = cur.done; i < done; i++) { cur.revealAt[i] = +(now - cur.from).toFixed(2); cur.revealBy[i] = "yt"; }
+      cur.done = done;
+      paintSync(cur.words, done, mode);
+      showMicNote(false);
+      return;
+    }
     // 字幕が出たときにまだ音声が届いていなかった（タブを開き直した直後など）場合は、届いた時点でモデルに頼む
-    if (!cur.sent && !cur.all && Date.now() - lastAudioAt < 1500 && settings.syncModel !== false) {
+    if (!cur.sent && !cur.all && !modelNotReady() && Date.now() - lastAudioAt < 1500 && settings.syncModel !== false) {
       cur.sent = true;
       try {
         chrome.runtime.sendMessage({ type: "alignCue", cueId: cur.id, startEpoch: Date.now() - Math.max(0, v.currentTime - cur.from) * 1000 / (v.playbackRate || 1),
-          words: cur.words.map((w) => (w.syl ? w.node.nodeValue.slice(w.start, w.end) : null)) }).catch(() => {});
+          words: cur.words.map((w) => (w.syl && !w.filler ? w.node.nodeValue.slice(w.start, w.end) : null)) }).catch(() => {});
       } catch {}
     }
     let done = cur.done;
@@ -1792,7 +2818,11 @@
         n = cur.words.length;
         cur.noAudioShown = true;
       } else if (cur.noAudioShown && elapsed > 0.6) {
-        n = cur.words.length; // 字幕の途中から音声が届いた：もう全部出ているので、そのまま
+        // 字幕の途中から音声が届いた（ショートカットを押した直後など）
+        // v3.27.0: 今までは「もう全部出ているので、そのまま」にしていた。字幕をいったん閉じて作り直し、
+        // 字幕データの時刻から話し終えた単語を外して、残りを声に合わせる（時刻が分からなければ今までどおり全部出す）
+        if (!cur.lateTried) { cur.lateTried = true; lateStartAt = Date.now(); endCue(); return; }
+        n = cur.words.length;
         cur.all = true;
       } else {
         cur.noAudioShown = false; // 字幕が出てすぐに音声が届いた：ここから声に合わせる
@@ -1804,14 +2834,19 @@
       while (n > 0 && n < cur.words.length && cur.words[n].syl === 0 && cur.words[n - 1].syl === 0) n++;
       // 一度出した単語は消さない。声に合わせているときは、1語ずつ間をあけて白くする（まとめて白くしない）
       done = useAudio && !cur.all ? paceReveal(cur, n) : Math.max(cur.done, n);
-      if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); return; }
+      if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); showMicNote(!v.paused && Date.now() - lastAudioAt > 3000); return; } // v3.33.2: ここで抜けると案内が出なかった
       // v3.5.0: 字幕が出た直後の一瞬は、必ず薄いまま見せる（最初の単語が最初から白く見えないように）
       if (cur.done === 0 && done > 0 && performance.now() - cur.bornAt < SYNC_FIRST_HOLD_MS) done = 0;
-      if (v.paused) done = cur.done;
+      if (v.paused || stalledNow) done = cur.done; // v3.25.0: 読み込み中も進めない（だれも話していない）
     }
+    if (v.paused) cur.wasPaused = true;
+    // v3.25.0: 読み込み中だった時間を字幕ごとに記録する（待ちの理由。ずれの記録・学習から外す）
+    if (stalledNow) { cur.wasStalled = true; if (!cur.stallFrom) cur.stallFrom = Date.now(); }
+    else if (cur.stallFrom) { cur.stallMs = (cur.stallMs || 0) + Date.now() - cur.stallFrom; cur.stallFrom = 0; }
+    if (lastSeekedAt > 0 && performance.now() - cur.bornAt > 50 && Date.now() - lastSeekedAt < performance.now() - cur.bornAt) cur.wasSeeked = true;
     if (cur.revealAt) for (let i = cur.done; i < done; i++) { cur.revealAt[i] = +(v.currentTime - cur.from).toFixed(2); cur.revealBy[i] = cur.all ? "all" : cur.rule || "?"; } // 白くした時刻と理由（ずれの記録用）
     cur.done = done;
-    const hold = v.paused || document.hidden;
+    const hold = v.paused || document.hidden || stalledNow; // v3.25.0: 読み込み中もモデルを休ませる
     if (cur.sent && cur.held !== hold) {
       cur.held = hold;
       try { chrome.runtime.sendMessage({ type: "alignHold", cueId: cur.id, hold }).catch(() => {}); } catch {}
@@ -1835,23 +2870,30 @@
         lastAlign = { reachedWords: m.reachedWords, reachedTok: m.reachedTok, totalTok: m.totalTok, ms: m.ms, lagMs: Date.now() - m.audioEnd };
         alignHist.push([m.reachedWords, m.ms, Date.now() - m.audioEnd, cur && cur.id === m.cueId ? cur.words.length : -1]); if (alignHist.length > 30) alignHist.shift();
         if (cur && cur.id === m.cueId) {
+          // v3.25.0: 返事の遅れ（その結果の音の終わりから届くまで）と計算時間の最大を字幕ごとに覚える（待ちの理由）
+          try { const lag = Date.now() - m.audioEnd; cur.lagMax = Math.max(cur.lagMax || 0, lag); cur.msMax = Math.max(cur.msMax || 0, m.ms || 0); if (lag > SYNC_SLOW_LAG) cur.slowN = (cur.slowN || 0) + 1; } catch {}
           // 古い結果で戻らないように
           if (!cur.al || m.audioEnd >= cur.al.audioEnd) {
             // モデルが聞き取れた単語が増えた時刻（止まっているかどうかの判断に使う）
             if (!cur.al || m.reachedWords > cur.al.reachedWords) cur.alProgAt = Date.now();
             cur.al = { ...m, recvAt: Date.now() };
+            // v3.16.0: 判定器用に、各フレームの点数をためる（動画の時刻。学習のときと同じく、フレームの真ん中＋0.01秒）
+            try { const v0 = sVid(); if (v0 && m.post && Array.isArray(m.post.p)) { const t0 = vtOf(v0, m.post.t0); cur.post = cur.post || []; m.post.p.forEach((row, k2) => cur.post.push({ ft: t0 + 0.02 * k2 + 0.01, row })); if (cur.post.length > 1500) cur.post.splice(0, cur.post.length - 1500); } } catch {}
             // v3.6.4: 再現テスト用に、結果が届いた時刻・モデルが聞き終わった位置・単語の時刻を残す（字幕が出た時刻からの秒）
             try {
               const v = sVid();
-              if (v && cur.alLog && cur.alLog.length < 80) cur.alLog.push({
+              if (v && cur.alLog && cur.alLog.length < 120) cur.alLog.push({
                 r: +(v.currentTime - cur.from).toFixed(2), ae: +(vtOf(v, m.audioEnd) - cur.from).toFixed(2),
-                w: Array.isArray(m.wordTimes) ? m.wordTimes.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))) : null
+                w: Array.isArray(m.wordTimes) ? m.wordTimes.map((ep) => (ep == null ? null : +(vtOf(v, ep) - cur.from).toFixed(2))) : null,
+                // v3.15.0: 判定器の学習用（各フレームの空白・区切り・各単語の最初の文字の確率と、単語ごとの確かさ）
+                ...(m.post ? { pt: +(vtOf(v, m.post.t0) - cur.from).toFixed(3), pp: m.post.p } : {}), ...(m.wc ? { wc: m.wc } : {})
               });
             } catch {}
           }
         }
       }
       if (m.type === "modelStatus") modelStatus = m.status;
+      if (m.type === "alignRef") evalGot(m);
       if (m.type === "audioStarted") {
         micError(""); showMicNote(false);
         // ショートカットで音声を使い始めたときも、「しない」なら「薄く出して話した単語から白く」にする
@@ -1860,7 +2902,7 @@
       if (m.type === "audioError") { showMicNote(true); micError("ショートカットキーで始められませんでした：" + m.error); }
     });
   } catch {}
-  // ---- 音声が使われていないときに、画面の左下に「声に合わせる」ボタンを出す ----
+  // ---- 音声が使われていないときに、画面の左下に「カラオケ字幕」の案内を出す ----
   let micShown = false, micClosedAt = 0, micWired = false;
   function showMicNote(on) {
     if (on && Date.now() - micClosedAt < 10 * 60 * 1000) on = false; // ✕で閉じたら10分は出さない
@@ -1874,10 +2916,19 @@
       micWired = true;
       const stop = (e) => { e.stopPropagation(); };
       ["pointerdown", "mousedown", "mouseup", "click", "dblclick"].forEach((t) => el.addEventListener(t, stop));
-      el.querySelector(".micbtn").addEventListener("click", (e) => { e.preventDefault(); startDisplayAudio(); });
       el.querySelector(".micx").addEventListener("click", (e) => { e.preventDefault(); micClosedAt = Date.now(); showMicNote(false); });
     }
+    if (on) { sbIconPaint(el.querySelector(".micico"), true); micKeys(el.querySelector(".mictip")); }
     el.style.display = on ? "block" : "none";
+  }
+  // Chrome に設定されているショートカットキーを読んで、キーの絵にして出す（chrome://extensions/shortcuts で変えても合う）
+  async function micKeys(tip) {
+    let key = "";
+    try { const r = await chrome.runtime.sendMessage({ type: "getShortcut" }); key = (r && r.key) || ""; } catch {}
+    const parts = key.split("+").flatMap((p) => p.match(/[⌘⌥⇧⌃]|[^⌘⌥⇧⌃]+/g) || []);
+    tip.textContent = "";
+    for (const k of parts) { const c = document.createElement("kbd"); c.textContent = k; tip.appendChild(c); }
+    tip.appendChild(document.createTextNode(parts.length ? " でカラオケ字幕にする" : "カラオケ字幕にするには、chrome://extensions/shortcuts でキーを設定"));
   }
   function micError(t) { try { shadow.querySelector(".micerr").textContent = t || ""; } catch {} }
 
@@ -1960,7 +3011,8 @@
     // v3.5.5: 字幕データの長さの 0.1秒前になったら、声が続いていても必ず全部出す
     // （実際に字幕が出ている時間は、字幕データの長さとほぼ同じか長い。v3.5.3 で声が続くあいだ出さないようにしたら、
     //  字幕が消えてもせりふが続く場面で、最後まで白くならないまま次の字幕に変わった）
-    if (dur && now >= c.from + dur - 0.1) { c.rule = "end"; return N; }
+    // v3.14.1: 0.05秒（SYNC_END_WAIT）だけ待つ（字幕データが話し終わりより早く終わる場面で、最後の語が先に白くなっていた。待ちすぎると白くならないまま消える）
+    if (dur && now >= c.from + dur - 0.1 + SYNC_END_WAIT) { c.rule = "end"; return N; }
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
@@ -2039,6 +3091,7 @@
   }
   // 動画の時刻 a から今までに、音節が立ち上がった回数（声がいったん SYNC_ONSET_DB 下がってから、また SYNC_ONSET_DB 上がった瞬間）。
   // 山の真ん中ではなく立ち上がりで数えるので、話し始めから約0.02秒で分かる
+  // v3.13.2: v3.13.1 で SYNC_ONSET_HOLD を 0.03秒にしたが、良くならなかった（記録のずれが +0.13→+0.17秒）ので 0.05秒に戻した
   function onsetsSince(a, now, thr, minLevel = -Infinity, holdSec = SYNC_ONSET_HOLD) {
     const seg = [];
     for (let i = env.length - 1; i >= 0 && env[i].vt > a - 0.3; i--) if (env[i].vt <= now) seg.push(env[i]);
@@ -2078,11 +3131,27 @@
     }
     return best * 0.01;
   }
+  // v3.14.2: その単語のあとで文が終わるか（. ? ! が続く。Dr. や S.H.I.E.L.D. の1文字は除く）
+  function endsSentence(w) {
+    if (!w || !w.node) return false;
+    if (w.endsSent == null) {
+      const t = w.node.nodeValue || "";
+      w.endsSent = /^[^A-Za-z0-9]*[.?!…]/.test(t.slice(w.end, w.end + 4)) && !/^(Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|[A-Z])$/.test(t.slice(w.start, w.end));
+    }
+    return w.endsSent;
+  }
   function planModel(c, v, now, info, known, k) {
     const W = c.words, N = W.length;
     const firstSpoken = W.findIndex((w) => w.syl > 0);
     // v3.5.2: モデルが字幕の出る前（0.1秒より前）の音に当てた単語は、前のせりふの音と取り違えているので使わない
     for (let i = 0; i < N; i++) if (known[i] != null && known[i] < c.from - 0.1) known[i] = null;
+    // v3.14.1: モデルが字幕の出る前の音に単語を当てていたら、そのモデルの結果は出だしを取り違えている（前のせりふの音と混同）。
+    // 字幕が出てから SYNC_BADANCHOR 秒までの単語の時刻も信じない（on little cards の little が0.6秒早く白くなっていた）。
+    // 記録（361字幕）の再生で、0.25秒以上早い単語 9.4%→7.8%、±0.15秒以内 56.7%→57.3%（2つの記録のどちらでも良くなった）
+    if (c.al && Array.isArray(c.al.wordTimes) && c.al.wordTimes.some((ep) => ep != null && vtOf(v, ep) < c.from - 0.1))
+    {
+      for (let i = 0; i < N; i++) if (known[i] != null && known[i] < c.from + SYNC_BADANCHOR) known[i] = null;
+    }
     k = -1; for (let i = 0; i < N; i++) if (known[i] != null) k = i;
     if (!c.al) return info && info.sustainedVt != null && info.sustainedVt <= now ? firstSpoken + 1 : 0;
     const aeVt = vtOf(v, c.al.audioEnd); // モデルが聞き終わった位置（動画の時刻）
@@ -2125,6 +3194,7 @@
       pk = isFinite(refK) ? onsetsSince(known[k] + SYNC_ONSET_SKIP, now, info.thr, refK - SYNC_PAUSE_REL, SYNC_PAUSE_HOLD) : 0;
     }
     let n = 0;
+    c.pred = 0;
     for (let i = 0; i < N; i++) {
       let p;
       if (i <= k) p = known[i] != null ? known[i] : -Infinity;
@@ -2136,6 +3206,14 @@
         // 59字幕・162語の再現で、ずれの中央値 0.18→0.15秒、±0.15秒以内 68→79、0.25秒以上遅い 27→19（0.15秒以上早い 40→44）
         if (W[i].syl && k >= 0 && i > k) {
           if (!voiced) break;
+          // v3.14.2: 文の区切り（. ? !）の直後の単語は、話す速さからの予想では出さない。前の単語のあとに静かな間（SYNC_SENT_GAP 秒）が
+          // あってからでないと、音の立ち上がりでも出さない（前の文の終わりの余韻で、次の文の最初の単語が一緒に白くなっていた。
+          // That's right. / Look at … の Look）。記録の再生で、文の最初の単語が早い 45%→29%、0.25秒以上早い 33%→21%
+          const sentStart = i === k + 1 && endsSentence(W[i - 1]);
+          if (sentStart && silentRunAfter(known[k] + SYNC_ONSET_SKIP, now, info.thr) < SYNC_SENT_GAP) break;
+          // v3.14.0: モデルが確かめた単語（k）のすぐ次の単語は、話す速さから予想した時刻（p）になったら、声が続いていれば出す
+          // （音節の立ち上がりを数え終わるのを待たない）。記録（151字幕・506語）を再生して、±0.15秒以内 43%→55%、ずれの真ん中 +0.14→+0.08秒
+          if (i === k + 1 && !sentStart && p <= now && info && (info.voicedNow || info.silentFor < SYNC_PRED_SIL)) { n = i + 1; c.pred = n; continue; }
           let sum = 0;
           for (let j = k; j < i; j++) sum += W[j].syl;
           if (pk < Math.round((sum - 1) * SYNC_ONSET_RATIO) + 1) break;
@@ -2153,7 +3231,7 @@
       }
       if (p <= now) n = i + 1; else break;
     }
-    c.rule = n - 1 <= k ? "model" : "onset"; // model=モデルが確かめた／onset=予想（音節の立ち上がりを確かめた）
+    c.rule = n - 1 <= k ? "model" : c.pred === n ? "predict" : "onset"; // model=モデルが確かめた／onset=予想（音節の立ち上がりを確かめた）／predict=話す速さからの予想（v3.14.0）
     // 間（ま）で静かなあいだは、確かめた単語より先には進めない
     if (info && info.everVoiced && !info.voicedNow && info.silentFor > 0.25) n = Math.min(n, Math.max(c.done, k + 1));
     // v3.6.1: 溜め（SYNC_PAUSE_GAP 秒以上の間）のあとに音がしても、声が SYNC_PAUSE_CONFIRM 秒続くまでは、まだ確かめていない単語を出さない
@@ -2185,6 +3263,94 @@
         if (endT - after / maxRate <= now) { if (i + 1 > n) c.rule = "deadline"; n = i + 1; break; }
       }
     }
+    // v3.16.0: 判定器（timing-model.js）。モデルが確かめていない次の単語を「もう言い始めた確率」が SYNC_ML_TH 以上なら出す。
+    // そのかわり、音の立ち上がり（onset）や話す速さの予想（predict）だけでは出さない（モデルが確かめた単語・字幕の終わり・言い終わり（tail）・締め切りは今までどおり）。
+    // 記録（1478字幕・約58分、2作品）で、片方の作品で学習してもう片方で確かめて、しきい値 0.75 のとき ±0.15秒以内 53.3%→55.6%、早い 14.9%→13.5%、0.25秒以上早い 9.9%→8.1%、遅い 31.9%→30.9%
+    // v3.19.0: 判定器を作り直した（3作品・1500字幕・約64分。判定器なしで動かした分と、前の判定器で動かした分を合わせて学習）。作品を1つずつ抜いて学習・その作品で再生、しきい値0.7：
+    //   3作品まとめて ±0.15秒以内 54.5%、早い 8.9%、0.25秒以上早い 5.4%、遅い 36.6%（判定器なし 54.6%・14.5%・9.4%・31.0%）
+    //   ワンダヴィジョン（前の判定器も学習していない作品）：前 56.1%・早い 9.6%・とても早い 5.6% → 新 57.2%・8.8%・5.5%
+    // v3.19.1: 前回の記録（エンドゲーム中心）も合わせて学習し直した（2358字幕・約97分）。確率が全体に低めに出るので、しきい値を 0.05 ずつ下げた（早め0.55・ふつう0.65・慎重0.75）。
+    //   ワンダヴィジョン（学習していない作品）：v3.18.0 の判定器 0.7 → 56.1%・早い 9.6%・とても早い 5.6%・文の始めの早い 12.0%、新 0.65 → 56.9%・8.8%・5.2%・11.8%
+    //   3作品で作品を1つ抜いた再生（同じ記録）、早いを同じにしてくらべると v3.19.0 より ±0.15秒以内 が約 0.7ポイント上
+    // v3.23.0: 判定器に TEN VAD の手がかり5つ（tenFeat）を足して作り直した（4ファイル・約4400字幕）。しきい値は 早め0.6・ふつう0.7・慎重0.8 に戻した。
+    //   どちらも学習していない記録（ファルコン＆ウィンター・ソルジャーと v3.22 のワンダヴィジョン、7700語）で：
+    //   v3.19.1 の判定器 0.65 → ±0.15秒以内 59.0%・早い 6.6%・とても早い 4.2%・遅い 34.4% / 新 0.7 → 60.6%・6.2%・4.0%・33.3%（早いを同じにすると約 +2ポイント）
+    const MLF = settings.syncML !== "off" && self.__subdictTiming;
+    if (MLF) {
+      const ML_TH = SYNC_ML_TH[settings.syncML] || SYNC_ML_TH.normal;
+      const shownAbs = (j) => (c.revealAt && c.revealAt[j] != null ? c.from + c.revealAt[j] : null);
+      const anchorOf = (j) => j < 0 ? c.from - 0.05 : (known[j] != null ? known[j] : shownAbs(j));
+      const mlFeat = (i, j, anchor) => {
+        let pmax = 0, tpk = -1, plast = 0, psep = 0, pnx = 0, lastft = anchor; const bl = [];
+        for (const f of (c.post || [])) {
+          if (!(f.ft > anchor + 0.03)) continue;
+          const p = f.row.length > 2 + i ? f.row[2 + i] : 0;
+          if (p > pmax) { pmax = p; tpk = now - f.ft; }
+          if (f.ft >= lastft) { lastft = f.ft; plast = p; }
+          psep = Math.max(psep, f.row[1]);
+          if (f.row.length > 3 + i) pnx = Math.max(pnx, f.row[3 + i]);
+          bl.push(f.row[0]);
+        }
+        const b5 = bl.slice(-5); const pbl = b5.length ? b5.reduce((a, x) => a + x, 0) / b5.length : 100;
+        const sylj = j >= 0 ? W[j].syl : 0;
+        const dur = c.ct ? Math.max(0.5, c.ct.end - c.ct.start) : 5;
+        const thr = info ? info.thr : -60;
+        return [j < 0 ? 1 : 0, now - anchor, sylj, W[i].syl, now - anchor - sylj / 4.5, j >= 0 && endsSentence(W[j]) ? 1 : 0,
+          known[i] != null ? 1 : 0, known[i] != null ? now - known[i] : -1, aeVt - anchor,
+          pmax, tpk, plast, psep, pnx, pbl, lastft - anchor,
+          info && info.voicedNow ? 1 : 0, info ? Math.min(2, info.silentFor || 0) : 2, info ? onsetsSince(anchor + SYNC_ONSET_SKIP, now, thr) : 0,
+          info ? voicedSec(anchor + 0.05, now, thr) : 0, c.from + dur - now, info ? Math.min(2, info.lastGap || 0) : 0, i - Math.max(k, -1),
+          ...tenFeat(anchor), ...extFeat(j, anchor)];
+      };
+      // v3.26.0: 手がかりを4つ足した（32個）。7本の記録の原因別の分析で、背景がうるさい場面・話す速さが速い場面ほど遅れていたため。
+      // [背景の音の大きさ（dB）, いまの音の大きさの背景との差, この字幕でいま話している速さ（音節/秒、分からなければ -1）, その速さで見た「前の単語の長さ」を過ぎてからの秒]
+      // 作品を1つ抜いて学習・その作品で再生（4作品）：28個で作り直した判定器とくらべ、しきい値0.7で ±0.15秒以内 59.1→59.6%、早い 7.1→7.0%（0.6・0.65でも同じくらい良い）
+      const extFeat = (j, anchor) => {
+        const floor = info && isFinite(info.floor) ? info.floor : -90;
+        let lv = floor; for (let r = env.length - 1; r >= 0; r--) if (env[r].vt <= now) { lv = env[r].db; break; }
+        let orate = -1, jj = k;
+        for (let x = k - 1; x >= 0 && k - x <= 3; x--) if (known[x] != null) jj = x;
+        if (jj >= 0 && jj < k && known[k] - known[jj] > 0.15) { let sy = 0; for (let x = jj; x < k; x++) sy += W[x].syl; orate = sy / (known[k] - known[jj]); }
+        const sylj = j >= 0 ? W[j].syl : 0, rr = orate > 0 ? Math.min(9, Math.max(2.5, orate)) : 4.5;
+        return [floor, lv - floor, orate > 0 ? Math.min(15, orate) : -1, now - anchor - sylj / rr];
+      };
+      // v3.22.0: TEN VAD の声らしさ（tvEnv。10ミリ秒ごと）から5つの手がかり。
+      // [届いているか, いまの声らしさ（最後の3つの平均）, 前の単語からの最大, 前の単語からの最小, 最後に 0.5 を上に越えてからの秒]
+      // 届いていないときは [0, -1, -1, -1, -1]（v3.21 より前の記録も同じ）
+      const tenFeat = (anchor) => {
+        // v3.22.1: TEN VAD の値は、音が聞こえるより前（多くは 0.03〜0.32秒前）に届く。まだ聞こえていない分（vt > now）は使わない。
+        // v3.22.0 では「先に届いた分がある」ときに TEN VAD を丸ごと使わない判定になっていた（不具合）
+        const E = tvEnv, n0 = E.length;
+        let mx = -1, mn = 2, rise = -1, cur = 0, cnt = 0, q = n0 - 1;
+        while (q >= 0 && E[q].vt > now) q--;
+        if (q < 0 || !(E[q].vt >= now - 0.25)) return [0, -1, -1, -1, -1];
+        for (let r = q; r >= 0 && cnt < 3; r--, cnt++) cur += E[r].p;
+        cur = cnt ? cur / cnt : -1;
+        for (let r = q; r >= 0; r--) {
+          const e = E[r];
+          if (e.vt <= anchor + 0.03) break;
+          if (e.p > mx) mx = e.p;
+          if (e.p < mn) mn = e.p;
+          if (rise < 0 && r > 0 && e.p >= 0.5 && E[r - 1].p < 0.5) rise = now - e.vt;
+        }
+        return [1, cur, mx, mn > 1 ? -1 : mn, rise];
+      };
+      let base = n;
+      if (c.rule !== "tail" && c.rule !== "deadline" && c.rule !== "end") base = Math.min(n, Math.max(c.done, k + 1));
+      let nn = base;
+      for (let g = 0; g < 4 && nn < N; g++) {
+        let i = nn; while (i < N && (!W[i].syl || W[i].filler)) i++; // v3.27.0: 言いよどみは飛ばして、その次の単語を調べる
+        if (i >= N) break;
+        let j = i - 1; while (j >= 0 && (!W[j].syl || W[j].filler)) j--;
+        const anchor = j < base ? anchorOf(j) : now;
+        if (anchor == null) break;
+        // v3.19.0: 文の始めの単語（字幕の最初・. ? ! のあと）は、しきい値を SYNC_ML_FIRST だけ上げる（早く白くなりやすいため）
+        const fv = mlFeat(i, j, anchor).map((x) => +(+x).toFixed(3));
+        if (MLF(fv) >= ML_TH + (fv[0] || fv[5] ? SYNC_ML_FIRST : 0)) nn = i + 1; else break;
+      }
+      if (nn > n) c.rule = "ml";
+      n = Math.max(base, nn);
+    }
     return n;
   }
   // 一度に何語も白くしない：前の単語を白くしてから SYNC_STEP_MS たつまでは、次の単語を白くしない
@@ -2200,11 +3366,12 @@
     c.stepAt = t;
     return d;
   }
-  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0.03, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 6, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_ONSET_RATIO = 1.0, SYNC_AUTO_MAX = 60, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.1; // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
+  const SYNC_MIN_RATE = 4.5, SYNC_HEAR_MS = 0, SYNC_LEAD_MS = 300, SYNC_LEAD_FRESH_MS = 300, SYNC_MAX_RATE = 9, SYNC_MAX_RATE_FRESH = 13, SYNC_STEP_MS = 0, SYNC_END_GAP = 0.1, SYNC_VOICE_AFTER = 0, SYNC_FIRST_HOLD_MS = 60, SYNC_MAX_SPEECH_RATE = 8, SYNC_CTC_LAG = 0.2, SYNC_STALL_MS = 600, SYNC_TAIL_SILENT = 0.3, SYNC_TAIL_SYL = 4, SYNC_TAIL_PEAKS = 0.7, SYNC_PEAK_RATIO = 0.6, SYNC_ONSET_DB = 4, SYNC_ONSET_SKIP = 0.08, SYNC_ONSET_HOLD = 0.05, SYNC_PAUSE_AFTER = 0.15, SYNC_PAUSE_REL = 8, SYNC_PAUSE_HOLD = 0.08, SYNC_ONSET_RATIO = 1.0, SYNC_AUTO_MAX = 250, SYNC_TAIL_SEC = 0.08, SYNC_STALL_VOICED = 0.5, SYNC_PAUSE_GAP = 0.3, SYNC_PAUSE_CONFIRM = 0.03, SYNC_PRED_SIL = 0.05, SYNC_BADANCHOR = 0.3, SYNC_END_WAIT = 0.05, SYNC_SENT_GAP = 0.12, SYNC_ML_TH = { early: 0.6, normal: 0.7, careful: 0.8 }, SYNC_ML_FIRST = 0.05; // v3.14.0: 記録の再生で決めた（VOICE_AFTER 0.03→0、ONSET_DB 6→4、PAUSE_CONFIRM 0.1→0.03、PRED_SIL を追加）
+  // 記録（Zキー）を再生したテストで、ずれが小さく・まとめて白くならないように決めた値
   function syncDiag() {
     return {
       mode: settings.wordSync, model: settings.syncModel !== false, audio: Date.now() - lastAudioAt < 1500, frames: audioFrames,
-      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog, autoCues: autoLog.length, vad: { frames: vpEnv.length, ms: vadMsLast, last: vpEnv.slice(-5).map((e) => e.p) },
+      modelStatus, lastAlign, alignHist, cueHist, zure: zureLog, autoCues: autoLog.length, vad: { frames: vpEnv.length, ms: vadMsLast, last: vpEnv.slice(-5).map((e) => e.p) }, ten: { frames: tvEnv.length, ms: tenMsLast, lagMs: tenLagMed(), last: tvEnv.slice(-5).map((e) => e.p) },
       cur: cur ? { words: cur.words.length, done: cur.done, total: cur.total, all: cur.all, al: cur.al ? cur.al.reachedWords : null, ct: cur.ct ? [+(cur.ct.start - cur.from).toFixed(2), +(cur.ct.end - cur.from).toFixed(2)] : null } : null,
       info: lastInfo ? { peaks: lastInfo.peaks, floor: +lastInfo.floor.toFixed(1), thr: +lastInfo.thr.toFixed(1) } : null
     };
@@ -2246,6 +3413,7 @@
     /(^|\.)netflix\.com$/.test(h) ? "netflix" : /(^|\.)youtube\.com$/.test(h) ? "youtube"
       : /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/.test(h) ? "prime" : "disney";
   const pfKey = (v) => v.platform || "disney";
+  let aiOpen = false; // v3.12.0：AIに聞く を開いているか
   let wbEl = null, wbOpen = false, wbF = "all", wbPf = "all", wbSort = "new", wbArmed = null, wbArmT = 0;
   const wbOpenCards = new Set();
   const WBE = "cubic-bezier(.22,1,.36,1)";
@@ -2259,6 +3427,10 @@
     .wbBtn.show:hover { filter: brightness(1.2); }
     .wbBtn.show:active { transform: scale(.94); transition-duration: .08s; }
     .wbBtn b { color: #ffd84d; }
+    .wbBtn.ico { box-sizing: border-box; width: 38px; height: 36px; padding: 0; justify-content: center; }
+    .wbBtn.ico svg { width: 22px; height: 22px; flex: none; }
+    .wbBtn.ico .n { position: absolute; right: -6px; bottom: -5px; min-width: 16px; box-sizing: border-box; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; }
+    .wbBtn.ico .n:empty { display: none; }
     .wbBtn .n { display: inline-block; background: #5a4a00; color: #ffd84d; border-radius: 999px; padding: 0 8px; font-size: 12px; }
     .wbBtn .n.bump { animation: wbBump .35s ${WBE}; }
     @keyframes wbBump { 40% { transform: scale(1.35); } }
@@ -2453,7 +3625,7 @@
     st.textContent = WB_CSS;
     const wrap = document.createElement("div");
     wrap.innerHTML = `
-      <button class="wbBtn" title="単語帳を開く">📒 <b>単語帳</b><span class="n"></span></button>
+      <button class="wbBtn ico" title="単語帳を開く" aria-label="単語帳を開く"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/></svg><span class="n"></span></button>
       <div class="wbPanel" role="dialog" aria-label="単語帳">
         <div class="wph">
           <div class="wrow"><h2>📒 単語帳</h2><span class="wcnt"></span><button class="wx" title="閉じる（Esc）">✕</button></div>
@@ -2529,6 +3701,7 @@
     wbEl.panel.addEventListener("click", (e) => { wbMenu(false); if (!e.target.closest(".dst")) mmMenu(false); });
     wbEl.list.addEventListener("click", wbListClick);
     mmBind();
+    aiEnsure();
   }
   function wbMenu(open) { if (!wbEl) return; wbEl.menu.classList.toggle("open", open); wbEl.mb.classList.toggle("on", open); }
   function wbEsc() { if (wbEl && wbEl.dmenu.classList.contains("open")) mmMenu(false); else if (wbEl && wbEl.menu.classList.contains("open")) wbMenu(false); else wbHide(); }
@@ -2827,7 +4000,8 @@
     wbOpen = true; wbArmed = null;
     const v = wbMainVideo();
     if (v && !v.paused) { wbPausedV = v; v.pause(); }
-    wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show");
+    else if (v && v === sbPausedV) { wbPausedV = v; sbPausedV = null; }
+    wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show"); aiBtnShow(false);
     wbDraw("panel");
     mmLoad(true);
   }
@@ -2860,19 +4034,21 @@
       (v.paused ? v.currentTime > 0 : moving);
     if (!show) {
       if (wbOpen && v && !v.paused) { wbPausedV = null; wbHide(); } // 開いているあいだに自分で再生を始めたら閉じる
+      if (aiOpen && v && !v.paused) { aiPausedV = null; aiHide(); }
       if (wbEl) wbEl.btn.classList.remove("show");
+      aiBtnShow(false);
       return;
     }
-    if (wbOpen) return;
+    if (wbOpen || aiOpen) return;
     wbEnsure(); attachHost();
     wbEl.n.textContent = Object.keys(book).length;
-    wbEl.btn.classList.add("show");
+    wbEl.btn.classList.add("show"); aiBtnShow(true);
   }
   let wbT = 0;
   const wbLater = () => { clearTimeout(wbT); wbT = setTimeout(wbCheck, 60); };
   function wbIdleArm() { clearTimeout(wbIdleT); wbIdleT = setTimeout(wbCheck, IDLE_MS + 30); }
   document.addEventListener("mousemove", (e) => {
-    if (wbOpen) return;
+    if (wbOpen || aiOpen) return;
     if (e.movementX === 0 && e.movementY === 0) return;
     const now = Date.now();
     const quick = now - wbMoveAt < 150; // 間引く
@@ -2888,6 +4064,722 @@
       if (wbOpen) { if (!wbEl.list.querySelector(".wc.out")) wbDraw(); mmLoadSoon(); } else wbEl.n.textContent = Object.keys(book).length;
     });
   } catch {}
+
+  // =====================================================================
+  //  v3.12.0：一時停止中の「💬 AIに聞く」ボタンと、右から出るチャット
+  //  見た目・動きは見本（字幕ホバー辞書 AIに聞く 見本）どおり。単語帳と同じ暗いパネル
+  //  AI を呼ぶのは background（ai.js の SubdictAI）。ここはシーンの情報を集めて、表示するだけ（キーはページに来ない）
+  // =====================================================================
+  let aiEl = null, aiPausedV = null, aiBusy = null, aiSpoil = false, aiStat = null, aiCtx = null, aiCapT = 0;
+  let aiHist = [], aiShown = [], aiSugKey = "", aiSugList = null, aiLastUrl = "", aiLastT = -1e9, aiCapped = false;
+  const AI_FIX = ["今のセリフの意味", "この人は誰？", "前の作品で何があった？", "このシーンを簡単に"];
+  const AI_TIP_NO = "ここまでに見た内容と、前の作品のことだけで答えます。<br><span class='g'>押すと、この先のことも答えます</span>";
+  const AI_TIP_YES = "この先のことも答えます<br><span class='g'>押すと、ここまでの内容だけで答えます</span>";
+  const AI_CSS = `
+    .aiBtn { top: 118px; }
+    .aiBtn.show { transition-delay: .05s; }
+    .aiBtn b { color: #9fd0ff; }
+    .aiBtn .sp4 { width: 8px; height: 8px; border-radius: 50%; background: #6ebeff; box-shadow: 0 0 0 0 #6ebeff99; animation: aiSp4 1.8s ease-out infinite; }
+    @keyframes aiSp4 { to { box-shadow: 0 0 0 7px #6ebeff00; } }
+    .aiPanel .ctx { display: flex; align-items: center; gap: 8px; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #c9ced6; }
+    .aiPanel .ctx .t { font-weight: 700; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .aiPanel .ctx .at { flex: none; color: #8f98a8; }
+    .aiPanel .sw { all: unset; margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; cursor: pointer; color: #8fe3b3; font-size: 11px; font-weight: 700; border-radius: 999px;
+      padding: 2px 8px 2px 4px; background: #1d3a2b; border: 1px solid #2e5a42; transition: background .25s, color .25s, border-color .25s, transform .1s; }
+    .aiPanel .sw i { width: 14px; height: 14px; border-radius: 50%; background: #8fe3b3; transition: background .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }
+    .aiPanel .sw.off { color: #ffb3a8; background: #3a2226; border-color: #5a2e33; }
+    .aiPanel .sw.off i { background: #ffb3a8; transform: rotate(180deg) scale(.85); }
+    .aiPanel .sw:active { transform: scale(.94); }
+    .aiPanel .chat { flex: 1; overflow-y: auto; padding: 12px 12px 6px; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
+    .aiPanel .sg { display: flex; flex-direction: column; gap: 10px; }
+    .aiPanel .lb2 { color: #8f98a8; font-size: 11px; display: flex; align-items: center; gap: 6px; margin: 2px 2px -2px; }
+    .aiPanel .lb2 .rf { all: unset; margin-left: auto; cursor: pointer; color: #6ebeff; font-size: 11px; display: flex; align-items: center; gap: 4px; border-radius: 6px; padding: 1px 6px; transition: background .15s; }
+    .aiPanel .lb2 .rf:hover { background: #2d3340; }
+    .aiPanel .lb2 .rf svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transition: transform .5s ${WBE}; }
+    .aiPanel .lb2 .rf.spin svg { transform: rotate(360deg); }
+    .aiPanel .chips { display: flex; flex-direction: column; gap: 6px; }
+    .aiPanel .chip { all: unset; box-sizing: border-box; cursor: pointer; background: #15181e; border: 1px solid #2c313c; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.45; color: #e6e8ec;
+      display: flex; gap: 8px; align-items: flex-start; transition: background .15s, border-color .15s, transform .1s; }
+    .aiPanel .chip:hover { background: #1d2129; border-color: #4a5160; }
+    .aiPanel .chip:active { transform: scale(.98); }
+    .aiPanel .chip .q { color: #6ebeff; font-weight: 700; flex: none; }
+    .aiPanel .chip.in { animation: aiCIn .45s ${WBE} both; }
+    @keyframes aiCIn { from { opacity: 0; transform: translateY(8px); } }
+    .aiPanel .chip.used { opacity: .45; }
+    .aiPanel .sk { height: 36px; border-radius: 10px; background: linear-gradient(90deg, #15181e 0%, #232833 50%, #15181e 100%); background-size: 200% 100%; animation: aiSk 1.1s linear infinite; border: 1px solid #2c313c; }
+    @keyframes aiSk { from { background-position: 200% 0; } to { background-position: 0 0; } }
+    .aiPanel .note { font-size: 12px; color: #c9ced6; background: #15181e; border: 1px dashed #3a3f4b; border-radius: 10px; padding: 8px 12px; line-height: 1.55; }
+    .aiPanel .note b { color: #ffd84d; }
+    .aiPanel .fix { display: flex; flex-wrap: wrap; gap: 6px; }
+    .aiPanel .pill { all: unset; cursor: pointer; background: #262a33; border: 1px solid #3a3f4b; color: #dfe2e7; border-radius: 999px; padding: 4px 11px; font-size: 12px; transition: background .15s, border-color .15s, transform .1s; }
+    .aiPanel .pill:hover { background: #2f3440; border-color: #4a5160; }
+    .aiPanel .pill:active { transform: scale(.93); }
+    .aiPanel .me { align-self: flex-end; max-width: 85%; background: #2b3a55; color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 14px; line-height: 1.6;
+      animation: aiMeIn .35s cubic-bezier(.34,1.56,.64,1) both; transform-origin: bottom right; overflow-wrap: anywhere; }
+    @keyframes aiMeIn { from { opacity: 0; transform: scale(.85) translateY(8px); } }
+    .aiPanel .ab { align-self: flex-start; max-width: 94%; background: #15181e; border: 1px solid #2c313c; border-radius: 14px 14px 14px 4px; padding: 10px 12px; font-size: 14px; line-height: 1.7; color: #e9ebef;
+      animation: wbIn .35s ${WBE} both; overflow-wrap: anywhere; user-select: text; cursor: text; }
+    .aiPanel .ab b { color: #ffd84d; font-weight: 700; }
+    .aiPanel .ab .src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .aiPanel .ab .src span { font-size: 11px; color: #9fd0ff; background: #1b2a40; border-radius: 6px; padding: 1px 7px; animation: aiCIn .4s ${WBE} both; }
+    .aiPanel .ab .cur { display: inline-block; width: 7px; height: 15px; background: #9fd0ff; vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: aiBlink .8s steps(1) infinite; }
+    @keyframes aiBlink { 50% { opacity: 0; } }
+    .aiPanel .ab .er { color: #ff9d90; font-size: 13px; }
+    .aiPanel .ab .stp { color: #8f98a8; font-size: 12px; margin-top: 4px; }
+    .aiPanel .dots { display: inline-flex; gap: 4px; padding: 4px 2px; }
+    .aiPanel .dots i { width: 7px; height: 7px; border-radius: 50%; background: #8f98a8; animation: aiDot 1s ease-in-out infinite; }
+    .aiPanel .dots i:nth-child(2) { animation-delay: .15s; } .aiPanel .dots i:nth-child(3) { animation-delay: .3s; }
+    @keyframes aiDot { 30% { transform: translateY(-5px); background: #cfd4dc; } }
+    .aiPanel .ab .acts { display: flex; gap: 4px; margin-top: 6px; opacity: 0; transition: opacity .3s; }
+    .aiPanel .ab.done .acts { opacity: 1; }
+    .aiPanel .ab .acts button { all: unset; cursor: pointer; background: #2d3340; color: #ddd; border-radius: 5px; padding: 0 7px; font-size: 11px; line-height: 20px; transition: background .15s, transform .1s; }
+    .aiPanel .ab .acts button:hover { background: #3b4352; }
+    .aiPanel .ab .acts button:active { transform: scale(.9); }
+    .aiPanel .ab .acts button.ok { background: #1d3a2b; color: #8fe3b3; }
+    .aiPanel .inp { border-top: 1px solid #2c313c; padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; }
+    .aiPanel .inp textarea { flex: 1; min-width: 0; resize: none; background: #0f1115; border: 1px solid #2c313c; color: #e9ebef; border-radius: 10px; padding: 8px 11px; font: inherit; font-size: 14px; line-height: 1.45;
+      outline: none; max-height: 110px; transition: border-color .15s, opacity .2s; cursor: text; }
+    .aiPanel .inp textarea:focus { border-color: #4a5160; }
+    .aiPanel .go { all: unset; flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: #ffd84d; color: #1c1f26;
+      transition: filter .12s, transform .15s, opacity .2s, background .2s; }
+    .aiPanel .go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ${WBE}; }
+    .aiPanel .go:hover { filter: brightness(1.08); }
+    .aiPanel .go:hover svg { transform: translateX(2px); }
+    .aiPanel .go:active { transform: scale(.88); }
+    .aiPanel .go:disabled { background: #3a3f4b; color: #8f98a8; pointer-events: none; }
+    .aiPanel .go.stop { background: #2d3340; color: #fff; }
+    .aiPanel .go.stop svg { display: none; }
+    .aiPanel .go.stop::after { content: ""; width: 11px; height: 11px; background: currentColor; border-radius: 2px; }
+    .aiPanel .cap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ${WBE}; }
+    .aiPanel .cap.on { grid-template-rows: 1fr; }
+    .aiPanel .cap > div { overflow: hidden; }
+    .aiPanel .cap .in3 { margin: 10px 12px 0; background: #2c2a1a; border: 1px solid #5a4a00; border-radius: 10px; padding: 9px 12px; font-size: 12px; line-height: 1.55; color: #f3e6b0; display: flex; gap: 10px; align-items: center; }
+    .aiPanel .cap .in3 b { color: #ffd84d; }
+    .aiPanel .cap .ring { flex: none; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#ffd84d var(--p, 0%), #3a3313 0); display: grid; place-items: center; }
+    .aiPanel .cap .ring::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #2c2a1a; }
+    .aiPanel .cap .cd { font-variant-numeric: tabular-nums; color: #ffd84d; font-weight: 700; }
+    .aiPanel.capped .chip, .aiPanel.capped .pill, .aiPanel.nokey .chip, .aiPanel.nokey .pill { opacity: .4; pointer-events: none; }
+    .aiPanel.capped .inp textarea, .aiPanel.nokey .inp textarea { opacity: .5; }
+    .aiPanel .wfoot { border-top: 0; padding: 0 12px 8px; font-size: 11px; }
+    /* v3.18.0 Gemini / Haiku の切り替え */
+    .aiPanel .prov { margin-left: auto; flex: none; display: flex; background: #0f1115; border: 1px solid #2c313c; border-radius: 999px; padding: 2px; gap: 2px; }
+    .aiPanel .prov + .wx { margin-left: 0; }
+    .aiPanel .prov button { all: unset; cursor: pointer; font-size: 11px; font-weight: 700; color: #8f98a8; padding: 2px 9px; border-radius: 999px; transition: background .2s, color .2s, transform .1s; }
+    .aiPanel .prov button:hover { color: #dfe2e7; }
+    .aiPanel .prov button.on { background: #2b3a55; color: #fff; }
+    .aiPanel .prov button:active { transform: scale(.94); }
+    .aiPanel .ab .acts .mdl { font-size: 10px; color: #8f98a8; margin-left: auto; align-self: center; }
+    @media (prefers-reduced-motion: reduce) { .aiBtn .sp4 { animation: none !important; } }`;
+
+  // ---------- シーンの情報（作品名・話数・再生位置・直前の字幕） ----------
+  let aiLogV = null, aiLogFind = 0;
+  const aiLog = []; // 画面に出た英語字幕 { t: 動画の時刻, text }（字幕データの時刻合わせができていないときの予備）
+  setInterval(() => {
+    if (!settings.enabled || document.hidden) return;
+    // 動画は覚えておいて、ページ全体を探すのは 5 秒に 1 回まで
+    if (!(aiLogV && aiLogV.isConnected) && Date.now() - aiLogFind > 5000) { aiLogFind = Date.now(); aiLogV = wbMainVideo(); }
+    const v = aiLogV && aiLogV.isConnected ? aiLogV : null; if (!v || v.paused) return;
+    let text = "";
+    try { text = currentEnglishNodes().map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim(); } catch {}
+    if (!text) return;
+    const last = aiLog[aiLog.length - 1];
+    if (last && last.text === text && Math.abs(v.currentTime - last.t) < 20) return;
+    aiLog.push({ t: v.currentTime, text });
+    if (aiLog.length > 400) aiLog.shift();
+  }, 800);
+  const aiTime = (s) => {
+    s = Math.max(0, Math.floor(s || 0));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+  };
+  const aiMetaC = { url: "", title: "", ep: "" };
+  const AI_EP_RE = /(S(?:eason)?\s*\d+\s*[:：,]?\s*E(?:p(?:isode)?)?\.?\s*\d+[^\n]{0,60}|シーズン\s*\d+[^\n]{0,12}?第?\s*\d+\s*話[^\n]{0,40}|第\s*\d+\s*話[^\n]{0,40})/i;
+  function aiFindEp() {
+    const stack = [document.body || document.documentElement]; let n = 0;
+    while (stack.length && n < 5000) {
+      const el = stack.pop(); n++;
+      if (!el || el === host) continue;
+      if (el.shadowRoot) for (const c of el.shadowRoot.children) stack.push(c);
+      if (el.children.length) { for (const c of el.children) stack.push(c); continue; }
+      const t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (t.length > 3 && t.length < 90) { const m = t.match(AI_EP_RE); if (m) return m[0].trim(); }
+    }
+    return "";
+  }
+  function aiMeta() {
+    if (aiMetaC.url !== location.href) { aiMetaC.url = location.href; aiMetaC.title = ""; aiMetaC.ep = ""; }
+    const q = (sel) => { try { const el = document.querySelector(sel); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; } catch { return ""; } };
+    let title = q(".title-field") || q('[data-testid="title-field"]');
+    let ep = q(".subtitle-field") || q('[data-testid="subtitle-field"]');
+    if (!ep && !aiMetaC.ep) ep = aiFindEp();
+    if (!title) title = pageTitle().replace(/^(Watch|視聴)\s+/i, "").replace(/\s*を視聴$/, "");
+    if (title) aiMetaC.title = title;
+    if (ep) aiMetaC.ep = ep;
+    return { title: aiMetaC.title, ep: aiMetaC.ep };
+  }
+  function aiNowLine() {
+    try { return currentEnglishNodes().map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim(); } catch { return ""; }
+  }
+  function aiScene() {
+    const v = wbMainVideo(), vt = v ? v.currentTime : 0;
+    let pos = vt, lines = [], cueNow = "";
+    try {
+      const r = window.__subdictRecent && window.__subdictRecent(180);
+      if (r && r.lines.length) {
+        pos = r.now; lines = r.lines.map((l) => ({ at: aiTime(l.t), text: l.text }));
+        cueNow = r.lines.filter((l) => l.t <= r.now + 0.3 && l.e >= r.now - 0.5).map((l) => l.text).join(" ");
+      }
+    } catch {}
+    if (!lines.length) lines = aiLog.filter((l) => l.t <= vt + 0.5 && l.t > vt - 180).map((l) => ({ at: aiTime(l.t), text: l.text }));
+    // 長すぎるときは新しい方を残す
+    let total = 0; const keep = [];
+    for (let i = lines.length - 1; i >= 0 && total < 5000; i--) { keep.unshift(lines[i]); total += lines[i].text.length + 8; }
+    const now = cueNow || aiNowLine() || (keep.length ? keep[keep.length - 1].text : "");
+    const m = aiMeta();
+    return { title: m.title, ep: m.ep, service: PLATFORMS[platformOf()], time: aiTime(pos), now, lines: keep, vt };
+  }
+
+  // ---------- 作る ----------
+  function aiEnsure() {
+    if (aiEl || !wbEl) return;
+    const st = document.createElement("style");
+    st.textContent = AI_CSS;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `
+      <button class="wbBtn ico aiBtn" title="いまのシーンについて AI に聞く" aria-label="AIに聞く"><svg viewBox="0 0 24 24"><path fill="#9fd0ff" d="M12 2Q13.5 10.5 21 12Q13.5 13.5 12 22Q10.5 13.5 3 12Q10.5 10.5 12 2Z"/></svg></button>
+      <div class="wbPanel aiPanel" role="dialog" aria-label="AIに聞く">
+        <div class="wph">
+          <div class="wrow"><h2>💬 AIに聞く</h2><div class="prov" title="答える AI を切り替える"><button data-p="gemini">Gemini</button><button data-p="claude">Haiku</button></div><button class="wx" title="閉じる（Esc）">✕</button></div>
+          <div class="ctx"><span class="t"></span><span class="at"></span><button class="sw" data-tip="${AI_TIP_NO}"><i></i><span class="swT">ネタバレなし</span></button></div>
+        </div>
+        <div class="chat"></div>
+        <div class="cap"><div><div class="in3"><i class="ring"></i><div class="capTx"></div></div></div></div>
+        <div class="inp"><textarea rows="1" placeholder="気になったことを聞く（Enter で送る）"></textarea><button class="go" disabled title="送る"><svg viewBox="0 0 16 16"><path d="M3 8h9.5M8.7 3.8 12.9 8l-4.2 4.2"/></svg></button></div>
+        <div class="wtoast"></div>
+        <div class="wfoot">閉じると一時停止のまま戻ります<button class="clr">会話を消す</button></div>
+      </div>
+      <div class="wtip dn"></div>`;
+    shadow.appendChild(st);
+    shadow.appendChild(wrap);
+    const $ = (s) => wrap.querySelector(s);
+    aiEl = {
+      btn: $(".aiBtn"), panel: $(".aiPanel"), t: $(".ctx .t"), at: $(".ctx .at"), sw: $(".sw"), swT: $(".swT"), chat: $(".chat"),
+      cap: $(".cap"), capTx: $(".capTx"), ring: $(".ring"), ta: $("textarea"), go: $(".go"), toast: $(".wtoast"), tip: $(".wtip"), prov: $(".prov")
+    };
+    // ボタンとパネルの中の操作は Disney+ に届けない（クリックで再生されたり、キーで操作されたりしないように）
+    const typing = (e) => { const t = e.composedPath()[0]; return t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement; };
+    for (const el of [aiEl.btn, aiEl.panel]) {
+      for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart"])
+        el.addEventListener(t, (e) => {
+          e.stopPropagation();
+          // 入力欄と答えの文（選んでコピーできるように）のほかは、押してもキーボードの入力先にしない
+          if (t === "mousedown" && !typing(e) && !(e.composedPath()[0].closest && e.composedPath()[0].closest(".ab"))) e.preventDefault();
+        });
+      for (const t of ["keydown", "keyup", "keypress"])
+        el.addEventListener(t, (e) => { if (typing(e) && e.key !== "Escape") e.stopPropagation(); });
+    }
+    aiEl.btn.addEventListener("mouseenter", () => { wbOverBtn = true; });
+    aiEl.btn.addEventListener("mouseleave", () => { wbOverBtn = false; wbIdleArm(); });
+    aiEl.btn.addEventListener("click", aiShow);
+    wrap.querySelector(".wx").addEventListener("click", aiHide);
+    // v3.18.0 答える AI の切り替え（ポップアップの「使う AI」と同じ設定）
+    aiEl.prov.addEventListener("click", async (e) => {
+      const b = e.target.closest && e.target.closest("button[data-p]");
+      if (!b || aiBusy) return;
+      const p = b.dataset.p;
+      aiEl.prov.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      try { await chrome.storage.local.set({ aiProvider: p }); } catch {}
+      await aiRefresh();
+      aiToast(aiStat && !aiStat.hasKey
+        ? (p === "claude" ? "Claude のキーがまだありません。ツールバーのアイコンから入れてください" : "Gemini のキーがまだありません")
+        : (p === "claude" ? "Claude Haiku で答えます" : "Gemini で答えます"));
+    });
+    wrap.querySelector(".clr").addEventListener("click", () => { if (aiBusy) return; aiHist = []; aiStart(); });
+    aiEl.sw.addEventListener("click", () => {
+      aiSpoil = !aiSpoil;
+      aiEl.sw.classList.toggle("off", aiSpoil);
+      aiEl.swT.textContent = aiSpoil ? "ネタバレあり" : "ネタバレなし";
+      aiEl.sw.dataset.tip = aiSpoil ? AI_TIP_YES : AI_TIP_NO;
+      aiTip(null);
+      aiToast(aiSpoil ? "この先のことも答えます" : "ここまでの内容だけで答えます");
+    });
+    aiEl.chat.addEventListener("click", (e) => {
+      const ch = e.target.closest(".chip"); if (ch) { aiAsk(ch.dataset.q); return; }
+      const p = e.target.closest(".pill"); if (p) { aiAsk(aiFixQ(p.dataset.q)); return; }
+      if (e.target.closest(".rf")) { aiSuggest(true); return; }
+      const cp = e.target.closest(".cp");
+      if (cp) {
+        const ab = cp.closest(".ab");
+        const done = () => { cp.textContent = "コピーしました"; cp.classList.add("ok"); setTimeout(() => { cp.textContent = "コピー"; cp.classList.remove("ok"); }, 1500); };
+        try { navigator.clipboard.writeText(ab.dataset.plain || "").then(done, () => aiToast("コピーできませんでした")); } catch { aiToast("コピーできませんでした"); }
+      }
+    });
+    aiEl.go.addEventListener("click", () => { if (aiBusy) aiFinish(aiBusy, true); else aiAsk(aiEl.ta.value); });
+    aiEl.ta.addEventListener("input", aiFit);
+    aiEl.ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!aiBusy) aiAsk(aiEl.ta.value); }
+    });
+    // ヒント（ネタバレの切り替え・ほかの質問）
+    aiEl.panel.addEventListener("mouseover", (e) => {
+      const el = e.composedPath()[0].closest && e.composedPath()[0].closest("[data-tip]");
+      if (el !== aiTipEl) aiTip(el);
+    });
+    aiEl.panel.addEventListener("mouseleave", () => aiTip(null));
+    // 単語帳と同じく、パネルからカーソルを外すと閉じる（0.3秒。戻ってきたら閉じない）
+    // ただし、入力欄に打ちかけの文字があるとき・日本語を変換中のときは閉じない（打った文字が消えないように）
+    // 答えの途中で閉じても、答えは裏で最後まで届く（同じ場面で開き直すと会話が続いている）
+    let aiLeaveT = 0, aiComposing = false;
+    aiEl.ta.addEventListener("compositionstart", () => { aiComposing = true; });
+    aiEl.ta.addEventListener("compositionend", () => { aiComposing = false; });
+    aiEl.panel.addEventListener("mouseenter", () => clearTimeout(aiLeaveT));
+    aiEl.panel.addEventListener("mouseleave", () => {
+      clearTimeout(aiLeaveT);
+      aiLeaveT = setTimeout(() => {
+        if (!aiOpen || aiComposing || aiEl.ta.value.trim()) return;
+        if (aiEl.panel.matches(":hover")) return;
+        aiHide();
+      }, 300);
+    });
+  }
+  let aiTipEl = null, aiTipT = 0;
+  function aiTip(el) {
+    clearTimeout(aiTipT); aiTipEl = el || null;
+    if (!aiEl) return;
+    aiEl.tip.classList.remove("on");
+    if (!el) return;
+    aiTipT = setTimeout(() => {
+      if (aiTipEl !== el || !aiOpen) return;
+      const t = aiEl.tip; t.innerHTML = el.dataset.tip;
+      const r = el.getBoundingClientRect(), w = Math.min(240, t.offsetWidth || 240);
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w));
+      t.style.left = left + "px"; t.style.top = (r.bottom + 9) + "px";
+      t.style.setProperty("--ax", Math.max(8, Math.min(w - 16, r.left + r.width / 2 - left - 4)) + "px");
+      t.classList.add("on");
+    }, 250);
+  }
+  let aiToastT = 0;
+  function aiToast(h) { if (!aiEl) return; aiEl.toast.innerHTML = h; aiEl.toast.classList.add("on"); clearTimeout(aiToastT); aiToastT = setTimeout(() => aiEl.toast.classList.remove("on"), 2200); }
+  // ---------- v3.33.0: 歯車の調整パネル（見本 https://claude.ai/artifact/BNxerA5UomyHwyfgNn7Xdf） ----------
+  const GEAR_CSS = `
+    .sbg { position: fixed; top: 160px; right: 24px; width: 38px; height: 36px; box-sizing: border-box; z-index: 2147483645; border-radius: 10px; background: rgba(28,31,38,.92); border: 1px solid #3a3f4b;
+      box-shadow: 0 8px 28px rgba(0,0,0,.55); overflow: hidden; cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.92); pointer-events: none; user-select: none;
+      font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+      transition: height .34s cubic-bezier(.4,0,.2,1), width .24s cubic-bezier(.4,0,.2,1), border-radius .24s, right .24s cubic-bezier(.4,0,.2,1), border-color .2s, background .2s, opacity .22s .08s, transform .32s cubic-bezier(.22,1,.36,1) .08s, visibility 0s .34s; }
+    .sbg.show { opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+      transition: height .34s cubic-bezier(.4,0,.2,1), width .24s cubic-bezier(.4,0,.2,1), border-radius .24s, right .24s cubic-bezier(.4,0,.2,1), border-color .2s, background .2s, opacity .22s .08s, transform .32s cubic-bezier(.22,1,.36,1) .08s, visibility 0s; }
+    .sbg.show.open { width: 46px; right: 20px; height: 177px; border-radius: 23px; border: 2px solid #ffd600; background: rgba(17,17,17,.94); cursor: default;
+      transition: height .46s cubic-bezier(.34,1.4,.64,1) .1s, width .3s cubic-bezier(.34,1.56,.64,1), border-radius .3s, right .3s cubic-bezier(.34,1.56,.64,1), border-color .2s, background .2s; }
+    .sbg .gear { position: absolute; left: 50%; top: 17px; width: 22px; height: 22px; margin: -11px 0 0 -11px; transition: transform .34s cubic-bezier(.34,1.56,.64,1) .12s, opacity .2s .14s; }
+    .sbg.open .gear { transform: rotate(270deg) scale(.2); opacity: 0; pointer-events: none; transition: transform .32s cubic-bezier(.5,0,.75,0), opacity .14s .18s; }
+    .sbg .col { position: absolute; left: 0; right: 0; top: 0; padding-top: 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .sbg button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 23px; border-radius: 99px; background: #2a2a2a; color: #fff;
+      font-weight: 700; font-size: 13px; line-height: 1; cursor: pointer; touch-action: none; opacity: 0; transform: translateY(-10px) scale(.5); pointer-events: none; transition: opacity .12s, transform .18s; }
+    .sbg.open button { opacity: 1; transform: none; pointer-events: auto;
+      transition: opacity .18s calc(.16s + var(--i) * .04s), transform .36s cubic-bezier(.34,1.56,.64,1) calc(.16s + var(--i) * .04s), background .15s; }
+    .sbg.open.ready button { transition: transform .16s ease-out, background .15s; }
+    .sbg.open button:hover { background: #3b3b3b; transform: scale(1.1); }
+    .sbg.open button:active, .sbg.open button.press { transform: scale(.92); }
+    .sbg button:focus-visible { outline: 2px solid #fff; }
+    .sbg.open button.lang { height: 30px; background: #ffd600; color: #111; }
+    .sbg.open button.lang:hover { background: #ffe14d; }
+    .sbg button.lang b { font-size: 10px; }
+    .sbg button.lang b.one { font-size: 13px; }
+    .sbg button b { display: block; font-weight: 700; }
+    @media (prefers-reduced-motion: reduce) { .sbg, .sbg * { transition: none !important; animation: none !important; } }`;
+  const GEAR_PATH = "M18.92 10.02L21.88 10.44L21.88 13.56L18.92 13.98L18.30 15.49L20.09 17.88L17.88 20.09L15.49 18.30L13.98 18.92L13.56 21.88L10.44 21.88L10.02 18.92L8.51 18.30L6.12 20.09L3.91 17.88L5.70 15.49L5.08 13.98L2.12 13.56L2.12 10.44L5.08 10.02L5.70 8.51L3.91 6.12L6.12 3.91L8.51 5.70L10.02 5.08L10.44 2.12L13.56 2.12L13.98 5.08L15.49 5.70L17.88 3.91L20.09 6.12L18.30 8.51ZM15.2 12a3.2 3.2 0 1 0-6.4 0a3.2 3.2 0 1 0 6.4 0Z";
+  let sbg = null, sbTgt = "both", sbCloseT = 0, sbReadyT = 0, sbStopHold = () => {}, sbResetRaf = 0;
+  const sbStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sbAnim = (el, k, o) => { if (el && !sbStill()) el.animate(k, o); };
+  const sbKeys = () => sbTgt === "both" ? ["subEn", "subJa"] : [sbTgt === "en" ? "subEn" : "subJa"];
+  function sbSave() {
+    const r = (n) => Math.round(n * 10) / 10;
+    try { chrome.storage.sync.set({ subPos: r(Number(settings.subPos) || 0), subEn: r(Number(settings.subEn) || 100), subJa: r(Number(settings.subJa) || 100) }); } catch {}
+  }
+  function sbDraw() {
+    try { if (IS_YT) ytRender(); } catch {}
+    try { sbApply(); if (jaText || jaText2) drawJa(); } catch {}
+  }
+  function sbMove(d) {
+    const max = sbMaxPos(), cur = Math.min(sbWantPos(), max), n = sbClamp(cur + d, 0, max);
+    if (Math.abs(n - cur) < 1e-9) return false; // 端まで来ている
+    settings.subPos = n; sbDraw();
+    return true;
+  }
+  function sbZoom(d) {
+    let changed = false;
+    for (const key of sbKeys()) {
+      const cur = Number(settings[key]) || 100, n = sbClamp(cur + d, 60, 180);
+      if (Math.abs(n - cur) > 1e-9) { settings[key] = n; changed = true; }
+    }
+    if (changed) sbDraw();
+    return changed;
+  }
+  // どちらの大きさを変えるかを切り替えたとき、その字幕を黄色く光らせる
+  function sbSubEls(key) {
+    if (key === "subJa") { const b = shadow.querySelector(".jasub"); return b ? [b.firstElementChild, b.querySelector(".m")] : []; }
+    return [...new Set(sbOnlySubs(currentEnglishNodes()).map((n) => n.parentElement))];
+  }
+  function sbFlash(keys) {
+    for (const key of keys) for (const el of sbSubEls(key))
+      sbAnim(el, [{ color: "#ffd600", textShadow: "0 0 8px #ffd600" }, { color: "#ffd600", textShadow: "0 0 8px #ffd600", offset: 0.55 }, {}], { duration: 650 });
+  }
+  const sbShake = (el) => sbAnim(el, [{ translate: "0" }, { translate: "-4px" }, { translate: "4px" }, { translate: "-3px" }, { translate: "2px" }, { translate: "0" }], { duration: 320 });
+  // 押すと少しだけ、押し続けるとなめらかに変わる
+  function sbHoldable(btn, step, perSec, fn) {
+    const dir = Math.sign(step), min = Math.abs(step);
+    let raf = 0, last = 0, moved = 0, held = false, busy = false;
+    const end = () => { cancelAnimationFrame(raf); raf = 0; held = false; btn.classList.remove("press"); if (busy) { busy = false; sbSave(); } };
+    const loop = (t) => {
+      const dt = Math.max(0, Math.min(t - last, 50)) / 1000; last = t;
+      let d = perSec * dt;
+      if (!held) d = Math.min(d, min - moved);
+      if (d > 0) { if (!fn(dir * d)) { sbShake(btn); end(); return; } moved += d; }
+      if (!held && moved >= min - 1e-6) { end(); return; }
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      sbStopHold(); end(); cancelAnimationFrame(sbResetRaf); btn.classList.add("press");
+      moved = 0; held = true; busy = true; last = performance.now() - 16;
+      sbStopHold = () => { held = false; btn.classList.remove("press"); sbStopHold = () => {}; };
+      loop(performance.now());
+    };
+    btn.addEventListener("pointerdown", (e) => { if (e.button === 0) start(); });
+    for (const t of ["pointerup", "pointerleave", "pointercancel"]) btn.addEventListener(t, () => { if (held) sbStopHold(); });
+    btn.addEventListener("click", (e) => { if (e.detail === 0) { start(); sbStopHold(); } }); // キーボード
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  function sbReset() {
+    sbStopHold(); cancelAnimationFrame(sbResetRaf);
+    const from = { subPos: Math.min(sbWantPos(), sbMaxPos()), subEn: Number(settings.subEn) || 100, subJa: Number(settings.subJa) || 100 };
+    const to = { subPos: 0, subEn: 100, subJa: 100 }, t0 = performance.now(), dur = sbStill() ? 0 : 240;
+    const step = (t) => {
+      const x = dur ? sbClamp((t - t0) / dur, 0, 1) : 1, e = 1 - Math.pow(1 - x, 3);
+      for (const key in to) settings[key] = x < 1 ? from[key] + (to[key] - from[key]) * e : to[key];
+      sbDraw();
+      if (x < 1) sbResetRaf = requestAnimationFrame(step); else sbSave();
+    };
+    step(t0);
+  }
+  // v3.33.1: パネルが開いている間は動画を止め、閉じたら再生に戻す（自分で止めていたときは止めたまま）
+  let sbPausedV = null;
+  function sbResume() {
+    const v = sbPausedV; sbPausedV = null;
+    if (v && v.isConnected && v.paused) v.play().catch(() => {});
+  }
+  document.addEventListener("play", (e) => { if (e.target === sbPausedV) sbPausedV = null; }, true); // 開いたまま自分で再生したら、もう任せる
+  function sbOpen() {
+    clearTimeout(sbCloseT);
+    if (sbg.classList.contains("open")) return;
+    sbg.classList.add("open");
+    const v = wbMainVideo();
+    if (v && !v.paused) { sbPausedV = v; v.pause(); }
+    clearTimeout(sbReadyT); sbReadyT = setTimeout(() => sbg.classList.add("ready"), 600); // 出そろったら、押し心地用の速い動きにする
+  }
+  function sbClose(delay) {
+    clearTimeout(sbCloseT);
+    sbCloseT = setTimeout(() => { if (!sbg) return; clearTimeout(sbReadyT); sbStopHold(); sbg.classList.remove("open", "ready"); sbResume(); }, delay);
+  }
+  function gearEnsure() {
+    ensureUI();
+    if (sbg) return;
+    const st = document.createElement("style");
+    st.textContent = GEAR_CSS;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `
+      <div class="sbg" role="group" aria-label="字幕の調整">
+        <svg class="gear" viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="${GEAR_PATH}"/></svg>
+        <div class="col">
+          <button style="--i:0" data-a="up" aria-label="字幕を上へ"><b>▲</b></button>
+          <button style="--i:1" data-a="dn" aria-label="字幕を下へ"><b>▼</b></button>
+          <button style="--i:2" class="lang" data-a="lang" aria-label="大きさを変える字幕：両方"><b>A/あ</b></button>
+          <button style="--i:3" data-a="pl" aria-label="大きく"><b>＋</b></button>
+          <button style="--i:4" data-a="mi" aria-label="小さく"><b>−</b></button>
+          <button style="--i:5" data-a="rs" aria-label="元に戻す"><b>↺</b></button>
+        </div>
+      </div>`;
+    shadow.appendChild(st);
+    shadow.appendChild(wrap);
+    sbg = wrap.querySelector(".sbg");
+    const $ = (a) => sbg.querySelector(`[data-a="${a}"]`);
+    sbHoldable($("up"), 12, 170, sbMove);
+    sbHoldable($("dn"), -12, 170, sbMove);
+    sbHoldable($("pl"), 5, 45, sbZoom);
+    sbHoldable($("mi"), -5, 45, sbZoom);
+    let flipping = false;
+    $("lang").addEventListener("click", () => {
+      if (flipping) return;
+      const btn = $("lang"), b = btn.firstElementChild;
+      const swap = () => {
+        sbTgt = { both: "en", en: "ja", ja: "both" }[sbTgt];
+        b.textContent = { en: "A", ja: "あ", both: "A/あ" }[sbTgt];
+        b.className = sbTgt === "both" ? "" : "one";
+        btn.setAttribute("aria-label", "大きさを変える字幕：" + { en: "英語", ja: "日本語", both: "両方" }[sbTgt]);
+        sbFlash(sbKeys());
+      };
+      if (sbStill()) { swap(); return; }
+      flipping = true;
+      const half = btn.animate([{ transform: "rotateY(0)" }, { transform: "rotateY(90deg)" }], { duration: 130, easing: "ease-in", fill: "forwards" });
+      half.onfinish = () => { swap(); half.cancel(); btn.animate([{ transform: "rotateY(-90deg)" }, { transform: "rotateY(0)" }], { duration: 180, easing: "ease-out" }); flipping = false; };
+    });
+    $("rs").addEventListener("click", () => {
+      sbAnim($("rs").firstElementChild, [{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 450, easing: "ease-in-out" });
+      sbReset();
+      for (const key of ["subEn", "subJa"]) for (const el of sbSubEls(key)) sbAnim(el, [{}, { textShadow: "0 0 10px #ffd600" }, {}], { duration: 700 });
+    });
+    sbg.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { wbOverBtn = true; sbOpen(); } });
+    sbg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { wbOverBtn = false; wbIdleArm(); sbClose(350); } });
+    sbg.addEventListener("click", () => sbOpen());
+    // パネルの中の操作は Disney+ に届けない
+    for (const t of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "keydown", "keyup", "keypress"])
+      sbg.addEventListener(t, (e) => {
+        if (t.startsWith("key") && e.key !== "Enter" && e.key !== " ") return;
+        e.stopPropagation();
+        if (t === "mousedown") e.preventDefault();
+      });
+    document.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && !e.composedPath().includes(sbg)) sbClose(0); }, true);
+    window.addEventListener("blur", () => sbStopHold());
+  }
+  function gearShow(on) {
+    if (on) { gearEnsure(); sbg.classList.add("show"); return; }
+    if (!sbg || !sbg.classList.contains("show")) return;
+    clearTimeout(sbCloseT); clearTimeout(sbReadyT); sbStopHold();
+    sbg.classList.remove("show", "open", "ready");
+    sbResume();
+  }
+
+  function aiBtnShow(on) {
+    if (on) { aiEnsure(); if (aiEl) aiEl.btn.classList.add("show"); }
+    else if (aiEl) aiEl.btn.classList.remove("show");
+    gearShow(on);
+  }
+  const aiMsg = (m) => new Promise((res) => {
+    try { chrome.runtime.sendMessage(m, (r) => { void chrome.runtime.lastError; res(r || { msg: "拡張機能と通信できませんでした" }); }); }
+    catch { res({ msg: "拡張機能を読み込み直したので、このページを再読み込み（⌘R）してください" }); }
+  });
+
+  // ---------- 開く・閉じる ----------
+  function aiShow() {
+    if (aiOpen) return;
+    wbEnsure(); aiEnsure(); attachHost();
+    if (wbOpen) wbHide();
+    aiOpen = true;
+    const v = wbMainVideo();
+    if (v && !v.paused) { aiPausedV = v; v.pause(); }
+    else if (v && v === sbPausedV) { aiPausedV = v; sbPausedV = null; }
+    aiEl.panel.classList.add("open"); wbEl.btn.classList.remove("show"); aiEl.btn.classList.remove("show");
+    gearShow(false); // v3.33.1: AI の窓に歯車が重ならないように
+    aiCtx = aiScene();
+    aiEl.t.textContent = [aiCtx.title, aiCtx.ep].filter(Boolean).join(" ") || "この作品";
+    aiEl.t.title = aiEl.t.textContent;
+    aiEl.at.textContent = aiCtx.time + " まで";
+    // 同じ作品の近い場面なら会話を続ける。離れていたら、そのシーンの候補から始める
+    const keep = aiLastUrl === location.href && Math.abs(aiCtx.vt - aiLastT) < 30 && aiEl.chat.childElementCount;
+    aiLastUrl = location.href; aiLastT = aiCtx.vt;
+    if (!keep) { if (aiBusy) aiFinish(aiBusy, true); aiHist = []; aiStart(); }
+    aiRefresh();
+    setTimeout(() => { if (aiOpen && !aiEl.ta.disabled) try { aiEl.ta.focus({ preventScroll: true }); } catch {} }, 420);
+  }
+  function aiHide() {
+    if (!aiEl || !aiOpen) return;
+    aiOpen = false; aiTip(null);
+    aiEl.panel.classList.remove("open");
+    try { aiEl.ta.blur(); const a = shadow.activeElement; if (a && a.blur) a.blur(); } catch {}
+    const v = aiPausedV; aiPausedV = null;
+    if (v && v.isConnected && v.paused) v.play().catch(() => {});
+    wbMoveAt = 0;
+    wbCheck();
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && aiOpen && !e.isComposing) aiHide(); }, true);
+
+  // ---------- 状態（キーがあるか・上限） ----------
+  async function aiRefresh() {
+    const s = await aiMsg({ type: "aiStatus" });
+    if (!aiEl || !s || s.error || s.msg) return;
+    aiStat = s;
+    aiEl.panel.classList.toggle("nokey", !s.hasKey);
+    aiEl.prov.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.p === (s.provider || "gemini")));
+    aiCap((s.cap && s.cap[s.model]) || null);
+  }
+  try {
+    chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && (ch.aiCap || ch.aiKey || ch.aiModel || ch.aiKeyClaude || ch.aiProvider) && aiOpen) aiRefresh(); });
+  } catch {}
+  function aiGo() {
+    if (!aiEl) return;
+    aiEl.go.classList.toggle("stop", !!aiBusy);
+    aiEl.go.title = aiBusy ? "止める" : "送る";
+    aiEl.go.disabled = !aiBusy && (!aiEl.ta.value.trim() || aiCapped || !!(aiStat && !aiStat.hasKey));
+    aiEl.ta.disabled = aiCapped || !!(aiStat && !aiStat.hasKey);
+    aiEl.ta.placeholder = aiCapped ? "回復するまで聞けません" : aiStat && !aiStat.hasKey ? "ポップアップでキーを入れると聞けます" : "気になったことを聞く（Enter で送る）";
+  }
+  function aiFit() { const t = aiEl.ta; t.style.height = "auto"; const h = t.scrollHeight + 2; t.style.height = Math.min(110, h) + "px"; t.style.overflowY = h > 110 ? "auto" : "hidden"; aiGo(); }
+  // 上限になったら、回復する時刻まで聞けないようにする（黄色のお知らせと残り時間）
+  function aiCap(cap) {
+    clearInterval(aiCapT);
+    const on = !!(cap && cap.until > Date.now());
+    aiCapped = on;
+    aiEl.panel.classList.toggle("capped", on);
+    aiEl.cap.classList.toggle("on", on);
+    aiGo();
+    if (!on) return;
+    const d = new Date(cap.until), hm = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+    const total = Math.max(1000, cap.until - (cap.at || Date.now()));
+    const n = aiStat ? aiStat.dayCap : "";
+    aiEl.capTx.innerHTML = cap.kind === "minute"
+      ? `続けて聞きすぎたので、少し休みます。<br><b>${hm}</b> にまた聞けます（あと <span class="cd"></span>）。お金はかかりません。`
+      : cap.kind === "local"
+        ? `今日この拡張機能で使える回数（${n}回）を使い切りました。<br><b>${hm}</b> に使えるようになります（あと <span class="cd"></span>）。お金はかかりません。`
+        : `今日の無料で使える回数を使い切りました。<br><b>${hm}</b> に使えるようになります（あと <span class="cd"></span>）。お金はかかりません。`;
+    const cd = aiEl.capTx.querySelector(".cd");
+    const tick = () => {
+      const left = cap.until - Date.now();
+      if (left <= 0) { clearInterval(aiCapT); aiCap(null); aiToast("また AI に聞けるようになりました"); return; }
+      const h = Math.floor(left / 3600e3), m = Math.floor(left % 3600e3 / 60e3), s = Math.floor(left % 60e3 / 1000);
+      cd.textContent = h ? `${h}時間${m}分` : (m ? m + "分" : "") + s + "秒";
+      aiEl.ring.style.setProperty("--p", Math.max(0, Math.min(100, 100 - left / total * 100)) + "%");
+    };
+    tick(); aiCapT = setInterval(tick, 1000);
+  }
+
+  // ---------- このシーンで聞きたそうなこと ----------
+  const aiSkelChips = () => [92, 78, 86, 70].map((w, i) => `<div class="sk" style="animation-delay:${i * .1}s;width:${w}%"></div>`).join("");
+  function aiStart() {
+    aiShown = [];
+    aiEl.chat.innerHTML = `<div class="sg"><div class="lb2">このシーンを読んでいます…</div><div class="chips">${aiSkelChips()}</div></div>`;
+    aiSuggest(false);
+  }
+  function aiSugHtml(r) {
+    let body;
+    if (r.list) body = `<div class="chips">${r.list.map((q, i) => `<button class="chip in" data-q="${esc(q)}" style="animation-delay:${i * 70}ms"><span class="q">Q</span>${esc(q)}</button>`).join("")}</div>`;
+    else if (r.code === "nokey") body = `<div class="note">AI を使うには、ツールバーの<b>SubBleat</b>のアイコンを押して、「💬 AIに聞く」に、使う AI（${aiStat && aiStat.provider === "claude" ? "Claude" : "Gemini"}）のキーを入れてください。</div>`;
+    else if (r.cap) { const d = new Date(r.cap.until); body = `<div class="note">候補は <b>${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}</b> まで出せません。下の質問や、自分で打った質問は聞けます。</div>`; }
+    else body = `<div class="note">候補を出せませんでした（${esc(r.msg || "")}）。下の質問や、自分で打った質問は聞けます。</div>`;
+    return `<div class="lb2">このシーンで聞きたそうなこと<button class="rf" data-tip="別の質問を出す"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg>ほかの質問</button></div>` +
+      body + `<div class="fix">${AI_FIX.map((q) => `<button class="pill" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
+  }
+  let aiSugSeq = 0;
+  async function aiSuggest(again) {
+    const sg = aiEl.chat.querySelector(".sg"); if (!sg) return;
+    const seq = ++aiSugSeq;
+    const key = location.href + "|" + Math.round(aiCtx.vt / 10) + "|" + aiSpoil;
+    let r;
+    if (!again && aiSugKey === key && aiSugList) r = { list: aiSugList };
+    else {
+      if (again) {
+        const rf = sg.querySelector(".rf"); if (rf) { rf.classList.remove("spin"); void rf.offsetWidth; rf.classList.add("spin"); }
+        const ch = sg.querySelector(".chips, .note"); if (ch) ch.outerHTML = `<div class="chips">${aiSkelChips()}</div>`;
+      }
+      r = await aiMsg({ type: "aiSuggest", ctx: aiCtx, spoil: aiSpoil, exclude: aiShown });
+    }
+    if (seq !== aiSugSeq || !sg.isConnected) return;
+    if (r.list) { aiSugKey = key; aiSugList = r.list; for (const q of r.list) if (!aiShown.includes(q)) aiShown.push(q); }
+    if (r.code === "nokey" && aiEl) aiEl.panel.classList.add("nokey");
+    sg.innerHTML = aiSugHtml(r);
+    if (aiHist.length) sg.querySelectorAll(".chip").forEach((x) => { if (aiHist.some((h) => h.role === "user" && h.text === x.dataset.q)) x.classList.add("used"); });
+  }
+  // 決まった質問は、いまの字幕を入れて送る
+  function aiFixQ(k) {
+    const now = (aiCtx && aiCtx.now) || "";
+    if (k === "今のセリフの意味") return now ? `今のセリフ「${now}」はどういう意味？` : "今のセリフはどういう意味？";
+    if (k === "この人は誰？") return now ? `いま話している人は誰？（直前のセリフ：「${now}」）` : "いま話している人は誰？";
+    if (k === "前の作品で何があった？") return "このシーンにつながる、前の作品の出来事を教えて";
+    if (k === "このシーンを簡単に") return "このシーンで何が起きているか簡単に教えて";
+    return k;
+  }
+
+  // ---------- 聞く・答えを少しずつ出す ----------
+  const aiMain = (s) => { const i = s.indexOf("[["); return (i >= 0 ? s.slice(0, i) : s).replace(/\[$/, ""); };
+  const aiHtml = (t) => esc(t)
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/\*\*([\s\S]+?)\*\*/g, "<b>$1</b>")
+    .replace(/^\s*[*\-]\s+/gm, "・")
+    .replace(/\n{3,}/g, "\n\n").replace(/\n/g, "<br>");
+  const aiPlain = (t) => t.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "").replace(/^\s*[*\-]\s+/gm, "・").trim();
+  function aiList(full, tag, n) {
+    const m = full.match(new RegExp("\\[\\[" + tag + "\\]\\]\\s*([^\\n]+)"));
+    return m ? m[1].split(/[|｜]/).map((x) => x.trim().replace(/^[「『]|[」』]$/g, "").replace(/\*\*/g, "")).filter(Boolean).slice(0, n) : [];
+  }
+  const aiNear = () => { const c = aiEl.chat; return c.scrollHeight - c.scrollTop - c.clientHeight < 90; };
+  const aiDown = (soft) => { const c = aiEl.chat; c.scrollTo({ top: c.scrollHeight, behavior: soft ? "auto" : "smooth" }); };
+
+  function aiAsk(q) {
+    q = String(q || "").trim();
+    if (!q || aiBusy || aiCapped || (aiStat && !aiStat.hasKey)) return;
+    aiEl.ta.value = ""; aiFit();
+    const c = aiEl.chat;
+    c.insertAdjacentHTML("beforeend", `<div class="me">${esc(q)}</div>`);
+    c.querySelectorAll(".chip").forEach((x) => { if (x.dataset.q === q) x.classList.add("used"); });
+    const ab = document.createElement("div");
+    ab.className = "ab"; ab.innerHTML = `<span class="dots"><i></i><i></i><i></i></span>`;
+    c.appendChild(ab);
+    aiDown();
+    const st = { ab, q, full: "", shown: 0, done: false, port: null, timer: 0, label: (aiStat && aiStat.label) || "" };
+    aiBusy = st; aiGo();
+    let port;
+    try { port = chrome.runtime.connect({ name: "ai" }); }
+    catch { aiFail(st, "拡張機能を読み込み直したので、このページを再読み込み（⌘R）してください"); return; }
+    st.port = port;
+    port.onMessage.addListener((m) => {
+      if (aiBusy !== st || !m) return;
+      if (m.t === "chunk") { st.full += m.text; aiPump(st); }
+      else if (m.t === "done") { st.done = true; if (m.text && m.text.length > st.full.length) st.full = m.text; aiPump(st); }
+      else if (m.t === "error") {
+        if (m.cap) { aiCap(m.cap); aiFail(st, "回数の上限になりました。上のお知らせの時刻まで待ってください（お金はかかりません）"); }
+        else if (m.code === "nokey") { aiEl.panel.classList.add("nokey"); if (aiStat) aiStat.hasKey = false; aiFail(st, "キーがまだ入っていません。ツールバーのSubBleatのアイコンから、使う AI のキーを入れてください"); }
+        else aiFail(st, m.msg || "うまく聞けませんでした");
+      }
+    });
+    port.onDisconnect.addListener(() => { void chrome.runtime.lastError; if (aiBusy === st && !st.done) aiFail(st, "通信が切れました。もう一度聞いてください"); });
+    port.postMessage({ type: "ask", ctx: aiCtx, history: aiHist.slice(-8), q, spoil: aiSpoil });
+  }
+  // 届いた文を、少しずつ表示する（まとめて届いても、なめらかに流れるように）
+  function aiPump(st) {
+    if (st.timer) return;
+    const tick = () => {
+      st.timer = 0;
+      if (aiBusy !== st) return;
+      const vis = aiMain(st.full), back = vis.length - st.shown;
+      if (back > 0) {
+        const soft = aiNear();
+        st.shown = Math.min(vis.length, st.shown + Math.max(2, Math.ceil(back / 18)));
+        let part = vis.slice(0, st.shown);
+        if ((part.match(/\*\*/g) || []).length % 2) part = part.replace(/\*\*(?![\s\S]*\*\*)/, ""); // 書きかけの太字は記号を出さない
+        st.ab.innerHTML = aiHtml(part.replace(/\*$/, "")) + `<span class="cur"></span>`;
+        if (soft) aiDown(true);
+      }
+      if (st.shown >= vis.length) { if (st.done) aiFinish(st, false); return; }
+      st.timer = setTimeout(tick, 22);
+    };
+    st.timer = setTimeout(tick, 22);
+  }
+  function aiEndCommon(st) {
+    clearTimeout(st.timer); st.timer = 0;
+    if (aiBusy === st) aiBusy = null;
+    try { st.port && st.port.disconnect(); } catch {}
+  }
+  function aiFinish(st, stopped) {
+    aiEndCommon(st);
+    const soft = aiNear();
+    const main = stopped ? aiMain(st.full).slice(0, st.shown) : aiMain(st.full).trim();
+    const src = stopped ? [] : aiList(st.full, "作品", 3), next = stopped ? [] : aiList(st.full, "続けて", 2);
+    st.ab.innerHTML = (main ? aiHtml(main.trim()) : "") +
+      (stopped ? `<div class="stp">（止めました）</div>` : "") +
+      (src.length ? `<div class="src">${src.map((s, i) => `<span style="animation-delay:${i * 80}ms">${esc(s)}</span>`).join("")}</div>` : "") +
+      (main ? `<div class="acts"><button class="cp">コピー</button>${st.label ? `<span class="mdl">${esc(st.label)}</span>` : ""}</div>` : "");
+    st.ab.dataset.plain = aiPlain(main);
+    requestAnimationFrame(() => st.ab.classList.add("done"));
+    if (!stopped && main) { aiHist.push({ role: "user", text: st.q }, { role: "model", text: main }); aiHist = aiHist.slice(-12); }
+    else if (!stopped && !main) st.ab.innerHTML = `<span class="er">答えが空でした。聞き方を変えてもう一度どうぞ</span>`;
+    if (next.length) aiEl.chat.insertAdjacentHTML("beforeend", `<div class="lb2">続けて聞くなら</div><div class="chips">${next.map((q, i) => `<button class="chip in" data-q="${esc(q)}" style="animation-delay:${i * 70}ms"><span class="q">Q</span>${esc(q)}</button>`).join("")}</div>`);
+    aiGo();
+    if (soft || !stopped) aiDown();
+  }
+  function aiFail(st, msg) {
+    aiEndCommon(st);
+    const part = aiMain(st.full).slice(0, st.shown).trim();
+    st.ab.innerHTML = (part ? aiHtml(part) + "<br>" : "") + `<span class="er">${esc(msg)}</span>`;
+    st.ab.classList.add("done");
+    aiGo(); aiDown();
+  }
 
   // テスト用：ページから音声データを渡せるようにする
   window.addEventListener("message", (e) => {

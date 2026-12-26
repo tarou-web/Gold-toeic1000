@@ -1,21 +1,27 @@
 {
   "manifest_version": 3,
-  "name": "字幕ホバー辞書 (Disney+)",
-  "version": "3.11.0",
-  "description": "Disney+の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
+  "name": "SubBleat",
+  "version": "3.33.2",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "description": "Disney+・YouTube の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
   "permissions": [
     "storage",
     "tabCapture",
-    "offscreen"
+    "offscreen",
+    "clipboardRead",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://api.dictionaryapi.dev/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.anthropic.com/*",
     "https://translate.googleapis.com/*",
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
     "https://*.hf.co/*",
     "https://www.disneyplus.com/*",
     "https://*.disneyplus.com/*",
+    "https://www.youtube.com/*",
     "https://identitytoolkit.googleapis.com/*",
     "https://securetoken.googleapis.com/*",
     "https://phrase1000-default-rtdb.asia-southeast1.firebasedatabase.app/*"
@@ -27,7 +33,8 @@
     {
       "matches": [
         "https://www.disneyplus.com/*",
-        "https://*.disneyplus.com/*"
+        "https://*.disneyplus.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "hook.js"
@@ -39,7 +46,8 @@
     {
       "matches": [
         "https://www.disneyplus.com/*",
-        "https://*.disneyplus.com/*"
+        "https://*.disneyplus.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "nav.js"
@@ -50,10 +58,12 @@
     {
       "matches": [
         "https://www.disneyplus.com/*",
-        "https://*.disneyplus.com/*"
+        "https://*.disneyplus.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": [
         "lookup.js",
+        "timing-model.js",
         "content.js"
       ],
       "all_frames": true,
@@ -61,7 +71,8 @@
     }
   ],
   "action": {
-    "default_title": "字幕ホバー辞書",
+    "default_title": "SubBleat",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
     "default_popup": "popup.html"
   },
   "content_security_policy": {
@@ -89,7 +100,8 @@
       ],
       "matches": [
         "https://www.disneyplus.com/*",
-        "https://*.disneyplus.com/*"
+        "https://*.disneyplus.com/*",
+        "https://www.youtube.com/*"
       ]
     }
   ]

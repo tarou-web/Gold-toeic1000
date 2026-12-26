@@ -24,6 +24,7 @@
           state: v ? { t: v.currentTime, paused: v.paused, rs: v.readyState, ns: v.networkState, seeking: v.seeking,
             buffered: [...Array(v.buffered.length)].map((_, i) => [v.buffered.start(i).toFixed(1), v.buffered.end(i).toFixed(1)]) } : null,
           jaCues: jaCues.length, jaDiag: window.__subdictJaDiag && window.__subdictJaDiag(),
+          jaMiss: jaMiss.slice(-30),
           jaSample: jaCues.slice(0, 2).concat(jaCues.slice(-2)), enSample: cues.slice(0, 2).concat(cues.slice(-2)),
           ext: (() => { try { return window.__subdictDiag && window.__subdictDiag(); } catch (e) { return String(e); } })(),
           log: LOG.slice(-150)
@@ -58,6 +59,16 @@
     try { log("reset subtitles for a new title (gen " + curGen + ")"); } catch {}
   }
   const cueKeys = new Set();
+  // v3.21.1: 日本語字幕が出なかった字幕の記録（診断ログ用。最近30件。表示の動きには使わない）
+  const jaMiss = [];
+  let lastCueLog = 0, cueLogGen = -1;
+  function logCues(lang) {
+    const now = Date.now();
+    if (cueLogGen !== curGen) { cueLogGen = curGen; lastCueLog = 0; }
+    if (now - lastCueLog < 2000) return;
+    lastCueLog = now;
+    try { log(`cues en ${cues.length} / ja ${jaCues.length}（${lang} が届いた）`); } catch {}
+  }
   let offset = 0; // 字幕データの時刻 → 動画の再生位置 のずれ
   const deltas = [];
   // Disney+ はシーク（←/→、10秒移動など）のあと、動画の再生位置の数え方が変わることがある。
@@ -70,6 +81,7 @@
     const d = e.data;
     if (e.source !== window || !d) return;
     if (d.__subdict === "reset") { resetCues(d.gen); return; }
+    if (d.__subdict === "log" && typeof d.m === "string") { log(d.m.slice(0, 200)); return; }
     if (d.__subdict !== "cues" || !Array.isArray(d.cues)) return;
     if (typeof d.gen === "number" && d.gen < curGen) return; // 前の作品のデータは使わない
     if (d.lang === "ja") {
@@ -81,7 +93,7 @@
         jaCues.push({ start: s, end: en, text: t });
         addedJa = true;
       }
-      if (addedJa) jaCues.sort((a, b) => a.start - b.start);
+      if (addedJa) { jaCues.sort((a, b) => a.start - b.start); logCues("ja"); }
       return;
     }
     let added = false;
@@ -89,10 +101,10 @@
       const key = s.toFixed(2) + "|" + t;
       if (cueKeys.has(key)) continue;
       cueKeys.add(key);
-      cues.push(words ? { start: s, end: en, norm: norm(t), words } : { start: s, end: en, norm: norm(t) });
+      cues.push(words ? { start: s, end: en, norm: norm(t), text: t, words } : { start: s, end: en, norm: norm(t), text: t });
       added = true;
     }
-    if (added) cues.sort((a, b) => a.start - b.start);
+    if (added) { cues.sort((a, b) => a.start - b.start); logCues("en"); }
     // YouTube は字幕データの時刻がそのまま動画の時刻
     if (IS_YT && added && !deltas.length) { deltas.push(0); offset = 0; }
   });
@@ -419,6 +431,12 @@
   function onPress(e) {
     if (e.button !== undefined && e.button !== 0) return;
     const isDown = e.type === "pointerdown" || e.type === "mousedown";
+    // 字幕をなぞって離したあとの click / dblclick も Disney+ に渡さない（content.js が離したときに時刻を入れる）
+    if (!isDown && Date.now() < (window.__subdictSwallowUntil || 0)) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      return;
+    }
     if (Date.now() < pressSwallowUntil) {
       // 保存した押下に続く mousedown / click / dblclick は Disney+ に渡さない
       e.stopImmediatePropagation();
@@ -467,7 +485,103 @@
     for (const c of cues) if (c !== best && c.norm && c.norm.length >= 4 && joined.includes(c.norm) && c.start < b + 0.5 && c.end > a - 0.5) { a = Math.min(a, c.start); b = Math.max(b, c.end); }
     return { start: a + off, end: b + off };
   };
+  // v3.12.0: 「AIに聞く」用。直前 sec 秒の字幕（元の文）と、字幕データ上の今の時刻（＝作品の再生位置）
+  window.__subdictRecent = (sec) => {
+    const v = getVideo();
+    if (!v || !cues.length) return null;
+    const off = textOffs.length ? median(textOffs) : deltas.length ? offset : null;
+    if (off == null) return null;
+    const now = v.currentTime - off;
+    const lines = [];
+    for (const c of cues) {
+      if (c.start > now + 0.3 || c.end < now - sec) continue;
+      const text = String(c.text || c.norm || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      if (text && (!lines.length || lines[lines.length - 1].text !== text)) lines.push({ t: c.start, e: c.end, text });
+    }
+    return { now, lines };
+  };
+  // v3.23.2: その文字が「いま出ている（はずの）字幕」の一部かどうか。
+  // true=字幕 / false=字幕ではない（設定画面などの英語）/ null=字幕データや時刻合わせがまだで決められない
+  window.__subdictIsCueText = (text) => {
+    const t = norm(String(text || ""));
+    if (!t || !cues.length) return null;
+    const v = getVideo();
+    const off = textOffs.length ? median(textOffs) : deltas.length ? offset : null;
+    const now = v && off != null ? v.currentTime - off : null;
+    if (now == null && t.length < 8) return null; // 短い文字（斜体の1語など）は時刻合わせができるまで決めない
+    const tt = " " + t + " ";
+    for (const c of cues) {
+      if (!c.norm) continue;
+      if (now != null && (c.start > now + 6 || c.end < now - 6)) continue; // いまの前後の字幕だけ
+      if (c.norm === t || (" " + c.norm + " ").includes(tt) || (c.norm.length >= 4 && t.includes(c.norm))) return true;
+    }
+    return false;
+  };
+  // v3.28.0: YouTube の自動字幕（単語ごとの時刻つき）。YouTube の流れる字幕の代わりに、拡張機能が出すための「いまのまとまり」。
+  // v3.28.2: 自動字幕の1行は短い（文の途中で切れる）ので、続く行をつなげて最大 YT_BLOCK_CHARS 文字（約2行）のまとまりにする。
+  // 話の切れ目（YT_BLOCK_GAP 秒以上の間）と文の終わり（. ? !。30文字以上たまっていたら）で区切る
+  const YT_BLOCK_CHARS = 80, YT_BLOCK_GAP = 1.5;
+  const isNoise = (w) => /^\[[^\]]*\]$/.test(w); // [Music] など
+  let ytBlocks = [], ytBlocksN = -1;
+  function ytBuild() {
+    const n = cues.length;
+    if (n === ytBlocksN) return ytBlocks;
+    ytBlocksN = n;
+    const ev = cues.filter((c) => c.words && c.words.length).sort((x, y) => x.words[0][0] - y.words[0][0]);
+    const B = [];
+    let cur = null;
+    for (const c of ev) {
+      const add = c.words.filter(([, w]) => !isNoise(w)).reduce((t, [, w]) => t + w.length + 1, 0);
+      const lastW = cur && cur.words.length ? cur.words[cur.words.length - 1] : null;
+      const gap = lastW ? c.words[0][0] - lastW[0] : 0;
+      const sentEnd = lastW && /[.?!]["'”’)]*$/.test(lastW[1]) && cur.chars >= 30;
+      if (!cur || (cur.chars && cur.chars + add > YT_BLOCK_CHARS) || gap > YT_BLOCK_GAP || sentEnd) { cur = { words: [], chars: 0, starts: [], end: 0 }; B.push(cur); }
+      cur.words.push(...c.words); cur.chars += add; cur.starts.push(c.start); cur.end = Math.max(cur.end, c.end);
+    }
+    for (const k of B) k.text = k.words.filter(([, w]) => !isNoise(w)).map(([, w]) => w).join(" ");
+    ytBlocks = B.filter((k) => k.text);
+    return ytBlocks;
+  }
+  window.__subdictYtHasWords = () => cues.some((c) => c.words && c.words.length);
+  window.__subdictYtLine = (t) => {
+    const B = ytBuild();
+    let i = -1;
+    for (let k = 0; k < B.length; k++) { if (B[k].words[0][0] - 0.15 <= t) i = k; else break; }
+    if (i < 0) return null;
+    const best = B[i];
+    const last = best.words[best.words.length - 1][0];
+    if (t > Math.max(last + 1.2, Math.min(best.end, last + 2.5))) return null; // 話し終えてしばらくたった
+    return { start: best.words[0][0], cueStart: best.starts[0], end: best.end, text: best.text, words: best.words, starts: best.starts,
+      next: B[i + 1] ? B[i + 1].text : "", next2: B[i + 2] ? B[i + 2].text : "" };
+  };
+  // v3.28.1: いまのまとまりの日本語（YouTube の翻訳。行ごとに同じ時刻のものをつなげる）。v3.28.2 からは機械翻訳が取れなかったときの予備
+  window.__subdictYtJa = (t) => {
+    const line = window.__subdictYtLine(t);
+    if (!line) return null;
+    const out = [];
+    for (const st of line.starts) {
+      let best = null, bd = 0.3;
+      for (const c of jaCues) { const d = Math.abs(c.start - st); if (d < bd) { bd = d; best = c; } }
+      if (best && !out.includes(best.text)) out.push(best.text);
+    }
+    return { text: out.join(" "), noisy: line.words.some(([, w]) => isNoise(w)) };
+  };
+  let jaMissLast = "";
   window.__subdictJaNow = (englishNorms) => {
+    const r = jaNow(englishNorms);
+    try {
+      const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";
+      if (joined && joined !== jaMissLast && !(r && r.text)) {
+        jaMissLast = joined;
+        const v = getVideo();
+        jaMiss.push({ at: new Date().toLocaleTimeString(), t: v ? +v.currentTime.toFixed(1) : null, text: joined.slice(0, 50), ...jaDiag,
+          jaCues: jaCues.length, cues: cues.length, offs: textOffs.length, deltas: deltas.length });
+        if (jaMiss.length > 30) jaMiss.shift();
+      } else if (r && r.text) jaMissLast = "";
+    } catch {}
+    return r;
+  };
+  function jaNow(englishNorms) {
     if (!jaCues.length) { jaDiag = { why: "no ja cues" }; return { ready: false }; }
     const v = getVideo();
     const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";

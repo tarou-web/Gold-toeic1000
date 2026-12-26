@@ -11,7 +11,7 @@
 <style id="quickHide">html,body{display:none}</style>
 </head>
 <body>
-  <h1>字幕ホバー辞書</h1>
+  <h1>SubBleat</h1>
   <button id="openBook" style="width:100%;margin:2px 0 8px;padding:8px;border:0;border-radius:8px;background:#5a4a00;color:#ffd84d;font-size:14px;font-weight:600;cursor:pointer">📒 単語帳を開く <span id="bookCount"></span></button>
   <div id="mm" style="margin:0 0 10px;padding:8px;border:1px solid #3a3f4b;border-radius:8px">
     <div style="font-weight:600">🐐 Meemory と連携</div>
@@ -30,6 +30,38 @@
     </div>
     <small id="mmMsg" style="margin-top:4px"></small>
   </div>
+  <div id="ai" style="margin:0 0 10px;padding:8px;border:1px solid #3a3f4b;border-radius:8px">
+    <div style="font-weight:600">💬 AIに聞く</div>
+    <label style="margin:6px 0 0;align-items:center"><span style="flex:none;white-space:nowrap">使う AI</span>
+      <select id="aiProv" style="flex:1;min-width:0;padding:3px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+        <option value="gemini">Gemini（無料）</option>
+        <option value="claude">Claude Haiku（前払い）</option>
+      </select></label>
+    <div id="aiOut">
+      <small id="aiHow">Google AI Studio のプロジェクト「Meemory Subtitle AI」のキー「Subtitle Dict」を入れてください。キーはこのパソコンの拡張機能の中だけに保存します。</small>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <input id="aiKey" type="password" placeholder="API キー" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #3a3f4b;background:#262a33;color:#eee">
+        <button id="aiPaste" style="flex:none;padding:0 10px;border:0;border-radius:6px;background:#3a3f4b;color:#eee;cursor:pointer">📋 貼り付け</button>
+      </div>
+      <button id="aiSave" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#9fd0ff;color:#1a1a1a;font-weight:700;cursor:pointer">確かめて保存する</button>
+    </div>
+    <div id="aiIn" hidden>
+      <small id="aiWho"></small>
+      <button id="aiOff" style="width:100%;margin-top:4px;padding:4px;border:0;border-radius:8px;background:none;color:#9aa4b5;font-size:12px;cursor:pointer">キーを消す</button>
+    </div>
+    <label id="aiModelRow" style="margin:6px 0 0;align-items:center"><span style="flex:none;white-space:nowrap">答えのモデル</span>
+      <select id="aiModel" style="flex:1;min-width:0;padding:3px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+        <option value="gemini-3.6-flash">3.6 Flash（ふつう）</option>
+        <option value="gemini-3.8-flash">3.8 Flash（かしこい）</option>
+        <option value="gemini-3.5-flash-lite">3.5 Flash-Lite（速い）</option>
+      </select></label>
+    <label style="margin:4px 0 0;align-items:center"><span style="flex:none;white-space:nowrap">1日の上限</span>
+      <select id="aiDayCap" style="flex:1;min-width:0;padding:3px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+        <option value="30">30回</option><option value="60">60回</option><option value="100">100回</option><option value="200">200回</option>
+      </select></label>
+    <small id="aiUse"></small>
+    <small id="aiMsg" style="margin-top:2px"></small>
+  </div>
   <label><input type="checkbox" id="enabled"> <span>有効にする</span></label>
   <label><input type="checkbox" id="pauseOnHover"> <span>字幕にマウスを乗せている間は動画を一時停止<small>字幕から離れるとすぐ再生を再開します</small></span></label>
   <label><input type="checkbox" id="arrowNav"> <span>← → キーで前／次の字幕へ移動<small>オフにするとDisney+本来の10秒移動に戻ります</small></span></label>
@@ -46,7 +78,24 @@
     </select>
     <label style="margin:6px 0 0"><input type="checkbox" id="syncModel"> <span>高精度モード（音声認識モデル）<small>早口でも単語に合わせます。初回だけ約95MBをダウンロードします</small></span></label>
     <label style="margin:6px 0 0"><input type="checkbox" id="syncGpu"> <span>GPU で動かす（試験）<small>熱を減らすため、モデルを GPU で動かします。初回だけ約190MBをダウンロードします。使えないときは自動で CPU に戻ります。変えたあとは、音声を使い直してください</small></span></label>
-    <small id="modelMsg"></small>
+    <label style="margin:6px 0 0;align-items:center"><span style="flex:none;white-space:nowrap">白くするタイミング</span>
+      <select id="syncML" style="flex:1;min-width:0;padding:3px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+        <option value="early">早め（先に出ることが増える）</option>
+        <option value="normal">ふつう（おすすめ）</option>
+        <option value="careful">慎重（先に出にくいが遅め）</option>
+        <option value="off">判定器を使わない（v3.15 まで）</option>
+      </select></label>
+    <label style="margin:6px 0 0;align-items:center"><span style="flex:none;white-space:nowrap">時刻合わせのモデル</span>
+      <select id="alignModel" style="flex:1;min-width:0;padding:3px;background:#262a33;color:#eee;border:1px solid #3a3f4b;border-radius:6px">
+        <option value="base">ふつう（wav2vec2）</option>
+        <option value="large">大きい（HuBERT Large）</option>
+      </select></label>
+    <small id="modelMsg" style="margin-top:4px"></small>
+    <small>「大きい」は GPU のときだけ使えます。初回だけ約632MBをダウンロードします。変えたあとは、音声を使い直してください</small>
+    <label style="margin:6px 0 0"><input type="checkbox" id="syncDenoise"> <span>声を抜き出す（試験）<small>音楽や効果音を小さくしてから、時刻合わせのモデルに聞かせます（DeepFilterNet3）。拡張機能の中に入っているので、ダウンロードはありません。変えたあとは、音声を使い直してください</small></span></label>
+    <label style="margin:6px 0 0"><input type="checkbox" id="syncEval"> <span>ずれを自動で測る<small>字幕が消えるたびに、大きいモデルで聞き直して、白くした時刻とのずれを記録します（Z キーは要りません）。GPU を少し多く使います</small></span></label>
+    <div id="evalBox" style="margin-top:6px;font-size:12px;line-height:1.55;color:#c9ced6"></div>
+    <button id="evalClear" style="margin-top:4px;padding:3px 8px;border:0;border-radius:6px;background:#3a3f4b;color:#ddd;font-size:11px;cursor:pointer">ずれの記録を消す</button>
     <button id="audioBtn" style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#1f4d6b;color:#cfeaff;font-size:13px;cursor:pointer">このタブの音声を使う</button>
     <small style="display:block;margin-top:4px">ショートカット：Mac は ⌥Option+⇧Shift+S、Windows は Alt+Shift+S（変更は chrome://extensions/shortcuts）</small>
     <small id="audioMsg">音声を使うと、実際に声が出たタイミングで単語が進みます。使わない場合はおおよその速さで進みます。タブを開き直したら、もう一度押してください。</small>
@@ -57,6 +106,8 @@
   <div id="logMsg" style="font-size:12px;color:#9aa4b5;margin-top:4px"></div>
   <button id="copyReplay" style="width:100%;margin-top:6px;padding:6px;border:1px solid #3a3f4b;border-radius:8px;background:#262a33;color:#ccc;font-size:12px;cursor:pointer">🎞 再現用の記録をコピー（白くなるタイミングの確認用）</button>
   <div id="replayMsg" style="font-size:12px;color:#9aa4b5;margin-top:4px"></div>
+  <button id="saveTrain" style="width:100%;margin-top:6px;padding:6px;border:1px solid #3a3f4b;border-radius:8px;background:#262a33;color:#ccc;font-size:12px;cursor:pointer">📦 学習用の記録をファイルに保存 <span id="trainCount"></span></button>
+  <div style="display:flex;gap:6px;margin-top:4px"><small id="trainMsg" style="flex:1;color:#9aa4b5">音声を使って見ると、自動でたまります（ページを開き直しても消えません）</small><button id="clearTrain" style="flex:none;padding:2px 8px;border:0;border-radius:6px;background:#3a3f4b;color:#ddd;font-size:11px;cursor:pointer">消す</button></div>
   <script src="popup.js"></script>
 </body>
 </html>

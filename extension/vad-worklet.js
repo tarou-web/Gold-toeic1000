@@ -84,6 +84,8 @@ class Center extends AudioWorkletProcessor {
     for (let i = 0; i < N / 2; i++) { this.cs[i] = Math.cos((2 * Math.PI * i) / N); this.sn[i] = -Math.sin((2 * Math.PI * i) / N); }
     // 送る用
     this.pcm = new Float32Array(1600); this.plen = 0; // 0.1秒ごと
+    // v3.22.0: TEN VAD 用に、同じ音を 20ミリ秒ごとにも送る（0.1秒ずつだと届くのが平均 0.05秒以上遅れて、手がかりとして効かなかった）
+    this.ten = new Float32Array(320); this.tlen = 0;
     // 声の帯域（250〜3500Hz）の大きさ：16kHz のフィルタ
     this.hp = Center.biquad("hp", 250); this.lp = Center.biquad("lp", 3500);
     this.hs = [0, 0, 0, 0]; this.ls = [0, 0, 0, 0];
@@ -134,15 +136,17 @@ class Center extends AudioWorkletProcessor {
     this.fft(r1, i1, true);
     for (let i = 0; i < N; i++) this.ola[i] += (r1[i] / N) * w[i];
     // 前半 H 個はもう足し終わった → 出力
-    for (let i = 0; i < H; i++) this.out(this.ola[i]);
+    for (let i = 0; i < H; i++) this.out(this.ola[i], (H - 1 - i) / 16000);
     this.ola.copyWithin(0, H); this.ola.fill(0, N - H);
     this.inL.copyWithin(0, H); this.inR.copyWithin(0, H);
   }
-  out(x) {
+  out(x, back = 0) { // back: このサンプルが、まとめて出す H 個の最後より何秒前か（v3.22.0。TEN VAD の時刻を正確にするため）
     // 出力した音は、入力より (N - H) サンプル遅れている
     const t = this.lastInTime - (this.N - this.H) / 16000;
     this.pcm[this.plen++] = x;
     if (this.plen === this.pcm.length) { this.port.postMessage({ pcm: this.pcm.slice(), endTime: t }); this.plen = 0; }
+    this.ten[this.tlen++] = x;
+    if (this.tlen === this.ten.length) { this.port.postMessage({ ten: this.ten.slice(), endTime: t - back }); this.tlen = 0; }
     const y = Center.run(this.lp, this.ls, Center.run(this.hp, this.hs, x));
     this.vsum += y * y;
     if (++this.vn >= 160) {

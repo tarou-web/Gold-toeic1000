@@ -1,4 +1,4 @@
-importScripts("lookup.js", "meemory.js");
+importScripts("lookup.js", "meemory.js", "ai.js");
 
 async function ensureOffscreen() {
   try {
@@ -18,6 +18,13 @@ async function ensureOffscreen() {
 // v3.3.0: 音声認識モデルを GPU（WebGPU）で動かすか（popup の設定。初期値は「使う」。使えなければ offscreen.js が自動で CPU に戻る）
 async function gpuFlag() {
   try { const { syncGpu = true } = await chrome.storage.sync.get({ syncGpu: true }); return syncGpu !== false; } catch { return true; }
+}
+
+// v3.13.0: 単語に合わせるモデル（base / large）と、ずれを自動で測るか（popup の設定）
+// v3.20.0: 声の抜き出し（syncDenoise）も一緒に渡す
+async function alignFlags() {
+  try { const { alignModel = "base", syncEval = true, syncDenoise = false } = await chrome.storage.sync.get({ alignModel: "base", syncEval: true, syncDenoise: false }); return { alignModel, evalOn: syncEval !== false, denoise: syncDenoise === true }; }
+  catch { return { alignModel: "base", evalOn: true, denoise: false }; }
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -73,7 +80,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "startAudio") {
     (async () => {
       await ensureOffscreen();
-      const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId: msg.streamId, tabId: msg.tabId, useModel: msg.useModel, useGpu: await gpuFlag() });
+      const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId: msg.streamId, tabId: msg.tabId, useModel: msg.useModel, useGpu: await gpuFlag(), ...(await alignFlags()) });
       if (r && r.error) throw new Error(r.error);
       await chrome.storage.session.set({ audioTab: msg.tabId });
       if (msg.notifyTab) chrome.tabs.sendMessage(msg.tabId, { type: "audioStarted" }).catch(() => {});
@@ -94,7 +101,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg && msg.type === "modelStatus") chrome.storage.session.set({ modelStatus: msg.status });
-  if (msg && (msg.type === "vad" || msg.type === "vadp" || msg.type === "audioEnded" || msg.type === "align" || msg.type === "modelStatus") && msg.tabId >= 0) {
+  if (msg && (msg.type === "vad" || msg.type === "vadp" || msg.type === "tvadp" || msg.type === "audioEnded" || msg.type === "align" || msg.type === "alignRef" || msg.type === "modelStatus") && msg.tabId >= 0) {
     if (msg.type === "audioEnded") chrome.storage.session.remove("audioTab");
     chrome.tabs.sendMessage(msg.tabId, msg).catch(() => {});
   }
@@ -115,7 +122,7 @@ async function startAudioFor(tabId, useModel) {
     // （ショートカットのとき、ポップアップの道と、この予備の道が両方動くことがある。最初の字幕のあと音が届かなくなった）。止めずにそのまま失敗を返す
     throw new Error("[ID] " + (e && e.message || e));
   }
-  const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId, tabId, useModel, useGpu: await gpuFlag() });
+  const r = await chrome.runtime.sendMessage({ target: "offscreen", type: "start", streamId, tabId, useModel, useGpu: await gpuFlag(), ...(await alignFlags()) });
   if (r && r.error) throw new Error("[取り込み] " + r.error);
   await chrome.storage.session.set({ audioTab: tabId });
 }
@@ -146,12 +153,20 @@ chrome.runtime.onMessage.addListener((msg, _s, send) => {
   if (msg && msg.type === "consumeQuick") { const q = Date.now() - quickAt < 3000; quickAt = 0; send({ quick: q }); }
 });
 
+// 画面の中の案内に出すための、いま設定されているショートカットキー
+chrome.runtime.onMessage.addListener((msg, _s, send) => {
+  if (msg && msg.type === "getShortcut") {
+    chrome.commands.getAll().then((list) => send({ key: (list.find((c) => c.name === "start-audio") || {}).shortcut || "" }), () => send({ key: "" }));
+    return true;
+  }
+});
+
 // ---- 画面の中のボタンから（画面共有のしくみで）音声を使うとき ----
 chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (msg && msg.type === "externalAudioStart" && sender.tab) {
     (async () => {
       await ensureOffscreen();
-      await chrome.runtime.sendMessage({ target: "offscreen", type: "startExternal", tabId: sender.tab.id, useModel: msg.useModel, useGpu: await gpuFlag() });
+      await chrome.runtime.sendMessage({ target: "offscreen", type: "startExternal", tabId: sender.tab.id, useModel: msg.useModel, useGpu: await gpuFlag(), ...(await alignFlags()) });
       await chrome.storage.session.set({ audioTab: sender.tab.id });
       return { ok: true };
     })().then(send, (e) => send({ error: String(e && e.message || e) }));
@@ -162,4 +177,28 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
 // v3.10.0: 動画の画面の単語帳から「大きい画面で開く」を押したとき
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "openWordbook") chrome.tabs.create({ url: chrome.runtime.getURL("wordbook.html") });
+});
+
+// v3.12.0: 「AIに聞く」（中身は ai.js の SubdictAI。キーは storage.local の aiKey。ページには渡さない）
+chrome.runtime.onMessage.addListener((msg, _s, send) => {
+  if (!msg) return;
+  if (msg.type === "aiStatus") { SubdictAI.status().then(send, (e) => send({ error: String(e) })); return true; }
+  if (msg.type === "aiSuggest") { SubdictAI.suggest(msg).then(send, (e) => send({ msg: String(e && e.message || e) })); return true; }
+  if (msg.type === "aiCheckKey") { SubdictAI.checkKey(msg.key, msg.model, msg.provider).then(() => send({ ok: true }), (e) => send({ error: String(e && e.message || e) })); return true; }
+});
+// 答えは少しずつ返すので、ポート（chrome.runtime.connect）でやりとりする。ページ側が切ったら（止めるボタン）通信も止める
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "ai") return;
+  const ac = new AbortController();
+  let gone = false;
+  port.onDisconnect.addListener(() => { gone = true; ac.abort(); });
+  const post = (m) => { if (!gone) try { port.postMessage(m); } catch {} };
+  port.onMessage.addListener((msg) => {
+    if (!msg || msg.type !== "ask") return;
+    SubdictAI.ask(msg, ac.signal, {
+      onText: (t) => post({ t: "chunk", text: t }),
+      onDone: (all) => post({ t: "done", text: all }),
+      onError: (e) => post({ t: "error", ...e })
+    }).catch((e) => post({ t: "error", msg: String(e && e.message || e) }));
+  });
 });
