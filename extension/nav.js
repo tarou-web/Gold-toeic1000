@@ -220,7 +220,7 @@
   }
 
   function watch() {
-    if (IS_YT) return; // YouTube は時刻合わせ不要（ページ全体を調べると重いので何もしない）
+    if (IS_YT || IS_NF) return; // YouTube と Netflix は時刻合わせ不要（ページ全体を調べると重いので何もしない）
     if (!enabled || document.hidden) return;
     const v = getVideo();
     if (!v || v.paused) return;
@@ -480,7 +480,7 @@
     const v = getVideo();
     const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";
     if (!v || !joined || !cues.length) return null;
-    const off = textOffs.length ? median(textOffs) : deltas.length ? offset : null;
+    const off = IS_NF ? 0 : textOffs.length ? median(textOffs) : deltas.length ? offset : null;
     if (off == null) return null;
     const est = v.currentTime - off;
     let best = null, bd = Infinity;
@@ -500,7 +500,7 @@
   window.__subdictRecent = (sec) => {
     const v = getVideo();
     if (!v || !cues.length) return null;
-    const off = textOffs.length ? median(textOffs) : deltas.length ? offset : null;
+    const off = IS_NF ? 0 : textOffs.length ? median(textOffs) : deltas.length ? offset : null;
     if (off == null) return null;
     const now = v.currentTime - off;
     const lines = [];
@@ -598,7 +598,7 @@
     const joined = englishNorms && englishNorms.length ? englishNorms.join(" ") : "";
     if (!joined || !cues.length || !v) { jaDiag = { how: "none" }; return { ready: true, text: "" }; }
     // 字幕データ上の「いまの時刻」の見積もり（確実な一致から学んだずれを優先）
-    const est = textOffs.length >= 1 ? v.currentTime - median(textOffs) : deltas.length ? v.currentTime - offset : null;
+    const est = IS_NF ? v.currentTime : textOffs.length >= 1 ? v.currentTime - median(textOffs) : deltas.length ? v.currentTime - offset : null;
 
     // 一致の強さ: 3=完全に同じ / 2=片方がもう片方を丸ごと含む(8文字以上) / 1=1行目だけ一致(12文字以上)
     let tier = 0, cands = [];

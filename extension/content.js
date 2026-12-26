@@ -236,8 +236,13 @@
   const dpUp = (e) => e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
   const dpName = (e) => [e.tagName, typeof e.className === "string" ? e.className : "", e.getAttribute("aria-label") || "", e.getAttribute("data-testid") || "", e.getAttribute("title") || ""].join(" ");
   function dpFindVolume() {
-    // Netflix の音量ボタン（操作バーが出ているあいだだけページにある）
-    if (IS_NF) return document.querySelector('[data-uia^="control-volume"]');
+    // Netflix は右側のボタン（次の話・エピソード・字幕・速度・全画面）のうち、いちばん左の左に置く（音量の右は LR のボタンと重なる）
+    if (IS_NF) {
+      const right = [...document.querySelectorAll('[data-uia="control-next"],[data-uia="control-episodes"],[data-uia="control-audio-subtitle"],[data-uia="control-speed"],[data-uia^="control-fullscreen"]')]
+        .filter((e) => e.getBoundingClientRect().width);
+      right.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      return right[0] || null;
+    }
     const found = [], stack = [document.documentElement];
     while (stack.length) {
       const el = stack.pop();
@@ -326,8 +331,7 @@
       o = dpShownness(dpVol);
       if (o) {
         const r = dpVol.getBoundingClientRect();
-        // Netflix は音量ボタンの左に「10秒送り」があるので、右に置く
-        dpBtn.style.left = Math.round(IS_NF ? r.right + 16 : r.left - 84 - 16) + "px";
+        dpBtn.style.left = Math.round(r.left - 84 - 16) + "px";
         dpBtn.style.top = Math.round(r.top + r.height / 2 - 18) + "px";
         dpBtn.style.right = dpBtn.style.bottom = "auto";
       }
@@ -1979,6 +1983,8 @@
   }
   function currentEnglishNodes() {
     if (ytOverlayOn()) return nativeEnglishNodes(ytOv); // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、その中だけ
+    // Netflix は2人のせりふを別々の入れ物に出すので、覚えた入れ物だけでなく毎回ぜんぶ調べる（あとから出た行が白いままになる）
+    if (IS_NF) { const nf = nativeEnglishNodes(); subRegion = regionOf(nf) || subRegion; return nf; }
     if (subRegion && subRegion.isConnected) {
       const got = nativeEnglishNodes(subRegion);
       if (got.length) return got;
