@@ -493,7 +493,8 @@
     if (!best || bd > 8) return null;
     // 同時に出ている別の字幕（2人のセリフ）も含める
     let a = best.start, b = best.end;
-    for (const c of cues) if (c !== best && c.norm && c.norm.length >= 4 && joined.includes(c.norm) && c.start < b + 0.5 && c.end > a - 0.5) { a = Math.min(a, c.start); b = Math.max(b, c.end); }
+    // v3.35.3: Netflix はもう始まっている字幕だけを合わせる（次の字幕の文が今の字幕の一部だと、その終わりの時刻を借りていた）
+    for (const c of cues) if (c !== best && c.norm && c.norm.length >= 4 && joined.includes(c.norm) && c.start < b + 0.5 && c.end > a - 0.5 && (!IS_NF || (c.start < est + 0.3 && c.end > est))) { a = Math.min(a, c.start); b = Math.max(b, c.end); }
     return { start: a + off, end: b + off };
   };
   // v3.12.0: 「AIに聞く」用。直前 sec 秒の字幕（元の文）と、字幕データ上の今の時刻（＝作品の再生位置）

@@ -2908,7 +2908,8 @@
       // 話者名など（話さない単語）は、次の単語と一緒に出す
       while (n > 0 && n < cur.words.length && cur.words[n].syl === 0 && cur.words[n - 1].syl === 0) n++;
       // 一度出した単語は消さない。声に合わせているときは、1語ずつ間をあけて白くする（まとめて白くしない）
-      done = useAudio && !cur.all ? paceReveal(cur, n) : Math.max(cur.done, n);
+      // v3.35.3: Netflix の締め切りは1語ずつにせず、まとめて出す（1語ずつだと消えるまでに間に合わなかった）
+      done = useAudio && !cur.all && !(IS_NF && cur.rule === "end") ? paceReveal(cur, n) : Math.max(cur.done, n);
       if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); showMicNote(!v.paused && Date.now() - lastAudioAt > 3000); return; } // v3.33.2: ここで抜けると案内が出なかった
       // v3.5.0: 字幕が出た直後の一瞬は、必ず薄いまま見せる（最初の単語が最初から白く見えないように）
       if (cur.done === 0 && done > 0 && performance.now() - cur.bornAt < SYNC_FIRST_HOLD_MS) done = 0;
@@ -3088,7 +3089,8 @@
     // （実際に字幕が出ている時間は、字幕データの長さとほぼ同じか長い。v3.5.3 で声が続くあいだ出さないようにしたら、
     //  字幕が消えてもせりふが続く場面で、最後まで白くならないまま次の字幕に変わった）
     // v3.14.1: 0.05秒（SYNC_END_WAIT）だけ待つ（字幕データが話し終わりより早く終わる場面で、最後の語が先に白くなっていた。待ちすぎると白くならないまま消える）
-    if (dur && now >= c.from + dur - 0.1 + SYNC_END_WAIT) { c.rule = "end"; return N; }
+    // v3.35.3: Netflix は字幕データの終わりと同時に画面から消えるので、0.2秒前に全部出す（Disney+ などは今までどおり）
+    if (dur && now >= c.from + dur - (IS_NF ? 0.2 : 0.1 - SYNC_END_WAIT)) { c.rule = "end"; return N; }
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
