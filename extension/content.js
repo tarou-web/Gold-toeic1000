@@ -2926,7 +2926,7 @@
       // 話者名など（話さない単語）は、次の単語と一緒に出す
       while (n > 0 && n < cur.words.length && cur.words[n].syl === 0 && cur.words[n - 1].syl === 0) n++;
       // 一度出した単語は消さない。声に合わせているときは、1語ずつ間をあけて白くする（まとめて白くしない）
-      // v3.35.3: Netflix の締め切りは1語ずつにせず、まとめて出す（1語ずつだと消えるまでに間に合わなかった）
+      // v3.35.3: Netflix の締め切りは、予定の時刻（nfTailFloor）に遅れないように、そのまま出す
       done = useAudio && !cur.all && !(IS_NF && cur.rule === "end") ? paceReveal(cur, n) : Math.max(cur.done, n);
       if (!useAudio) { cur.done = 0; paintSync(cur.words, cur.words.length, mode); showMicNote(!v.paused && Date.now() - lastAudioAt > 3000); return; } // v3.33.2: ここで抜けると案内が出なかった
       // v3.5.0: 字幕が出た直後の一瞬は、必ず薄いまま見せる（最初の単語が最初から白く見えないように）
@@ -3089,6 +3089,29 @@
   //  ・まだ分からない単語は、字幕が消える時刻（字幕データ）までに、音節の数に比例して並べる
   //  ・モデルの結果が届くたびに、残りの単語の予定を立て直す
   function planReveal(c, v, now, info) {
+    const n = planRevealBase(c, v, now, info);
+    if (!IS_NF) return n;
+    const floor = nfTailFloor(c, now);
+    if (floor > n) { c.rule = "end"; return floor; }
+    return n;
+  }
+  // v3.36.2: Netflix の締め切り。字幕が消える少し前にまとめて白くするのをやめ、最後の単語が NF_END_MARGIN 秒前に
+  // 白くなるように、残りの単語を後ろから音節の速さ（NF_END_RATE 音節/秒）で並べて、1語ずつ出す（Netflix だけ）
+  const NF_END_MARGIN = 0.14, NF_END_RATE = 11, NF_END_STEP = 0.07;
+  function nfTailFloor(c, now) {
+    if (!c.ct) return 0;
+    const W = c.words;
+    // 字幕が消える時刻。字幕が遅れて画面に出たときは、字幕データの終わりの時刻のほうが正しい
+    let end = c.from + Math.max(0.5, c.ct.end - c.ct.start);
+    if (c.ct.end > c.from + 0.2) end = Math.min(end, c.ct.end);
+    let t = end - NF_END_MARGIN;
+    for (let i = W.length - 1; i >= 0; i--) {
+      if (now >= t) return i + 1;
+      if (W[i].syl) t -= Math.max(NF_END_STEP, W[i].syl / NF_END_RATE);
+    }
+    return 0;
+  }
+  function planRevealBase(c, v, now, info) {
     const W = c.words, N = W.length;
     if (!N) return 0;
     const known = new Array(N).fill(null);
@@ -3107,8 +3130,8 @@
     // （実際に字幕が出ている時間は、字幕データの長さとほぼ同じか長い。v3.5.3 で声が続くあいだ出さないようにしたら、
     //  字幕が消えてもせりふが続く場面で、最後まで白くならないまま次の字幕に変わった）
     // v3.14.1: 0.05秒（SYNC_END_WAIT）だけ待つ（字幕データが話し終わりより早く終わる場面で、最後の語が先に白くなっていた。待ちすぎると白くならないまま消える）
-    // v3.35.3: Netflix は字幕データの終わりと同時に画面から消えるので、0.2秒前に全部出す（Disney+ などは今までどおり）
-    if (dur && now >= c.from + dur - (IS_NF ? 0.2 : 0.1 - SYNC_END_WAIT)) { c.rule = "end"; return N; }
+    // v3.36.2: Netflix の締め切りは planReveal の nfTailFloor で決める（ここは Disney+ などだけ）
+    if (!IS_NF && dur && now >= c.from + dur - (0.1 - SYNC_END_WAIT)) { c.rule = "end"; return N; }
     // v3.2.1: 音声認識モデルが動いているときは、モデルの結果を軸にする（planModel）
     // モデルがうまく動いていないとき（結果が来ない・聞き取りが止まった）は、下の今までのやり方に戻る
     if (c.sent && settings.syncModel !== false) {
