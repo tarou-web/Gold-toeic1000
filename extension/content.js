@@ -8,7 +8,10 @@
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
   const IS_DP = /(^|\.)disneyplus\.com$/.test(location.hostname);
   const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
+  const IS_PV = /(^|\.)(primevideo\.com|amazon\.co\.jp|amazon\.com)$/.test(location.hostname);
   function scanRoots() {
+    // Prime Video は字幕の文字の部品の中だけを調べる（作品紹介や買い物の画面の英語を拾わない）
+    if (IS_PV) return [...document.querySelectorAll(".atvwebplayersdk-captions-text")];
     // Netflix は字幕の枠の中だけを調べる（作品名やメニューの英語を拾わない）
     if (IS_NF) return [...document.querySelectorAll(".player-timedtext")];
     if (!IS_YT) return [document.body || document.documentElement];
@@ -254,6 +257,14 @@
       right.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
       return right[0] || null;
     }
+    if (IS_PV) {
+      const p = document.querySelector("#dv-web-player") || document;
+      for (const el of p.querySelectorAll('[class*="volume" i]')) {
+        const b = el.closest("button,[role=button]") || el.querySelector("button,[role=button]"), r = b && b.getBoundingClientRect();
+        if (r && r.width >= 16 && r.width <= 90 && r.height >= 16 && r.height <= 90) return b;
+      }
+      return null;
+    }
     const found = [], stack = [document.documentElement];
     while (stack.length) {
       const el = stack.pop();
@@ -282,7 +293,7 @@
     }
     return o < 0.05 ? 0 : o;
   }
-  const dpKey = () => IS_NF ? "nfEnabled" : "dpEnabled";
+  const dpKey = () => IS_NF ? "nfEnabled" : IS_PV ? "pvEnabled" : "dpEnabled";
   function dpOnNow() { return userEnabled && settings[dpKey()] !== false; }
   function dpSetOn(on) {
     const k = dpKey();
@@ -324,7 +335,7 @@
       const lr = IS_NF && on ? lrToggle() : null;
       if (IS_NF && on) setWinner("us");
       if (lr && lr.on) { lr.el.click(); lrLastOn = false; lrClickedAt = Date.now(); sdToast("ほかの拡張機能（LR）をオフにして、SubBleatをオンにしました"); }
-      else sdToast(on ? "SubBleatをオンにしました" : "SubBleatをオフにしました（" + (IS_NF ? "Netflix" : "Disney+") + " の字幕に戻ります）");
+      else sdToast(on ? "SubBleatをオンにしました" : "SubBleatをオフにしました（" + (IS_NF ? "Netflix" : IS_PV ? "Prime Video" : "Disney+") + " の字幕に戻ります）");
     });
   }
   function dpTick() {
@@ -350,12 +361,13 @@
       o = 1;
       dpBtn.style.left = dpBtn.style.top = "auto";
       dpBtn.style.right = "230px"; dpBtn.style.bottom = "28px";
+      if (IS_PV) { dpBtn.style.right = "auto"; dpBtn.style.left = "24px"; dpBtn.style.bottom = "110px"; } // Prime Video は左下（右上や下の操作ボタンに重ねない）
     }
     if (dpOver) o = 1; // ボタンの上にいるあいだは消さない（Disney+ の操作バーが先に消えても押せるように）
     dpBtn.style.opacity = String(o);
     dpBtn.style.pointerEvents = o ? "auto" : "none";
   }
-  if (IS_DP || IS_NF) {
+  if (IS_DP || IS_NF || IS_PV) {
     document.addEventListener("mousemove", (e) => { if (e.movementX || e.movementY) dpMoveAt = Date.now(); }, true);
     setInterval(() => { try { dpTick(); } catch {} }, 100);
   }
@@ -380,10 +392,10 @@
     return r && r.height ? Math.min(window.innerHeight, r.bottom) : window.innerHeight;
   }
 
-  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true, nfEnabled: true, nfWinner: "us" };
+  let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true, pvEnabled: true, nfEnabled: true, nfWinner: "us" };
   // v3.29.0: YouTube の再生バーのボタンで YouTube だけ休ませる（ytEnabled）。settings.enabled は「ポップアップでオン」かつ「YouTube ならボタンもオン」
   let userEnabled = true, settingsLoaded = false;
-  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false) && !(IS_NF && settings.nfEnabled === false); };
+  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false) && !(IS_NF && settings.nfEnabled === false) && !(IS_PV && settings.pvEnabled === false); };
   try {
     chrome.storage.sync.get(settings, (s) => { settings = { ...settings, ...s }; userEnabled = settings.enabled !== false; applyEnabled(); settingsLoaded = true; });
     chrome.storage.onChanged.addListener((ch, area) => {
@@ -626,6 +638,19 @@
     const node = hit.node;
     let el = node.parentElement;
     if (!el) return {};
+    // Prime Video は字幕の文字の部品だけをつなげる（外側をたどると作品名などが混ざる。行の区切りは <br> なので空白を足す）
+    if (IS_PV) {
+      let all = "", offset = 0;
+      for (const root of scanRoots()) {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const t = w.currentNode.nodeValue.replace(/\s+/g, " ").trim();
+          if (w.currentNode === node) offset = (all ? all.length + 1 : 0) + w.currentNode.nodeValue.slice(0, hit.start).replace(/\s+/g, " ").replace(/^ /, "").length;
+          if (t) all += (all ? " " : "") + t;
+        }
+      }
+      return { sentence: all, offset, jaSub: japaneseNear(hit.rect) };
+    }
     while (el.parentElement && el.parentElement !== document.body) {
       const t = el.parentElement.textContent || "";
       if (t.length > 300 || JA_RE.test(t)) break;
@@ -706,6 +731,8 @@
   function findVideos(root = document, out = []) {
     root.querySelectorAll("video").forEach((v) => out.push(v));
     root.querySelectorAll("*").forEach((el) => el.shadowRoot && findVideos(el.shadowRoot, out));
+    // Prime Video は、プレーヤーの中の動画だけを使う（商品ページの宣伝の動画などは使わない）
+    if (IS_PV && root === document) return out.filter((v) => v.closest('#dv-web-player, .webPlayerSDKContainer, [class*="atvwebplayersdk"]') || (/primevideo\.com$/.test(location.hostname) && v.clientWidth > 400));
     return out;
   }
 
@@ -795,7 +822,7 @@
   // v3.23.2: 字幕の文字だけに反応する（設定画面・メニュー・作品名などの英語には反応しない）
   const UI_ANCESTOR = "button,a,label,input,textarea,select,[role=button],[role=link],[role=menu],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=radio],[role=radiogroup],[role=option],[role=listbox],[role=checkbox],[role=switch],[role=tab],[role=tablist],[role=dialog],[role=slider]";
   function isSubtitleNode(node, text, lineRect) {
-    if (IS_YT || IS_NF) return true; // YouTube と Netflix はもともと字幕の枠の中だけを調べている
+    if (IS_YT || IS_NF || IS_PV) return true; // YouTube・Netflix・Prime Video はもともと字幕の枠の中だけを調べている
     const parent = node.parentElement;
     if (parent && parent.closest(UI_ANCESTOR)) return false;
     let r = null;
@@ -1359,6 +1386,7 @@
     hostParent: host && host.parentNode ? (host.parentNode.nodeName || "?") : null,
     settings: { enabled: settings.enabled, pauseOnHover: settings.pauseOnHover, hideCursor: settings.hideCursor, showJaSub: settings.showJaSub },
     nf: IS_NF ? (() => { try { const l = lrToggle(); return { on: dpOnNow(), vol: !!(dpVol && dpVol.isConnected), lr: l ? { on: l.on, html: l.el.outerHTML.slice(0, 200) } : null }; } catch (e) { return String(e); } })() : null,
+    pv: IS_PV ? (() => { try { return { on: dpOnNow(), vol: !!(dpVol && dpVol.isConnected), videos: findVideos().length, captions: scanRoots().length, player: !!document.querySelector("#dv-web-player"), texts: scanRoots().slice(0, 3).map((e) => e.textContent.slice(0, 50)) }; } catch (e) { return String(e); } })() : null,
     yt: IS_YT ? (() => { try {
       const segs = [...document.querySelectorAll(".ytp-caption-segment")];
       return { containers: scanRoots().length, segments: segs.slice(0, 4).map((e) => e.textContent.slice(0, 50)), enNodes: nativeEnglishNodes().length,
@@ -1477,7 +1505,16 @@
     return nfMeta;
   }
   if (IS_NF) setInterval(() => { try { nfReadTitle(); } catch {} }, 1000);
-  const pageTitle = () => IS_NF ? nfReadTitle().title : (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim();
+  // Prime Video の作品名と話数（プレーヤーの上に出る文字を覚えておく）
+  let pvMeta = { path: "", title: "", ep: "" };
+  function pvReadTitle() {
+    if (pvMeta.path !== location.pathname) pvMeta = { path: location.pathname, title: "", ep: "" };
+    const t = document.querySelector(".atvwebplayersdk-title-text"), s = document.querySelector(".atvwebplayersdk-subtitle-text");
+    if (t && t.textContent.trim()) { pvMeta.title = t.textContent.trim(); pvMeta.ep = s ? s.textContent.trim() : ""; }
+    return pvMeta;
+  }
+  if (IS_PV) setInterval(() => { try { pvReadTitle(); } catch {} }, 1000);
+  const pageTitle = () => IS_PV ? (pvReadTitle().title || (document.title || "").replace(/^Amazon\.[a-z.]+[:：]\s*/i, "").replace(/\s*[|｜]\s*Prime Video.*$/i, "").trim()) : IS_NF ? nfReadTitle().title : (document.title || "").replace(/\s*\|\s*Disney\+.*$/i, "").replace(/\s*-\s*YouTube$/i, "").replace(/^\(\d+\)\s*/, "").trim();
 
   let lastToggleAt = 0;
   async function toggleSave(hit) {
@@ -1778,7 +1815,7 @@
   function unstale(el) { el.style.removeProperty("opacity"); staleHidden.delete(el); }
 
   function hideDuplicateSubs() {
-    if (IS_YT || IS_NF) return; // YouTube と Netflix には二重字幕の問題はない
+    if (IS_YT || IS_NF || IS_PV) return; // YouTube・Netflix・Prime Video には二重字幕の問題はない
     if (!settings.enabled || !settings.hideDupSubs) {
       [...hiddenInfo.keys()].forEach(restoreDup);
       return;
@@ -1960,7 +1997,7 @@
         if (!t || !/[A-Za-z]{2}/.test(t) || JA_CHARS.test(t) || !node.parentElement) return;
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect();
-        if (!r.width || !r.height || (!IS_YT && !IS_NF && r.top + sbDy(node.parentElement) + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
+        if (!r.width || !r.height || (!IS_YT && !IS_NF && !IS_PV && r.top + sbDy(node.parentElement) + r.height / 2 < H * 0.35)) return; // 画面の下の方だけ
         if (node.parentElement.closest("input,textarea,select")) return;
         if (!isVisibleText(node.parentElement, r)) return;
         out.push(node);
@@ -2001,7 +2038,7 @@
   function currentEnglishNodes() {
     if (ytOverlayOn()) return nativeEnglishNodes(ytOv); // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、その中だけ
     // Netflix は2人のせりふを別々の入れ物に出すので、覚えた入れ物だけでなく毎回ぜんぶ調べる（あとから出た行が白いままになる）
-    if (IS_NF) { const nf = nativeEnglishNodes(); subRegion = regionOf(nf) || subRegion; return nf; }
+    if (IS_NF || IS_PV) { const nf = nativeEnglishNodes(); subRegion = regionOf(nf) || subRegion; return nf; }
     if (subRegion && subRegion.isConnected) {
       const got = nativeEnglishNodes(subRegion);
       if (got.length) return got;
@@ -4332,6 +4369,7 @@
     if (!ep && !aiMetaC.ep) ep = aiFindEp();
     if (!title) title = pageTitle().replace(/^(Watch|視聴)\s+/i, "").replace(/\s*を視聴$/, "");
     if (IS_NF) { const nf = nfReadTitle(); title = nf.title; ep = nf.ep; }
+    if (IS_PV) { const pv = pvReadTitle(); title = pv.title || title; ep = pv.ep || ep; }
     if (title) aiMetaC.title = title;
     if (ep) aiMetaC.ep = ep;
     return { title: aiMetaC.title, ep: aiMetaC.ep };

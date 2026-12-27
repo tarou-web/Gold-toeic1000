@@ -35,6 +35,7 @@
 
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
   const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
+  const IS_PV = /(^|\.)(primevideo\.com|amazon\.co\.jp|amazon\.com)$/.test(location.hostname);
   // Netflix は video.currentTime を直接書くとエラーで止まるので、ページ側（hook.js）にプレーヤーの移動を頼む
   const setTime = (v, t) => { if (IS_NF) window.postMessage({ __subdict: "nfseek", t }, "*"); else v.currentTime = t; };
   // Netflix で SubBleat を休ませているあいだは、←/→ を横取りしない（ほかの拡張機能に任せる）
@@ -43,6 +44,11 @@
     const read = () => chrome.storage.sync.get({ enabled: true, nfEnabled: true }, (s) => (nfOff = !s.enabled || !s.nfEnabled));
     read();
     chrome.storage.onChanged.addListener((ch) => { if (ch.enabled || ch.nfEnabled) read(); });
+  } catch {}
+  if (IS_PV) try {
+    const read = () => chrome.storage.sync.get({ enabled: true, pvEnabled: true }, (s) => (nfOff = !s.enabled || !s.pvEnabled));
+    read();
+    chrome.storage.onChanged.addListener((ch) => { if (ch.enabled || ch.pvEnabled) read(); });
   } catch {}
   let enabled = true;
   try {
@@ -162,7 +168,9 @@
     return out;
   }
   function mainVideo() {
-    const vs = findVideos().filter((v) => v.readyState > 0 && v.duration > 0);
+    let vs = findVideos().filter((v) => v.readyState > 0 && v.duration > 0);
+    // Prime Video は、プレーヤーの中の動画だけを使う（商品ページの宣伝の動画などは使わない）
+    if (IS_PV) vs = vs.filter((v) => v.closest('#dv-web-player, .webPlayerSDKContainer, [class*="atvwebplayersdk"]') || (/primevideo\.com$/.test(location.hostname) && v.clientWidth > 400));
     if (!vs.length) return null;
     return vs.find((v) => !v.paused) ||
       vs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
@@ -206,6 +214,7 @@
       for (let c = node.firstChild; c; c = c.nextSibling) visit(c);
     };
     if (IS_NF) document.querySelectorAll(".player-timedtext").forEach(visit);
+    else if (IS_PV) document.querySelectorAll(".atvwebplayersdk-captions-text").forEach(visit);
     else if (document.body) visit(document.body);
     return [...out.keys()];
   }

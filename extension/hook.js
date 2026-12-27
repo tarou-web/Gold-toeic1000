@@ -329,6 +329,113 @@
     return; // Netflix では、下の Disney+ / YouTube 用ののぞき見は入れない
   }
 
+  // =====================================================================
+  //  Amazon Prime Video（v3.37.0）：プレーヤーが受け取る再生情報（GetVodPlaybackResources）から字幕ファイル（TTML）の場所を読む
+  //  ・次の話や予告編の情報が先に届くことがあるので、いくつか覚えておき、画面の英語字幕と合うものを使う
+  // =====================================================================
+  if (/(^|\.)(primevideo\.com|amazon\.co\.jp|amazon\.com)$/.test(location.hostname)) {
+    const isRes = (u) => /\/(GetVodPlaybackResources|GetPlaybackResources)(\?|$)/i.test(u || "");
+    const sets = new Map(); // 字幕ファイルの場所 -> { en, ja, all }
+    let active = "";
+    const n2 = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    function parseTtml(text) {
+      const doc = new DOMParser().parseFromString(text, "text/xml");
+      const rate = +(doc.documentElement.getAttribute("ttp:tickRate") || 0) || 1e7;
+      const fps = +(doc.documentElement.getAttribute("ttp:frameRate") || 0) || 24;
+      const sec = (s) => {
+        if (!s) return 0;
+        if (/t$/.test(s)) return parseFloat(s) / rate;
+        const f = s.match(/^(\d+):(\d+):(\d+):(\d+)$/);
+        if (f) return +f[1] * 3600 + +f[2] * 60 + +f[3] + +f[4] / fps;
+        return /s$/.test(s) ? parseFloat(s) : toSec(s);
+      };
+      const read = (n) => [...n.childNodes].map((c) => c.nodeType === 3 ? c.nodeValue : /(^|:)br$/.test(c.nodeName) ? "\n" : read(c)).join("");
+      return [...doc.getElementsByTagNameNS("*", "p")]
+        .map((p) => [sec(p.getAttribute("begin")), sec(p.getAttribute("end")), read(p).replace(/[ \t]+/g, " ").replace(/ ?\n\s*/g, "\n").trim()])
+        .filter((c) => c[2] && c[1] > c[0]);
+    }
+    const load = async (url) => {
+      if (!url) return [];
+      const res = await origFetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const text = await res.text();
+      return /^\uFEFF?WEBVTT/.test(text) ? parseVtt(text) : parseTtml(text);
+    };
+    function activate(key) {
+      const s = sets.get(key);
+      if (!s || key === active) return;
+      active = key;
+      gen++;
+      window.postMessage({ __subdict: "reset", gen }, "*");
+      post(s.en, "en", gen);
+      post(s.ja, "ja", gen);
+    }
+    const findList = (o, depth = 0) => {
+      if (!o || typeof o !== "object" || depth > 6) return null;
+      if (Array.isArray(o.subtitleUrls) && o.subtitleUrls.length) return o.subtitleUrls;
+      for (const k in o) { const r = findList(o[k], depth + 1); if (r) return r; }
+      return null;
+    };
+    async function handle(text) {
+      let list;
+      try { list = findList(JSON.parse(text)); } catch { return; }
+      if (!list) return;
+      const pick = (re) => {
+        const c = list.filter((t) => t && t.url && re.test(t.languageCode || ""));
+        const sdh = (t) => (/sdh|closed|caption/i.test(String(t.type || "") + " " + String(t.displayName || "")) ? 1 : 0);
+        c.sort((a, b) => sdh(a) - sdh(b));
+        return c[0] ? c[0].url : "";
+      };
+      const enUrl = pick(/^en/i), jaUrl = pick(/^ja/i);
+      hlog(`prime: 字幕 ${list.length}本（英語 ${enUrl ? "あり" : "なし"}・日本語 ${jaUrl ? "あり" : "なし"}）`);
+      if (!enUrl) return;
+      const key = enUrl.split("?")[0];
+      if (sets.has(key)) return;
+      sets.set(key, null); // 読み込み中
+      try {
+        const [en, ja] = await Promise.all([load(enUrl), load(jaUrl).catch((e) => { hlog(`prime の ja 字幕を読めない：${(e && e.message) || e}`); return []; })]);
+        hlog(`prime の字幕を読んだ：en ${en.length} 件・ja ${ja.length} 件`);
+        sets.set(key, { en, ja, all: en.map((c) => n2(c[2])).join("|") });
+        while (sets.size > 8) { const old = [...sets.keys()].find((k) => k !== active); sets.delete(old); }
+        if (!active) activate(key);
+      } catch (e) { sets.delete(key); hlog(`prime の字幕を読めない：${(e && e.message) || e}`); }
+    }
+    setInterval(() => {
+      if (sets.size < 2) return;
+      const t = n2([...document.querySelectorAll(".atvwebplayersdk-captions-text")]
+        .map((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode.nodeValue); return a.join(" "); }).join(" "));
+      if (t.length < 10) return;
+      const cur = sets.get(active);
+      if (cur && cur.all.includes(t)) return;
+      for (const [k, s] of sets) if (s && k !== active && s.all.includes(t)) { activate(k); return; }
+    }, 500);
+
+    const pvFetch = window.fetch;
+    const wrappedPv = function fetch(input, init) {
+      const p = pvFetch.apply(window, arguments);
+      try {
+        const url = typeof input === "string" ? input : (input && input.url) || String(input);
+        if (isRes(url)) p.then((res) => { try { res.clone().text().then(handle).catch(() => {}); } catch {} }, () => {});
+      } catch {}
+      return p;
+    };
+    try { Object.defineProperty(wrappedPv, "toString", { value: () => pvFetch.toString() }); } catch {}
+    window.fetch = wrappedPv;
+    const pvOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      try {
+        if (isRes(String(url))) this.addEventListener("load", () => {
+          try {
+            handle(this.responseType === "json" ? JSON.stringify(this.response)
+              : this.responseType === "arraybuffer" ? new TextDecoder().decode(this.response) : this.responseText);
+          } catch {}
+        });
+      } catch {}
+      return pvOpen.apply(this, arguments);
+    };
+    return; // Prime Video では、下の Disney+ / YouTube 用ののぞき見は入れない
+  }
+
   // 字幕データらしいURLだけを対象にする（動画本体などには一切触れない）
   const isSubUrl = (u) => /\.(m3u8|vtt|webvtt)(\?|#|$)/i.test(u || "");
   const isSubType = (ct) => /text\/vtt|mpegurl/i.test(ct || "");

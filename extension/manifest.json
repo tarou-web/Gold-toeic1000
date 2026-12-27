@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "SubBleat",
-  "version": "3.36.3",
+  "version": "3.37.0",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "description": "Disney+・YouTube・Netflix の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
+  "description": "Disney+・YouTube・Netflix・Prime Video の英語字幕の単語にマウスを乗せると、日本語訳と英英辞書の意味をポップアップ表示します。",
   "permissions": [
     "storage",
     "tabCapture",
@@ -23,6 +23,7 @@
     "https://*.disneyplus.com/*",
     "https://www.youtube.com/*",
     "https://www.netflix.com/*",
+    "https://www.primevideo.com/*",
     "https://identitytoolkit.googleapis.com/*",
     "https://securetoken.googleapis.com/*",
     "https://phrase1000-default-rtdb.asia-southeast1.firebasedatabase.app/*"
@@ -36,7 +37,14 @@
         "https://www.disneyplus.com/*",
         "https://*.disneyplus.com/*",
         "https://www.youtube.com/*",
-        "https://www.netflix.com/*"
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.co.jp/gp/video/*",
+        "https://www.amazon.co.jp/dp/*",
+        "https://www.amazon.co.jp/*/dp/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com/dp/*",
+        "https://www.amazon.com/*/dp/*"
       ],
       "js": [
         "hook.js"
@@ -50,7 +58,14 @@
         "https://www.disneyplus.com/*",
         "https://*.disneyplus.com/*",
         "https://www.youtube.com/*",
-        "https://www.netflix.com/*"
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.co.jp/gp/video/*",
+        "https://www.amazon.co.jp/dp/*",
+        "https://www.amazon.co.jp/*/dp/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com/dp/*",
+        "https://www.amazon.com/*/dp/*"
       ],
       "js": [
         "nav.js"
@@ -63,7 +78,14 @@
         "https://www.disneyplus.com/*",
         "https://*.disneyplus.com/*",
         "https://www.youtube.com/*",
-        "https://www.netflix.com/*"
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.co.jp/gp/video/*",
+        "https://www.amazon.co.jp/dp/*",
+        "https://www.amazon.co.jp/*/dp/*",
+        "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com/dp/*",
+        "https://www.amazon.com/*/dp/*"
       ],
       "js": [
         "lookup.js",
@@ -106,7 +128,10 @@
         "https://www.disneyplus.com/*",
         "https://*.disneyplus.com/*",
         "https://www.youtube.com/*",
-        "https://www.netflix.com/*"
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.co.jp/*",
+        "https://www.amazon.com/*"
       ]
     }
   ]
