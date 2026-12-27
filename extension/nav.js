@@ -222,11 +222,24 @@
   let cachedVideo = null, cachedAt = 0;
   function getVideo() {
     if (!cachedVideo || !cachedVideo.isConnected || Date.now() - cachedAt > 3000) {
-      cachedVideo = mainVideo();
+      let next = mainVideo();
+      // v3.37.2: Prime Video は、一時停止のたびに動画を選び直さない（どれも再生していないあいだは今の動画のまま）
+      if (IS_PV && cachedVideo && cachedVideo.isConnected && cachedVideo.readyState > 0 && next && next !== cachedVideo && next.paused) next = cachedVideo;
+      // v3.37.2: Prime Video で使う動画が入れ替わったら、前の動画で覚えた時刻のずれは捨てる
+      if (IS_PV && cachedVideo && next && next !== cachedVideo) {
+        deltas.length = 0;
+        if (window.__subdictResetTextOffs) window.__subdictResetTextOffs();
+        log("sync: 動画が入れ替わった → 時刻合わせをやり直す");
+      }
+      cachedVideo = next;
       cachedAt = Date.now();
     }
     return cachedVideo;
   }
+
+  if (IS_PV) window.__subdictMainVideo = getVideo; // 字幕を白くする表示（content.js）も同じ動画を使う
+  // v3.37.2: Prime Video は seeked なしで時刻の数え方が変わることがある（video の読み直し）→ 次の一致で測り直す
+  if (IS_PV) document.addEventListener("emptied", (e) => { if (e.target instanceof HTMLVideoElement) { relearnDeltas = true; relearnText = true; } }, true);
 
   function watch() {
     if (IS_YT || IS_NF) return; // YouTube と Netflix は時刻合わせ不要（ページ全体を調べると重いので何もしない）

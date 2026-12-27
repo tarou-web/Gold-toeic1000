@@ -2420,10 +2420,19 @@
     return best;
   }
   let syncVid = null, syncVidAt = 0;
+  // v3.37.2: Prime Video はプレーヤーの中に動画が2つあり、時刻の数え方がちがうことがある（約335秒ずれていた）。
+  // 字幕の時刻合わせ（nav.js）と同じ動画を使う
+  const pvVid = () => { const v = window.__subdictMainVideo && window.__subdictMainVideo(); return v && v.readyState > 0 ? v : null; };
   function sVid() {
-    if (!syncVid || !syncVid.isConnected || Date.now() - syncVidAt > 3000) { syncVid = mainVid(); syncVidAt = Date.now(); }
+    if (!syncVid || !syncVid.isConnected || Date.now() - syncVidAt > 3000) {
+      const next = (IS_PV && pvVid()) || mainVid();
+      if (IS_PV && syncVid && next !== syncVid) env.length = 0; // 別の動画の時刻で覚えた音は使わない
+      syncVid = next; syncVidAt = Date.now();
+    }
     return syncVid;
   }
+  // v3.37.2: Prime Video は音が小さく、声が「静か」と判定されて白くなるのが遅れていた。声の大きさの判定だけ持ち上げる（音は変わらない）
+  const PV_GAIN_DB = 12;
   function feedAudio(t, frames) {
     const v = sVid();
     // v3.10.4: 止めているあいだ・飛ばしているあいだも音声は届いている（無音）。届いた時刻だけは覚える
@@ -2434,7 +2443,7 @@
     const now = Date.now(), rate = v.playbackRate || 1;
     for (let k = 0; k < frames.length; k++) {
       const ep = t - (frames.length - 1 - k) * 10; // このフレームが聞こえる時刻
-      env.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, db: frames[k] });
+      env.push({ vt: v.currentTime + ((ep - now) / 1000) * rate, db: frames[k] + (IS_PV ? PV_GAIN_DB : 0) });
     }
     while (env.length > 3000) env.shift(); // 30秒分だけ残す
     lastAudioAt = now; audioFrames += frames.length;
@@ -2887,6 +2896,12 @@
           const norms = nodes.map((x) => x.nodeValue.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()).filter(Boolean);
           ct = window.__subdictCueTimes ? window.__subdictCueTimes(norms) : null;
         } catch { ct = null; }
+        // v3.37.2: Prime Video で字幕の時刻が今の再生位置から大きく離れていたら、時刻合わせが古い → 使わずに測り直す
+        if (IS_PV && ct && Math.abs(v.currentTime - ct.start) > 20) {
+          log("sync: 字幕の時刻が " + (v.currentTime - ct.start).toFixed(1) + " 秒ずれている → 測り直す");
+          ct = null;
+          if (window.__subdictResetTextOffs) window.__subdictResetTextOffs();
+        }
         // v3.10.4: 飛ばした直後に出た字幕。字幕データの時刻が分かれば、もう話し終えた単語だけ白く出し、残りは声に合わせる
         // （今までは全部白く出していたので、飛ばしたあとの最初の字幕が、ふつうの白い字幕になっていた）
         let all = false, skip = 0;
@@ -3136,7 +3151,8 @@
   //  ・まだ分からない単語は、字幕が消える時刻（字幕データ）までに、音節の数に比例して並べる
   //  ・モデルの結果が届くたびに、残りの単語の予定を立て直す
   function planReveal(c, v, now, info) {
-    const n = planRevealBase(c, v, now, info);
+    // v3.37.2: Prime Video だけ、0.05秒だけ先回りする（記録で全体に遅れていた）
+    const n = planRevealBase(c, v, IS_PV ? now + 0.05 : now, info);
     if (!IS_NF) return n;
     const floor = nfTailFloor(c, now);
     if (floor > n) { c.rule = "end"; return floor; }
@@ -3443,7 +3459,8 @@
     //   v3.19.1 の判定器 0.65 → ±0.15秒以内 59.0%・早い 6.6%・とても早い 4.2%・遅い 34.4% / 新 0.7 → 60.6%・6.2%・4.0%・33.3%（早いを同じにすると約 +2ポイント）
     const MLF = settings.syncML !== "off" && self.__subdictTiming;
     if (MLF) {
-      const ML_TH = SYNC_ML_TH[settings.syncML] || SYNC_ML_TH.normal;
+      // v3.37.2: Prime Video だけ、モデルの確からしさの基準を 0.1 下げる（記録で遅れが多かった）
+      const ML_TH = (SYNC_ML_TH[settings.syncML] || SYNC_ML_TH.normal) - (IS_PV ? 0.1 : 0);
       const shownAbs = (j) => (c.revealAt && c.revealAt[j] != null ? c.from + c.revealAt[j] : null);
       const anchorOf = (j) => j < 0 ? c.from - 0.05 : (known[j] != null ? known[j] : shownAbs(j));
       const mlFeat = (i, j, anchor) => {
