@@ -384,6 +384,17 @@
       } else if (!settings.enabled && nfStyle) { nfStyle.remove(); nfStyle = null; }
     }, 200);
   }
+  if (IS_PV) {
+    // v3.37.1: Prime Video の字幕は太い字なので、ほかのサービスと同じふつうの太さの字にする（オフのあいだは Prime Video のまま）
+    let pvStyle = null;
+    setInterval(() => {
+      if (settings.enabled && settingsLoaded && !pvStyle) {
+        pvStyle = document.createElement("style");
+        pvStyle.textContent = '.atvwebplayersdk-captions-text,.atvwebplayersdk-captions-text *{font-family:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif!important;font-weight:400!important;letter-spacing:normal!important;-webkit-text-stroke:0!important;text-shadow:0 0 4px rgba(0,0,0,.9),0 1px 2px rgba(0,0,0,.9)!important}';
+        (document.head || document.documentElement).appendChild(pvStyle);
+      } else if (!settings.enabled && pvStyle) { pvStyle.remove(); pvStyle = null; }
+    }, 200);
+  }
   // 日本語字幕などを出してよい下の端（YouTube は動画の枠の中）
   function bottomLimit() {
     if (!IS_YT) return window.innerHeight;
