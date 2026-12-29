@@ -4590,6 +4590,15 @@
     settings.subPos = n; sbDraw();
     return true;
   }
+  // v3.38.0: Shift＋↑/↓ で字幕を上下に動かす（キーは nav.js が受け取って呼ぶ。↑/↓ だけなら各サービスの音量のまま）
+  let sbKeyT = 0;
+  window.__subdictShiftArrow = (dir, type, repeat) => {
+    if (!settings.enabled || wbOpen || !wbMainVideo()) return false; // false のときはキーをそのままサービスへ
+    if (type !== "keydown") return true;
+    sbStopHold(); cancelAnimationFrame(sbResetRaf);
+    if (sbMove(dir * (repeat ? 6 : 12))) { clearTimeout(sbKeyT); sbKeyT = setTimeout(sbSave, 400); } // 保存は押し終わってから
+    return true;
+  };
   function sbZoom(d) {
     let changed = false;
     for (const key of sbKeys()) {

@@ -9,6 +9,7 @@ Meemory（このリポジトリ本体）とは別に動くが、受け取り箱�
 - 対象：Mac の Chrome（Disney+ と YouTube。YouTube は v3.28.0 で戻した）
 
 ## できること
+- v3.38.0：Shift＋↑/↓ で字幕を上下に動かせる（4サービス共通。歯車の ▲▼ と同じ値を保存する）。↑/↓ だけなら今まで通り各サービスの音量。入力欄で入力中・単語帳を開いている間・SubBleat がオフのときは何もしない
 - v3.37.2：Prime Video だけ、白くなるタイミングを直した（字幕の時刻合わせと白くする表示で同じ動画を使う。音が小さいぶんを声の判定で補う。少し早めに白くする）。Disney+・Netflix・YouTube の動きは変えていない。本物の Prime Video は未確認
 - v3.37.1：Prime Video の字幕の字を、ほかのサービスと同じふつうの太さにした
 - v3.37.0：Amazon Prime Video（primevideo.com・amazon.co.jp・amazon.com）に対応。字幕ホバー、カラオケ字幕、日本語字幕、←/→、単語帳、ON/OFF ボタン。字幕の英語を選んで使う。本物の Prime Video は未確認

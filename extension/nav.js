@@ -455,6 +455,24 @@
   }
   for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onKey, true);
 
+  // v3.38.0: Shift＋↑/↓ は字幕の上下移動（content.js）。サービス側には渡さない
+  const shiftHeld = new Set(); // 自分で処理して、まだ離されていないキー
+  function onShiftArrow(e) {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    if (e.type !== "keydown") {
+      // Shift を先に離しても、処理したキーの keyup はサービスに渡さない
+      if (shiftHeld.has(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "keyup") shiftHeld.delete(e.key); }
+      return;
+    }
+    if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || isTyping(e)) return;
+    const move = window.__subdictShiftArrow;
+    if (!move || !move(e.key === "ArrowUp" ? 1 : -1, e.type, e.repeat)) return;
+    shiftHeld.add(e.key);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onShiftArrow, true);
+
   // ---------- 字幕の単語クリック（単語帳への保存）----------
   // Disney+ は再生画面のクリックを自分で先に受け取って止めてしまうので、
   // ページ読み込み前（document_start）にここで登録して、先に受け取る。
