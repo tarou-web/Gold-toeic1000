@@ -2047,7 +2047,9 @@
     return c;
   }
   function currentEnglishNodes() {
-    if (ytOverlayOn()) return nativeEnglishNodes(ytOv); // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、その中だけ
+    // v3.28.0: YouTube の自動字幕を拡張機能が出しているときは、その中だけ
+    // v3.38.1: せりふの切れ目（自前の字幕が空）でも、隠している YouTube の字幕は拾わない（カラオケ中に案内が出ていた）
+    if (IS_YT && ytOv && ytOv.isConnected) return nativeEnglishNodes(ytOv);
     // Netflix は2人のせりふを別々の入れ物に出すので、覚えた入れ物だけでなく毎回ぜんぶ調べる（あとから出た行が白いままになる）
     if (IS_NF || IS_PV) { const nf = nativeEnglishNodes(); subRegion = regionOf(nf) || subRegion; return nf; }
     if (subRegion && subRegion.isConnected) {
@@ -2870,6 +2872,9 @@
     const nodes = currentEnglishNodes();
     const src = nodes.map((n) => n.nodeValue).join("\n");
     if (!v || !nodes.length || !src.trim()) {
+      // v3.38.1: 動画がない・止まっている・字幕が5秒以上出ていないときは、案内を消す（今までは出たまま残った）
+      // 短い切れ目では消さない（行のたびに点滅しないように）
+      showMicNote(micShown && !!v && !v.paused && Date.now() - lastSubAt < 5000);
       // v3.27.0: 読み込み中（くるくる）・一時停止の間（と戻った直後）に Disney+ が字幕を消して出し直すことがある。
       // 今までは「字幕が終わった」として状態を捨て、出し直された字幕を「いま出たばかり」として頭から聞き取ろうとしたので、
       // モデルが文の頭を見つけられず、次の字幕まで白くならなかった。止まっている間は捨てずに待つ（同じ文が戻れば続きから）
@@ -2879,6 +2884,7 @@
       }
       endCue(); clearSync(); return;
     }
+    lastSubAt = Date.now();
     if (!cur || cur.src !== src || cur.words.some((w) => !w.node.isConnected)) {
       const same = cur && cur.src === src; // 文は同じで部品だけ作り直された
       // v3.35.2: 文字の部品が新しくなったら必ず塗り直す（同じ文・同じ進み具合だと「変化なし」とみなして、
@@ -3059,9 +3065,11 @@
     });
   } catch {}
   // ---- 音声が使われていないときに、画面の左下に「カラオケ字幕」の案内を出す ----
-  let micShown = false, micClosedAt = 0, micWired = false;
+  let micShown = false, micClosedAt = 0, micWired = false, lastSubAt = 0;
   function showMicNote(on) {
     if (on && Date.now() - micClosedAt < 10 * 60 * 1000) on = false; // ✕で閉じたら10分は出さない
+    // v3.38.1: YouTube は視聴ページだけ。自動でカラオケにできる動画（単語の時刻がある）では出さない
+    if (on && IS_YT && (location.pathname !== "/watch" || (window.__subdictYtHasWords && window.__subdictYtHasWords()))) on = false;
     if (on === micShown) return;
     micShown = on;
     if (on) { ensureUI(); attachHost(); }
