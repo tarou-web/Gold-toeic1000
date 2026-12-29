@@ -165,17 +165,17 @@ function showModel(st) {
   // v3.13.0: いま動いているモデルの名前と、準備ができたかを、はっきり出す
   const NM = { base: "ふつう（wav2vec2）", large: "大きい（HuBERT Large）" };
   const nm = NM[st.state === "ready" ? st.model : (st.want || st.model)] || "モデル";
-  const wait = (t) => `<span style="color:#ffd84d;font-weight:700">⏳ ${t}</span><br>準備ができるまで、白くなるのはおおよその速さです（ずれの記録には入りません）`;
+  const wait = (t) => `<span style="color:#b9e86a;font-weight:700">${t}</span><br>準備ができるまで、白くなるのはおおよその速さです（ずれの記録には入りません）`;
   let h = st.state === "downloading" ? wait(`${nm}をダウンロード中… ${st.pct || 0}%`)
     : st.state === "loading" ? wait(`${nm}を読み込み中…`)
-    : st.state === "ready" ? `<span style="color:#8fe3b3;font-weight:700">✅ ${nm}で動いています</span>（${st.backend === "webgpu" ? "GPU" : "CPU"}${st.gpuMs ? "・" + st.gpuMs + "ms" : ""}）` + (st.gpuNote ? "<br>" + st.gpuNote : "")
+    : st.state === "ready" ? `<span style="color:#b9e86a;font-weight:700">${nm}で動いています</span>（${st.backend === "webgpu" ? "GPU" : "CPU"}${st.gpuMs ? "・" + st.gpuMs + "ms" : ""}）` + (st.gpuNote ? "<br>" + st.gpuNote : "")
     : st.state === "error" ? "高精度モードを使えません：" + st.error : "";
   if (st.kindNote) h += "<br>" + st.kindNote;
   // v3.21.0: 声らしさ その2（TEN VAD）が使えないときだけ出す
   if (st.ten && st.ten !== "ready") h += "<br>声らしさ（TEN VAD）を使えません：" + st.ten;
   // v3.20.0: 声の抜き出しの状態
-  if (st.dnWant) h += "<br>" + (st.dn ? `🎙 声を抜き出しています（0.1秒の音に ${st.dnMs ?? "-"}ms・遅れ ${st.dnDelay ?? "-"}ms${st.dnLag != null ? "・測った" : ""}）` : st.dnNote && st.dnNote !== "ready" && st.dnNote !== "準備中" ? "声の抜き出しを使えません：" + st.dnNote : "⏳ 声の抜き出しを準備中…");
-  if (st.state === "ready" && st.evalOn) h += "<br>" + (st.refState === "ready" ? "ずれを測る準備もできています" : st.refState === "loading" ? "⏳ " + (st.refNote || "ずれを測るモデルを準備中…") : st.refState === "error" ? "ずれを測れません：" + (st.refNote || "") : (st.refNote || ""));
+  if (st.dnWant) h += "<br>" + (st.dn ? `声を抜き出しています（0.1秒の音に ${st.dnMs ?? "-"}ms・遅れ ${st.dnDelay ?? "-"}ms${st.dnLag != null ? "・測った" : ""}）` : st.dnNote && st.dnNote !== "ready" && st.dnNote !== "準備中" ? "声の抜き出しを使えません：" + st.dnNote : "声の抜き出しを準備中…");
+  if (st.state === "ready" && st.evalOn) h += "<br>" + (st.refState === "ready" ? "ずれを測る準備もできています" : st.refState === "loading" ? "" + (st.refNote || "ずれを測るモデルを準備中…") : st.refState === "error" ? "ずれを測れません：" + (st.refNote || "") : (st.refNote || ""));
   el.innerHTML = h;
 }
 chrome.storage.session.get("modelStatus", (r) => showModel(r.modelStatus));
@@ -244,7 +244,7 @@ mm("mmCheck").addEventListener("click", async () => {
       ? "Claude Console（platform.claude.com）の「API Keys」で作ったキーを入れてください。キーはこのパソコンの拡張機能の中だけに保存します。"
       : "Google AI Studio のプロジェクト「Meemory Subtitle AI」のキー「Subtitle Dict」を入れてください。キーはこのパソコンの拡張機能の中だけに保存します。";
     $("aiOut").hidden = !!key; $("aiIn").hidden = !key;
-    $("aiWho").textContent = key ? (prov === "claude" ? "Claude" : "Gemini") + " のキーを保存しています（…" + key.slice(-4) + "）。動画を止めて「💬 AIに聞く」から使えます。" : "";
+    $("aiWho").textContent = key ? (prov === "claude" ? "Claude" : "Gemini") + " のキーを保存しています（…" + key.slice(-4) + "）。動画を止めて「AIに聞く」から使えます。" : "";
     $("aiModel").value = s.aiModel; $("aiDayCap").value = String(s.aiDayCap);
     let st = null; try { st = await chrome.runtime.sendMessage({ type: "aiStatus" }); } catch {}
     if (st && !st.error) {
@@ -304,7 +304,7 @@ mm("mmCheck").addEventListener("click", async () => {
     const all = S.errs.map((e) => e[0]), fst = S.errs.filter((e) => e[1]).map((e) => e[0]);
     const n = all.length;
     const ok = all.filter((e) => Math.abs(e) <= 0.15).length, early = all.filter((e) => e < -0.15).length, late = all.filter((e) => e > 0.15).length;
-    return `${n}語（${S.cues}字幕）：<b style="color:#ffd84d">±0.15秒以内 ${pct(ok, n)}</b>、早い ${pct(early, n)}、遅い ${pct(late, n)}<br>` +
+    return `${n}語（${S.cues}字幕）：<b style="color:#b9e86a">±0.15秒以内 ${pct(ok, n)}</b>、早い ${pct(early, n)}、遅い ${pct(late, n)}<br>` +
       `ずれの真ん中 ${sec(med(all))}（大きさの真ん中 ${sec(med(all.map(Math.abs)))?.replace("+", "")}）。字幕の最初の単語だけ：真ん中 ${sec(med(fst))}、±0.15秒以内 ${pct(fst.filter((e) => Math.abs(e) <= 0.15).length, fst.length)}`;
   }
   async function draw() {

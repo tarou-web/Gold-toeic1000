@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>単語帳 - SubBleat</title>
 <style>
-  :root { --bg:#14161b; --card:#1c1f26; --line:#2c313c; --text:#e9ebef; --muted:#8f98a8; --accent:#ffd84d; --blue:#6ebeff; }
+  :root { --bg:#14161b; --card:#1c1f26; --line:#2c313c; --text:#e9ebef; --muted:#8f98a8; --accent:#b9e86a; --blue:#8cc63f; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 15px/1.6 "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
@@ -27,13 +27,14 @@
   .base { color: var(--muted); font-size: 13px; }
   .actions { margin-left: auto; display: flex; gap: 6px; }
   .actions button { padding: 3px 10px; }
+  .spk svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: #8cc63f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   .del:hover { background: #4a2328; border-color: #6b2f36; }
   .ja { color: var(--accent); font-weight: 600; font-size: 16px; margin-top: 2px; }
   .terms { color: #cfd3da; font-size: 13px; margin-top: 2px; }
-  .tag { display: inline-block; font-size: 11px; color: #9ad; border: 1px solid #456; border-radius: 4px; padding: 0 5px; margin-right: 6px; }
-  .ctx { margin-top: 10px; padding: 10px 12px; background: #15181e; border-radius: 8px; border-left: 3px solid var(--accent); }
+  .tag { display: inline-block; font-size: 11px; color: #a9d86a; border: 1px solid #4a5163; border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+  .ctx { margin-top: 10px; padding: 10px 12px; background: #15181e; border-radius: 8px; border-left: 3px solid #8cc63f; }
   .en { color: #fff; }
-  .hl { background: rgba(255,214,0,.3); color: #ffe066; border-radius: 3px; padding: 0 2px; }
+  .hl { background: rgba(140,198,63,.34); color: #cdf58a; border-radius: 3px; padding: 0 2px; }
   .sja { color: #c9ced6; font-size: 14px; margin-top: 2px; }
   .meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .pf { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
@@ -44,7 +45,7 @@
 <body>
   <header>
     <div class="bar">
-      <h1>📒 単語帳</h1>
+      <h1>単語帳</h1>
       <span class="count" id="count"></span>
       <span class="grow"></span>
       <input type="search" id="q" placeholder="検索（英語・日本語）">

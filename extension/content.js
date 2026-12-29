@@ -98,7 +98,7 @@
       ensureUI(); attachHost();
       const d = document.createElement("div");
       d.textContent = msg;
-      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border:1px solid #8cc63f;border-radius:999px;pointer-events:none;transition:opacity .3s";
       shadow.appendChild(d);
       setTimeout(() => { d.style.opacity = "0"; }, ms);
       setTimeout(() => d.remove(), ms + 400);
@@ -169,6 +169,9 @@
   const SB_ROWS = [[5,30,[[-2.7,30.9],[32.3,29.3],[65.5,19.1],[88.6,23.9]]],[19,53,[[-19.1,33.0],[17.8,15.1],[37.0,15.7],[56.7,30.7],[91.4,28.7]]],[33,76,[[-4.8,24.9],[24.1,21.4],[49.5,26.1],[79.6,26.5]]],[47,44,[[-4.7,16.1],[15.3,21.9],[41.3,17.1],[62.4,15.3],[81.7,22.0]]],[61,67,[[-12.5,28.8],[20.4,29.9],[54.3,32.8],[91.1,28.8]]],[75,35,[[-15.9,30.4],[18.6,23.7],[46.3,19.2],[69.5,14.0],[87.5,27.3]]],[89,58,[[-6.5,17.0],[14.5,27.0],[45.6,15.4],[65.0,24.7],[93.7,21.3]]]]; // [帯の高さの位置, 光っている幅, [[左端, 長さ], …]]
   const SB_HORN = "15.7,83.7 16.6,84.6 17.7,85.8 18.9,86.8 20.1,87.8 21.4,88.8 22.6,89.6 23.9,90.4 25.2,91.2 26.6,91.8 27.9,92.4 29.2,93.0 30.6,93.5 32.0,94.0 33.4,94.4 34.7,94.7 36.1,95.0 37.5,95.3 38.9,95.5 40.3,95.7 41.7,95.8 43.0,95.9 44.4,95.9 45.8,96.0 47.2,95.9 48.5,95.8 49.9,95.7 51.3,95.5 52.6,95.3 54.0,95.1 55.3,94.8 56.6,94.5 57.9,94.1 59.2,93.7 60.5,93.2 61.8,92.8 63.0,92.2 64.2,91.6 65.4,91.0 66.6,90.3 67.8,89.5 68.9,88.7 70.0,87.9 71.1,87.0 72.1,86.0 73.1,85.0 74.0,83.9 74.9,82.7 75.7,81.5 76.5,80.3 77.2,79.0 77.8,77.6 78.3,76.2 78.8,74.8 79.2,73.3 79.4,71.8 79.6,70.3 79.7,68.8 79.7,67.2 79.6,65.7 79.5,64.0 79.1,62.4 78.7,60.9 78.2,59.5 77.6,58.1 76.9,56.9 76.1,55.7 75.3,54.5 74.4,53.5 73.5,52.6 72.5,51.7 71.6,50.9 70.6,50.1 69.5,49.5 68.5,48.8 67.5,48.3 66.5,47.7 65.4,47.2 64.4,46.8 63.4,46.4 62.4,46.0 61.3,45.6 60.3,45.2 59.3,44.9 58.2,44.5 57.2,44.2 56.2,43.9 55.2,43.6 54.2,43.4 53.2,43.1 52.3,42.8 51.3,42.5 50.4,42.3 49.5,42.0 48.5,41.7 47.7,41.5 46.8,41.2 46.0,40.9 45.2,40.7 44.4,40.4 43.7,40.1 43.0,39.8 42.3,39.6 41.6,39.3 41.1,39.0 40.5,38.7 40.0,38.4 39.5,38.1 39.1,37.9 38.7,37.6 38.4,37.3 38.1,37.0 37.8,36.8 37.6,36.5 37.4,36.2 37.2,36.0 37.0,35.6 36.8,35.3 36.7,34.9 36.6,34.5 36.5,34.0 36.5,33.3 36.4,32.6 36.5,32.0 36.5,31.4 36.6,30.8 36.7,30.2 36.9,29.6 37.0,29.1 37.2,28.5 37.5,28.0 37.7,27.5 38.0,27.0 38.4,26.5 38.7,26.0 39.1,25.5 39.6,25.1 40.1,24.6 40.6,24.2 41.1,23.7 41.7,23.3 42.4,22.9 43.0,22.5 43.7,22.2 44.4,21.8 45.2,21.5 46.0,21.2 46.8,20.9 47.6,20.7 48.5,20.4 49.4,20.2 50.3,20.0 51.2,19.9 52.2,19.7 53.1,19.6 54.1,19.5 55.1,19.5 56.1,19.4 57.2,19.4 58.2,19.4 59.2,19.5 60.3,19.6 61.4,19.6 62.4,19.8 63.5,19.9 64.6,20.1 65.7,20.3 66.7,20.6 67.8,20.8 68.9,21.1 69.9,21.4 71.0,21.8 72.0,22.2 73.1,22.6 74.1,23.0 75.2,23.5 76.2,24.0 77.2,24.5 78.2,25.0 79.2,25.6 80.1,26.2 81.9,23.8 80.9,23.0 80.0,22.3 79.0,21.6 77.9,20.9 76.9,20.2 75.8,19.6 74.8,19.0 73.7,18.4 72.6,17.9 71.5,17.4 70.3,16.9 69.2,16.4 68.1,16.0 66.9,15.6 65.8,15.3 64.6,14.9 63.4,14.6 62.3,14.3 61.1,14.1 59.9,13.8 58.8,13.7 57.6,13.5 56.4,13.4 55.2,13.3 54.1,13.2 52.9,13.2 51.8,13.1 50.6,13.2 49.5,13.2 48.4,13.3 47.2,13.4 46.1,13.6 45.0,13.7 44.0,13.9 42.9,14.2 41.8,14.5 40.8,14.8 39.8,15.2 38.7,15.6 37.8,16.0 36.8,16.5 35.8,17.0 34.9,17.6 34.0,18.2 33.1,18.8 32.3,19.5 31.5,20.3 30.7,21.1 30.0,21.9 29.3,22.8 28.7,23.8 28.1,24.7 27.6,25.8 27.1,26.8 26.6,27.9 26.3,29.1 26.0,30.3 25.8,31.5 25.6,32.7 25.5,34.0 25.5,35.3 25.5,36.5 25.7,37.8 25.9,39.0 26.3,40.2 26.7,41.3 27.2,42.4 27.8,43.5 28.4,44.5 29.1,45.4 29.8,46.3 30.6,47.1 31.4,47.9 32.2,48.7 33.1,49.4 34.0,50.1 34.9,50.7 35.8,51.3 36.7,51.9 37.7,52.4 38.6,52.9 39.6,53.4 40.5,53.9 41.5,54.4 42.5,54.8 43.4,55.3 44.4,55.7 45.3,56.1 46.3,56.5 47.2,56.9 48.2,57.3 49.1,57.7 50.0,58.1 50.9,58.5 51.7,58.9 52.6,59.3 53.4,59.7 54.2,60.1 54.9,60.5 55.6,60.9 56.3,61.2 57.0,61.6 57.6,62.0 58.1,62.4 58.6,62.8 59.1,63.1 59.5,63.5 59.8,63.8 60.1,64.1 60.3,64.4 60.5,64.7 60.6,64.9 60.7,65.1 60.7,65.3 60.7,65.5 60.7,65.6 60.7,65.7 60.6,65.8 60.6,66.0 60.5,66.0 60.5,66.4 60.5,66.9 60.4,67.3 60.3,67.7 60.1,68.0 60.0,68.3 59.9,68.5 59.7,68.8 59.5,69.0 59.4,69.2 59.2,69.4 59.0,69.6 58.7,69.7 58.5,69.9 58.2,70.1 57.9,70.3 57.6,70.5 57.3,70.7 56.9,70.8 56.5,71.0 56.1,71.2 55.6,71.3 55.2,71.5 54.7,71.6 54.1,71.8 53.6,71.9 53.0,72.0 52.4,72.1 51.8,72.1 51.2,72.2 50.6,72.2 49.9,72.2 49.3,72.2 48.6,72.2 48.0,72.2 47.3,72.1 46.7,72.0 46.0,71.9 45.4,71.8 44.7,71.7 44.1,71.5 43.5,71.3 42.9,71.2 42.3,70.9 41.7,70.7 41.2,70.5 40.6,70.2 40.1,70.0 39.7,69.7 39.2,69.4 38.8,69.1 38.4,68.8 38.1,68.5 37.8,68.2 37.5,68.0 37.2,67.7 37.0,67.4 36.8,67.1 36.7,66.8 36.3,66.3";
   let sbIconSeq = 0;
+  // v3.40.0: 絵文字の代わりの線アイコン（発音・保存）
+  const SPK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#8cc63f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;pointer-events:none"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/></svg>';
+  const starSvg = (on) => `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="${on ? "#8cc63f" : "none"}" stroke="#8cc63f" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;pointer-events:none"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg>`;
   function sbIconSvg(on, px) {
     const id = "__sbic" + (++sbIconSeq) + (on ? "a" : "b");
     const bar = (y, list, c) => list.map(([x, w]) => `<rect x="${x}" y="${y}" width="${w}" height="8" rx="4" style="fill:${c}"/>`).join("");
@@ -194,6 +197,7 @@
     sbIconPaint(ic, on);
     tx.textContent = on ? "ON" : "OFF";
     tx.style.color = on ? "#ffffff" : "#9e9e9e";
+    ytBtn.style.boxShadow = on ? "inset 0 0 0 1.5px #8cc63f" : "none";
     const label = on ? "SubBleat：オン（押すと休む）" : "SubBleat：オフ（押すと使う）";
     ytBtn.title = label; ytBtn.setAttribute("aria-label", label); ytBtn.setAttribute("aria-pressed", on ? "true" : "false");
   }
@@ -315,6 +319,7 @@
     sbIconPaint(ic, on);
     tx.textContent = on ? "ON" : "OFF";
     tx.style.color = on ? "#ffffff" : "#9e9e9e";
+    dpBtn.style.boxShadow = on ? "inset 0 0 0 1.5px #8cc63f" : "none";
     const label = on ? "SubBleat：オン（押すと休む）" : "SubBleat：オフ（押すと使う）";
     if (dpBtn.title !== label) { dpBtn.title = label; dpBtn.setAttribute("aria-label", label); dpBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
   }
@@ -436,17 +441,17 @@
     shadow.innerHTML = `
       <style>
         :host { all: initial; }
-        .mark { position: fixed; pointer-events: auto; cursor: pointer; background: rgba(110,190,255,.30);
-          box-shadow: 0 0 0 2px rgba(110,190,255,.85); border-radius: 3px; z-index: 2147483646; display: none; }
-        .saved { position: fixed; pointer-events: none; color: #ffe14d; white-space: pre; margin: 0; padding: 0;
+        .mark { position: fixed; pointer-events: auto; cursor: pointer; background: rgba(140,198,63,.30);
+          box-shadow: 0 0 0 2px rgba(140,198,63,.9); border-radius: 3px; z-index: 2147483646; display: none; }
+        .saved { position: fixed; pointer-events: none; color: #b9e86a; white-space: pre; margin: 0; padding: 0;
           transform-origin: 0 0; z-index: 2147483644; display: none; }
         .save { margin-top: 6px; font-size: 12px; color: #9aa4b5; }
-        .save.on { color: #ffd84d; font-weight: 600; }
+        .save.on { color: #b9e86a; font-weight: 600; }
         .savebtn { margin-left: auto; cursor: pointer; background: #2d3340; color: #ddd; border: 0; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
-        .savebtn.on { background: #5a4a00; color: #ffd84d; }
+        .savebtn.on { box-shadow: inset 0 0 0 1px #8cc63f; }
         .savebtn:hover { filter: brightness(1.2); }
         .micnote { position: fixed; left: 16px; bottom: 16px; z-index: 2147483644; display: none; pointer-events: auto; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px);
-          background: rgba(17,17,17,.92); color: #fff; font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; padding: 9px 10px; border: 2px solid #ffd600; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+          background: rgba(17,17,17,.92); color: #fff; font: 13px/1.5 -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; padding: 9px 10px; border: 2px solid #8cc63f; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
         .micnote .microw { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
         .micnote .micico { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; display: block; flex: none; }
         .micnote .micico svg { width: 30px !important; height: 30px !important; }
@@ -471,9 +476,9 @@
         .spk { margin-left: auto; cursor: pointer; background: #2d3340; color: #ddd; border: 0;
           border-radius: 6px; padding: 2px 8px; font-size: 13px; }
         .spk:hover { background: #3b4352; }
-        .ja { font-size: 16px; color: #ffd84d; margin: 4px 0 6px; font-weight: 600; }
+        .ja { font-size: 16px; color: #b9e86a; margin: 4px 0 6px; font-weight: 600; }
         .jpos { margin: 2px 0; color: #ddd; }
-        .tag { display: inline-block; font-size: 11px; color: #9ad; border: 1px solid #456;
+        .tag { display: inline-block; font-size: 11px; color: #a9d86a; border: 1px solid #4a5163;
           border-radius: 4px; padding: 0 5px; margin-right: 6px; }
         hr { border: 0; border-top: 1px solid #333a46; margin: 8px 0; }
         .pos { margin-top: 6px; }
@@ -482,26 +487,26 @@
         .ex { color: #9aa4b5; font-style: italic; }
         .muted { color: #8a93a3; }
         .lemma { color: #8a93a3; font-size: 12px; }
-        .label { color: #9ad; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+        .label { color: #a9d86a; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
         .en-s { color: #fff; margin-bottom: 4px; }
         .ja-s { color: #ddd; }
-        .hl { background: rgba(255,214,0,.28); color: #ffe066; border-radius: 3px; padding: 0 2px; }
-        .term.on { background: rgba(255,214,0,.28); color: #ffe066; border-radius: 3px; padding: 0 2px; }
+        .hl { background: rgba(140,198,63,.34); color: #cdf58a; border-radius: 3px; padding: 0 2px; }
+        .term.on { background: rgba(140,198,63,.34); color: #cdf58a; border-radius: 3px; padding: 0 2px; }
         .pick { margin-top: 6px; color: #fff; }
         .pick:empty { display: none; }
-        .pick b { color: #ffd84d; }
+        .pick b { color: #b9e86a; }
         /* v3.17.0 なぞって選んだフレーズの帯 */
-        .pband { position: fixed; z-index: 2147483645; pointer-events: none; border-radius: 8px; background: rgba(110,190,255,.26);
-          box-shadow: 0 0 0 2px rgba(110,190,255,.9), 0 0 18px rgba(110,190,255,.35);
+        .pband { position: fixed; z-index: 2147483645; pointer-events: none; border-radius: 8px; background: rgba(140,198,63,.26);
+          box-shadow: 0 0 0 2px rgba(140,198,63,.9), 0 0 18px rgba(140,198,63,.35);
           transition: left .22s cubic-bezier(.34,1.56,.64,1), width .22s cubic-bezier(.34,1.56,.64,1), top .22s, height .22s;
           animation: pbIn .25s cubic-bezier(.22,1,.36,1) both; }
         @keyframes pbIn { from { opacity: 0; transform: scaleY(.6); } }
         .pband.out { animation: pbOut .22s ease-in forwards; }
         @keyframes pbOut { to { opacity: 0; transform: scale(.96); } }
-        .ptag { font-size: 11px; font-weight: 700; color: #1c1f26; background: #9fd0ff; border-radius: 4px; padding: 0 6px; line-height: 18px; align-self: center; }
+        .ptag { font-size: 11px; font-weight: 700; color: #0f3d24; background: #8cc63f; border-radius: 4px; padding: 0 6px; line-height: 18px; align-self: center; }
         .parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
         .parts span { font-size: 12px; background: #262a33; border: 1px solid #3a3f4b; border-radius: 6px; padding: 1px 7px; color: #dfe2e7; }
-        .parts span b { color: #ffd84d; font-weight: 600; margin-left: 4px; }
+        .parts span b { color: #b9e86a; font-weight: 600; margin-left: 4px; }
         @media (prefers-reduced-motion: reduce) { .pband { animation: none; transition: none; } }
       </style>
       <div class="savedlayer"></div>
@@ -572,9 +577,9 @@
     let h = `<div class="head"><span class="w">${esc(word)}</span>`;
     if (en && en.phonetic) h += `<span class="ph">${esc(en.phonetic)}</span>`;
     const isSaved = isSavedWord(word, en && en.headword);
-    h += `<button class="savebtn${isSaved ? " on" : ""}" title="単語帳に保存">${isSaved ? "★" : "☆"}</button>`;
-    h += `<button class="spk" style="margin-left:0" title="発音">🔊</button></div>`;
-    h += `<div class="save${isSaved ? " on" : ""}">${isSaved ? "★ 単語帳に保存済み（単語をクリックで削除）" : "単語をクリックすると単語帳に保存します"}</div>`;
+    h += `<button class="savebtn${isSaved ? " on" : ""}" title="単語帳に保存">${starSvg(isSaved)}</button>`;
+    h += `<button class="spk" style="margin-left:0" title="発音">${SPK_SVG}</button></div>`;
+    h += `<div class="save${isSaved ? " on" : ""}">${isSaved ? "単語帳に保存済み（単語をクリックで削除）" : "単語をクリックすると単語帳に保存します"}</div>`;
     if (en && en.headword && en.headword.toLowerCase() !== word.toLowerCase())
       h += `<div class="lemma">原形: ${esc(en.headword)}</div>`;
     if (ja) {
@@ -1312,9 +1317,9 @@
     const ja = data && !data.error ? data.ja : null;
     const isSaved = !!book[ph.key];
     let h = `<div class="head"><span class="w">${esc(ph.display)}</span><span class="ptag">フレーズ</span>`;
-    h += `<button class="savebtn${isSaved ? " on" : ""}" title="フレーズを単語帳に保存">${isSaved ? "★" : "☆"}</button>`;
-    h += `<button class="spk" style="margin-left:0" title="発音">🔊</button></div>`;
-    h += `<div class="save${isSaved ? " on" : ""}">${isSaved ? "★ フレーズとして保存済み（帯をクリックで削除）" : "帯をクリックするとフレーズとして保存します"}</div>`;
+    h += `<button class="savebtn${isSaved ? " on" : ""}" title="フレーズを単語帳に保存">${starSvg(isSaved)}</button>`;
+    h += `<button class="spk" style="margin-left:0" title="発音">${SPK_SVG}</button></div>`;
+    h += `<div class="save${isSaved ? " on" : ""}">${isSaved ? "フレーズとして保存済み（帯をクリックで削除）" : "帯をクリックするとフレーズとして保存します"}</div>`;
     if (ja && ja.main) h += `<div class="ja">${esc(ja.main)}</div>`;
     else h += `<div class="muted">意味を取得できませんでした</div>`;
     for (const p of (ja && ja.byPos) || [])
@@ -1396,10 +1401,10 @@
     if (!phrase || !box || box.style.display === "none") return;
     const sb = box.querySelector(".savebtn");
     const line = box.querySelector(".save");
-    if (sb) { sb.classList.toggle("on", saved); sb.textContent = saved ? "★" : "☆"; }
+    if (sb) { sb.classList.toggle("on", saved); sb.innerHTML = starSvg(saved); }
     if (line) {
       line.classList.toggle("on", saved);
-      line.textContent = saved ? "★ フレーズとして保存しました（帯をもう一度クリックで削除）" : "単語帳から削除しました";
+      line.textContent = saved ? "フレーズとして保存しました（帯をもう一度クリックで削除）" : "単語帳から削除しました";
     }
   }
   window.__subdictDiag = () => ({
@@ -1580,7 +1585,7 @@
     // Meemory へは、単語帳が増えたこと（background の storage.onChanged）でも送るが、念のためここからも直接頼む（同じ単語を2回送っても Meemory 側は1つ）
     try {
       chrome.runtime.sendMessage({ type: "meemoryNow", keys: [key] }).then((r) => {
-        if (r && r.noAuth) { const line = box && box.querySelector(".save"); if (line && line.classList.contains("on")) line.textContent = "★ 保存しました。Meemory と連携していないので、Meemory には送られません（拡張機能のアイコンから連携できます）"; }
+        if (r && r.noAuth) { const line = box && box.querySelector(".save"); if (line && line.classList.contains("on")) line.textContent = "保存しました。Meemory と連携していないので、Meemory には送られません（拡張機能のアイコンから連携できます）"; }
       }).catch(() => {});
     } catch {}
     // 意味・文の訳がまだなら取りに行って保存し直す
@@ -1606,10 +1611,10 @@
     if (current && box && box.style.display !== "none") {
       const sb = box.querySelector(".savebtn");
       const line = box.querySelector(".save");
-      if (sb) { sb.classList.toggle("on", saved); sb.textContent = saved ? "★" : "☆"; }
+      if (sb) { sb.classList.toggle("on", saved); sb.innerHTML = starSvg(saved); }
       if (line) {
         line.classList.toggle("on", saved);
-        line.textContent = saved ? "★ 単語帳に保存しました（もう一度クリックで削除）" : "単語帳から削除しました";
+        line.textContent = saved ? "単語帳に保存しました（もう一度クリックで削除）" : "単語帳から削除しました";
       }
     }
   }
@@ -1714,7 +1719,7 @@
   // この機能がないブラウザだけ、従来の「黄色い文字を重ねる」方式を使う。
   const HL_NAME = "subdict-saved";
   const canHighlight = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";
-  const HL_CSS = `::highlight(${HL_NAME}) { color: #ffe14d; -webkit-text-fill-color: #ffe14d; }`;
+  const HL_CSS = `::highlight(${HL_NAME}) { color: #b9e86a; -webkit-text-fill-color: #b9e86a; }`;
   const styledRoots = new WeakSet();
   function ensureHighlightCss(root) {
     if (styledRoots.has(root)) return;
@@ -2609,8 +2614,8 @@
   // ---- 表示（CSS Custom Highlight で文字の色だけ変える） ----
   const SYNC_CSS = `::highlight(subdict-future){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;}
 ::highlight(subdict-dim){color:rgba(255,255,255,.38);-webkit-text-fill-color:rgba(255,255,255,.38);}
-::highlight(subdict-now){color:#7fdcff;-webkit-text-fill-color:#7fdcff;}
-::highlight(subdict-dimsaved){color:rgba(255,225,77,.42);-webkit-text-fill-color:rgba(255,225,77,.42);}`;
+::highlight(subdict-now){color:#c8f07a;-webkit-text-fill-color:#c8f07a;}
+::highlight(subdict-dimsaved){color:rgba(185,232,106,.45);-webkit-text-fill-color:rgba(185,232,106,.45);}`;
   const syncRoots = new WeakSet();
   function ensureSyncCss(root) {
     if (syncRoots.has(root)) return;
@@ -2722,7 +2727,7 @@
       ensureUI(); attachHost();
       const d = document.createElement("div");
       d.textContent = "ずれを記録しました（診断ログに入ります）";
-      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border:1px solid #8cc63f;border-radius:999px;pointer-events:none;transition:opacity .3s";
       shadow.appendChild(d);
       setTimeout(() => { d.style.opacity = "0"; }, 1200);
       setTimeout(() => d.remove(), 1600);
@@ -2741,7 +2746,7 @@
       ensureUI(); attachHost();
       const d = document.createElement("div");
       d.textContent = "SubBleatが止められたか、入れ直されました。使うときは ⌘R でページを読み込み直してください";
-      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .3s";
+      d.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,22,28,.88);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:8px 16px;border:1px solid #8cc63f;border-radius:999px;pointer-events:none;transition:opacity .3s";
       shadow.appendChild(d);
       setTimeout(() => { d.style.opacity = "0"; }, 6000);
       setTimeout(() => d.remove(), 6400);
@@ -3634,12 +3639,12 @@
     .wbBtn.show { opacity: 1; transform: none; pointer-events: auto; }
     .wbBtn.show:hover { filter: brightness(1.2); }
     .wbBtn.show:active { transform: scale(.94); transition-duration: .08s; }
-    .wbBtn b { color: #ffd84d; }
+    .wbBtn b { color: #b9e86a; }
     .wbBtn.ico { box-sizing: border-box; width: 38px; height: 36px; padding: 0; justify-content: center; }
     .wbBtn.ico svg { width: 22px; height: 22px; flex: none; }
     .wbBtn.ico .n { position: absolute; right: -6px; bottom: -5px; min-width: 16px; box-sizing: border-box; padding: 0 4px; font-size: 10px; line-height: 16px; text-align: center; }
     .wbBtn.ico .n:empty { display: none; }
-    .wbBtn .n { display: inline-block; background: #5a4a00; color: #ffd84d; border-radius: 999px; padding: 0 8px; font-size: 12px; }
+    .wbBtn .n { display: inline-block; background: #262a33; color: #b9e86a; border-radius: 999px; padding: 0 8px; font-size: 12px; }
     .wbBtn .n.bump { animation: wbBump .35s ${WBE}; }
     @keyframes wbBump { 40% { transform: scale(1.35); } }
     .wbPanel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483645; width: min(420px, 92vw); background: #1c1f26; color: #e9ebef;
@@ -3658,10 +3663,10 @@
     .wx:hover { background: #2d3340; color: #fff; transform: rotate(90deg); }
     .wx:active { transform: rotate(90deg) scale(.88); }
     .wseg { display: flex; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; padding: 2px; position: relative; }
-    .wseg::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); background: #262a33; border-radius: 6px; transition: transform .32s ${WBE}; }
+    .wseg::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); background: #8cc63f; border-radius: 6px; transition: transform .32s ${WBE}; }
     .wseg.r::before { transform: translateX(100%); }
     .wseg button { all: unset; position: relative; flex: 1; text-align: center; padding: 4px 0; border-radius: 6px; font-size: 13px; color: #8f98a8; transition: color .2s; }
-    .wseg button.on { color: #fff; font-weight: 600; }
+    .wseg button.on { color: #0f3d24; font-weight: 600; }
     .wseg button:active { transform: scale(.96); }
     .wsrow { display: flex; gap: 6px; position: relative; }
     .wq { flex: 1; min-width: 0; width: 100%; background: #0f1115; border: 1px solid #2c313c; color: #e9ebef; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; cursor: text; }
@@ -3673,7 +3678,7 @@
     .wmb svg { width: 18px; height: 18px; }
     .wmb svg path { transition: transform .3s ${WBE}; transform-origin: center; }
     .wmb.on svg path { transform: scaleX(.75); }
-    .wmb .dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #ffd84d; transform: scale(0); transition: transform .3s cubic-bezier(.34,1.8,.64,1); }
+    .wmb .dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #8cc63f; transform: scale(0); transition: transform .3s cubic-bezier(.34,1.8,.64,1); }
     .wmb.filtered .dot { transform: scale(1); }
     .wmenu { position: absolute; top: 40px; right: 0; z-index: 3; width: 210px; background: #232731; border: 1px solid #3a3f4b; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 6px;
       transform-origin: top right; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.94); transition: opacity .16s, transform .18s, visibility 0s .18s; }
@@ -3684,7 +3689,7 @@
     .wmenu button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 13px; color: #e6e8ec; transition: background .12s; }
     .wmenu button:hover { background: #2f3440; }
     .wmenu button:active { transform: scale(.97); }
-    .wmenu .ck { width: 14px; color: #ffd84d; font-weight: 700; }
+    .wmenu .ck { width: 14px; color: #b9e86a; font-weight: 700; }
     .wmenu .c { margin-left: auto; color: #8f98a8; font-size: 11px; }
     .wmenu hr { border: 0; border-top: 1px solid #2c313c; margin: 4px 2px; }
     .wlist { overflow-y: auto; padding: 8px 10px 14px; flex: 1; overscroll-behavior: contain; }
@@ -3699,7 +3704,7 @@
     .wtop { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
     .ww { font-size: 15px; font-weight: 700; color: #fff; flex: none; }
     .wpr { color: #8f98a8; font-size: 11px; flex: none; }
-    .wja { color: #ffd84d; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .wja { color: #b9e86a; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .wact { margin-left: auto; display: flex; gap: 4px; flex: none; }
     .wact button { all: unset; background: #2d3340; color: #ddd; border-radius: 5px; padding: 0 6px; font-size: 11px; line-height: 20px; transition: background .15s, color .15s, transform .1s; }
     .wact button:hover { background: #3b4352; }
@@ -3710,7 +3715,7 @@
     @keyframes wbShake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
     .wctx { font-size: 12px; color: #dfe2e7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
     .wc.open .wctx { white-space: normal; }
-    .whl { background: rgba(255,214,0,.28); color: #ffe066; border-radius: 3px; padding: 0 2px; }
+    .whl { background: rgba(140,198,63,.34); color: #cdf58a; border-radius: 3px; padding: 0 2px; }
     .wsja { color: #c9ced6; font-size: 12px; display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s ${WBE}, opacity .25s; }
     .wsja > div { overflow: hidden; }
     .wc.open .wsja { grid-template-rows: 1fr; opacity: 1; }
@@ -3720,7 +3725,7 @@
     .wpf.disney { background: #1b3a8c; } .wpf.netflix { background: #b1060f; } .wpf.youtube { background: #c4302b; } .wpf.prime { background: #1a6fa8; }
     .wempty { text-align: center; color: #8f98a8; padding: 40px 10px; animation: wbIn .4s ${WBE} both; }
     .wfoot { padding: 8px 12px; border-top: 1px solid #2c313c; color: #8f98a8; font-size: 12px; display: flex; gap: 8px; align-items: center; }
-    .wfoot button { all: unset; margin-left: auto; color: #6ebeff; }
+    .wfoot button { all: unset; margin-left: auto; color: #8cc63f; }
     .wfoot button:hover { text-decoration: underline; }
     /* ---- v3.11.0：送り先（Meemory の単語帳）と、単語ごとの送るボタン ---- */
     .dst { position: relative; }
@@ -3737,10 +3742,10 @@
     .dbtn .dc { color: #8f98a8; font-size: 12px; flex: none; }
     .dbtn .dc.bump { animation: wbBump .35s ${WBE}; }
     .dbtn .sy { margin-left: auto; flex: none; font-size: 11px; color: #8f98a8; display: flex; align-items: center; gap: 5px; }
-    .dbtn .sy .dt { width: 7px; height: 7px; border-radius: 50%; background: #5fd08f; }
-    .dbtn .sy.ing .dt { background: #ffd84d; animation: wbSyP 1s ease-out infinite; }
+    .dbtn .sy .dt { width: 7px; height: 7px; border-radius: 50%; background: #8cc63f; }
+    .dbtn .sy.ing .dt { background: #8cc63f; animation: wbSyP 1s ease-out infinite; }
     .dbtn .sy.bad .dt { background: #e0685a; }
-    @keyframes wbSyP { from { box-shadow: 0 0 0 0 #ffd84d88; } to { box-shadow: 0 0 0 6px #ffd84d00; } }
+    @keyframes wbSyP { from { box-shadow: 0 0 0 0 #8cc63f88; } to { box-shadow: 0 0 0 6px #8cc63f00; } }
     .dbtn .cv { flex: none; color: #aaa; transition: transform .3s ${WBE}; }
     .dbtn.on .cv { transform: rotate(180deg); }
     .dmenu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 4; background: #232731; border: 1px solid #3a3f4b; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 6px;
@@ -3753,14 +3758,14 @@
     .dmenu .it { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; color: #e6e8ec; transition: background .12s; }
     .dmenu .it:hover { background: #2f3440; }
     .dmenu .it:active { transform: scale(.98); }
-    .dmenu .ck { width: 14px; color: #ffd84d; font-weight: 700; flex: none; }
+    .dmenu .ck { width: 14px; color: #b9e86a; font-weight: 700; flex: none; }
     .dmenu .c { margin-left: auto; color: #8f98a8; font-size: 11px; flex: none; }
     .dmenu .it .nn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dmenu .it.new2 { animation: wbNewIn .5s cubic-bezier(.34,1.56,.64,1) both; }
     @keyframes wbNewIn { 0% { opacity: 0; transform: scale(.8); } 60% { background: #3b4b6a; } }
     .dmenu .em { color: #8f98a8; font-size: 12px; padding: 4px 8px; }
     .dmenu hr { border: 0; border-top: 1px solid #2c313c; margin: 4px 2px; }
-    .dmenu .mk { color: #6ebeff; }
+    .dmenu .mk { color: #8cc63f; }
     .dmenu .mk .pl { display: inline-grid; place-items: center; width: 14px; font-weight: 700; transition: transform .3s ${WBE}; }
     .dmenu .mk:hover .pl { transform: rotate(90deg); }
     .nf { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ${WBE}; }
@@ -3768,9 +3773,9 @@
     .nf > div { overflow: hidden; }
     .nf .row { display: flex; gap: 6px; padding: 4px 4px 2px; }
     .nf input { flex: 1; min-width: 0; background: #0f1115; border: 1px solid #4a5160; color: #e9ebef; border-radius: 7px; padding: 6px 9px; font: inherit; font-size: 14px; outline: none; cursor: text; }
-    .nf input:focus { border-color: #6ebeff; }
+    .nf input:focus { border-color: #8cc63f; }
     .nf input.bad { animation: wbShake .3s ease; border-color: #c0564a; }
-    .nf .ok { all: unset; flex: none; background: #ffd84d; color: #1c1f26; font-weight: 700; font-size: 13px; border-radius: 7px; padding: 0 12px; transition: filter .12s, transform .1s; }
+    .nf .ok { all: unset; flex: none; background: #8cc63f; color: #0f3d24; font-weight: 700; font-size: 13px; border-radius: 7px; padding: 0 12px; transition: filter .12s, transform .1s; }
     .nf .ok:hover { filter: brightness(1.08); }
     .nf .ok:active { transform: scale(.92); }
     .nf .nt { font-size: 11px; color: #8f98a8; padding: 2px 6px 4px; }
@@ -3784,15 +3789,15 @@
       transition: background .2s, border-color .2s, transform .12s; }
     .st svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ${WBE}; }
     .st.none { width: 0; border: 0; visibility: hidden; }
-    .st.wait { background: #2c2a1a; color: #ffd84d; border: 1px solid #5a4a00; }
-    .st.go { background: transparent; color: #ffd84d; border: 1.5px solid #8a7520; cursor: pointer; }
-    .st.go:hover { background: #3a3313; border-color: #ffd84d; transform: scale(1.08); }
+    .st.wait { background: #262a33; color: #b9e86a; border: 1px solid #4a5163; }
+    .st.go { background: transparent; color: #8cc63f; border: 1.5px solid #5f8a2a; cursor: pointer; }
+    .st.go:hover { background: #262a33; border-color: #8cc63f; transform: scale(1.08); }
     .st.go:hover svg { transform: translateX(2px); }
     .st.go:active { transform: scale(.88); }
-    .st.go.ing { pointer-events: none; border-color: #ffd84d; }
+    .st.go.ing { pointer-events: none; border-color: #8cc63f; }
     .st.go.ing svg { animation: wbFly .45s cubic-bezier(.5,0,.75,0) forwards; }
     @keyframes wbFly { to { transform: translateX(18px); opacity: 0; } }
-    .st.go.ing::after { content: ""; position: absolute; top: 2px; left: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid #ffd84d; border-right-color: transparent;
+    .st.go.ing::after { content: ""; position: absolute; top: 2px; left: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid #8cc63f; border-right-color: transparent;
       opacity: 0; animation: wbSpinIn .6s linear .25s infinite; }
     @keyframes wbSpinIn { from { opacity: 1; transform: rotate(0); } to { opacity: 1; transform: rotate(360deg); } }
     .sp { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: wbSpin 1s linear infinite; display: inline-block; box-sizing: border-box; }
@@ -3807,7 +3812,7 @@
       font: 12px/1.5 -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.6); pointer-events: none;
       opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .25s ${WBE}; }
     .wtip.on { opacity: 1; transform: none; }
-    .wtip b { color: #ffd84d; }
+    .wtip b { color: #8cc63f; }
     .wtip .g { color: #8f98a8; }
     .wtip::after { content: ""; position: absolute; bottom: -5px; left: var(--ax, 14px); width: 8px; height: 8px; background: #0f1115; border-right: 1px solid #3a3f4b; border-bottom: 1px solid #3a3f4b; transform: rotate(45deg); }
     .wtip.dn::after { bottom: auto; top: -5px; transform: rotate(-135deg); }
@@ -3815,15 +3820,15 @@
     .wsend.open { grid-template-rows: 1fr; border-top-color: #2c313c; }
     .wsend > div { overflow: hidden; }
     .wsend .in2 { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; color: #c9ced6; }
-    .wsend .in2 b { color: #ffd84d; }
-    .wsend .all { all: unset; margin-left: auto; flex: none; background: #ffd84d; color: #1c1f26; font-weight: 700; border-radius: 7px; padding: 5px 12px; font-size: 12px; transition: filter .12s, transform .1s, opacity .2s; }
+    .wsend .in2 b { color: #8cc63f; }
+    .wsend .all { all: unset; margin-left: auto; flex: none; background: #8cc63f; color: #0f3d24; font-weight: 700; border-radius: 7px; padding: 5px 12px; font-size: 12px; transition: filter .12s, transform .1s, opacity .2s; }
     .wsend .all:hover { filter: brightness(1.08); }
     .wsend .all:active { transform: scale(.93); }
     .wsend .all.busy { opacity: .5; pointer-events: none; }
     .wtoast { position: absolute; left: 50%; top: 12px; z-index: 5; transform: translate(-50%, -16px); opacity: 0; background: #232731; border: 1px solid #3a3f4b; color: #fff; border-radius: 999px;
       padding: 7px 14px; font-size: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); transition: opacity .2s, transform .35s ${WBE}; pointer-events: none; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
     .wtoast.on { opacity: 1; transform: translate(-50%, 0); }
-    .wtoast b { color: #ffd84d; }
+    .wtoast b { color: #8cc63f; }
     @media (prefers-reduced-motion: reduce) { .wbBtn, .wbPanel, .wbPanel *, .wtip { animation: none !important; transition: none !important; } }`;
 
   function wbEnsure() {
@@ -3833,10 +3838,10 @@
     st.textContent = WB_CSS;
     const wrap = document.createElement("div");
     wrap.innerHTML = `
-      <button class="wbBtn ico" title="単語帳を開く" aria-label="単語帳を開く"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/></svg><span class="n"></span></button>
+      <button class="wbBtn ico" title="単語帳を開く" aria-label="単語帳を開く"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/></svg><span class="n"></span></button>
       <div class="wbPanel" role="dialog" aria-label="単語帳">
         <div class="wph">
-          <div class="wrow"><h2>📒 単語帳</h2><span class="wcnt"></span><button class="wx" title="閉じる（Esc）">✕</button></div>
+          <div class="wrow"><h2>単語帳</h2><span class="wcnt"></span><button class="wx" title="閉じる（Esc）">✕</button></div>
           <div class="dst">
             <button class="dbtn off"><span class="lb">送り先</span><span class="nm">Meemory を読み込み中…</span><span class="dc"></span><span class="sy"><i class="dt"></i><span class="syt"></span></span><span class="cv">▾</span></button>
             <div class="dmenu"></div>
@@ -3951,7 +3956,7 @@
       const pf = pfKey(v);
       return `<div class="wc${anim ? " in" : ""}${wbOpenCards.has(v.key) ? " open" : ""}" data-key="${esc(v.key)}"${anim ? ` style="animation-delay:${Math.min(i, 10) * 35 + (anim === "panel" ? 120 : 0)}ms"` : ""}>
         <div class="wtop"><span class="ww">${esc(v.word || v.base)}</span>${v.phonetic ? `<span class="wpr">${esc(v.phonetic)}</span>` : ""}<span class="wja">${esc(v.ja || "")}</span>
-          <span class="wact"><button class="wspk" title="発音">🔊</button><button class="wdel">削除</button></span></div>
+          <span class="wact"><button class="wspk" title="発音">${SPK_SVG}</button><button class="wdel">削除</button></span></div>
         ${v.sentence ? `<div class="wctx">${wbSentence(v)}</div>` : ""}
         <div class="wsja"><div>${(v.terms || []).map((t) => esc(`${t.pos}: ${(t.terms || []).join("、")}`)).join("<br>")}${v.sentenceJa ? (v.terms && v.terms.length ? "<br>" : "") + esc(v.sentenceJa) : ""}</div></div>
         <div class="wmeta"><span class="wpf ${pf}">${esc(PLATFORMS[pf] || pf)}</span>${v.title ? `<span class="tt">${esc(v.title)}</span>` : ""}<span>・ ${wbDate(v.savedAt)}</span>${mmStHtml(v.key)}</div>
@@ -4286,22 +4291,22 @@
   const AI_CSS = `
     .aiBtn { top: 118px; }
     .aiBtn.show { transition-delay: .05s; }
-    .aiBtn b { color: #9fd0ff; }
-    .aiBtn .sp4 { width: 8px; height: 8px; border-radius: 50%; background: #6ebeff; box-shadow: 0 0 0 0 #6ebeff99; animation: aiSp4 1.8s ease-out infinite; }
-    @keyframes aiSp4 { to { box-shadow: 0 0 0 7px #6ebeff00; } }
+    .aiBtn b { color: #b9e86a; }
+    .aiBtn .sp4 { width: 8px; height: 8px; border-radius: 50%; background: #8cc63f; box-shadow: 0 0 0 0 #8cc63f99; animation: aiSp4 1.8s ease-out infinite; }
+    @keyframes aiSp4 { to { box-shadow: 0 0 0 7px #8cc63f00; } }
     .aiPanel .ctx { display: flex; align-items: center; gap: 8px; background: #0f1115; border: 1px solid #2c313c; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #c9ced6; }
     .aiPanel .ctx .t { font-weight: 700; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .aiPanel .ctx .at { flex: none; color: #8f98a8; }
-    .aiPanel .sw { all: unset; margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; cursor: pointer; color: #8fe3b3; font-size: 11px; font-weight: 700; border-radius: 999px;
-      padding: 2px 8px 2px 4px; background: #1d3a2b; border: 1px solid #2e5a42; transition: background .25s, color .25s, border-color .25s, transform .1s; }
-    .aiPanel .sw i { width: 14px; height: 14px; border-radius: 50%; background: #8fe3b3; transition: background .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }
+    .aiPanel .sw { all: unset; margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; cursor: pointer; color: #cdf58a; font-size: 11px; font-weight: 700; border-radius: 999px;
+      padding: 2px 8px 2px 4px; background: #2d3340; border: 1px solid #3a3f4b; transition: background .25s, color .25s, border-color .25s, transform .1s; }
+    .aiPanel .sw i { width: 14px; height: 14px; border-radius: 50%; background: #8cc63f; transition: background .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }
     .aiPanel .sw.off { color: #ffb3a8; background: #3a2226; border-color: #5a2e33; }
     .aiPanel .sw.off i { background: #ffb3a8; transform: rotate(180deg) scale(.85); }
     .aiPanel .sw:active { transform: scale(.94); }
     .aiPanel .chat { flex: 1; overflow-y: auto; padding: 12px 12px 6px; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
     .aiPanel .sg { display: flex; flex-direction: column; gap: 10px; }
     .aiPanel .lb2 { color: #8f98a8; font-size: 11px; display: flex; align-items: center; gap: 6px; margin: 2px 2px -2px; }
-    .aiPanel .lb2 .rf { all: unset; margin-left: auto; cursor: pointer; color: #6ebeff; font-size: 11px; display: flex; align-items: center; gap: 4px; border-radius: 6px; padding: 1px 6px; transition: background .15s; }
+    .aiPanel .lb2 .rf { all: unset; margin-left: auto; cursor: pointer; color: #8cc63f; font-size: 11px; display: flex; align-items: center; gap: 4px; border-radius: 6px; padding: 1px 6px; transition: background .15s; }
     .aiPanel .lb2 .rf:hover { background: #2d3340; }
     .aiPanel .lb2 .rf svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transition: transform .5s ${WBE}; }
     .aiPanel .lb2 .rf.spin svg { transform: rotate(360deg); }
@@ -4310,27 +4315,27 @@
       display: flex; gap: 8px; align-items: flex-start; transition: background .15s, border-color .15s, transform .1s; }
     .aiPanel .chip:hover { background: #1d2129; border-color: #4a5160; }
     .aiPanel .chip:active { transform: scale(.98); }
-    .aiPanel .chip .q { color: #6ebeff; font-weight: 700; flex: none; }
+    .aiPanel .chip .q { color: #8cc63f; font-weight: 700; flex: none; }
     .aiPanel .chip.in { animation: aiCIn .45s ${WBE} both; }
     @keyframes aiCIn { from { opacity: 0; transform: translateY(8px); } }
     .aiPanel .chip.used { opacity: .45; }
     .aiPanel .sk { height: 36px; border-radius: 10px; background: linear-gradient(90deg, #15181e 0%, #232833 50%, #15181e 100%); background-size: 200% 100%; animation: aiSk 1.1s linear infinite; border: 1px solid #2c313c; }
     @keyframes aiSk { from { background-position: 200% 0; } to { background-position: 0 0; } }
     .aiPanel .note { font-size: 12px; color: #c9ced6; background: #15181e; border: 1px dashed #3a3f4b; border-radius: 10px; padding: 8px 12px; line-height: 1.55; }
-    .aiPanel .note b { color: #ffd84d; }
+    .aiPanel .note b { color: #b9e86a; }
     .aiPanel .fix { display: flex; flex-wrap: wrap; gap: 6px; }
     .aiPanel .pill { all: unset; cursor: pointer; background: #262a33; border: 1px solid #3a3f4b; color: #dfe2e7; border-radius: 999px; padding: 4px 11px; font-size: 12px; transition: background .15s, border-color .15s, transform .1s; }
     .aiPanel .pill:hover { background: #2f3440; border-color: #4a5160; }
     .aiPanel .pill:active { transform: scale(.93); }
-    .aiPanel .me { align-self: flex-end; max-width: 85%; background: #2b3a55; color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 14px; line-height: 1.6;
+    .aiPanel .me { align-self: flex-end; max-width: 85%; background: #262a33; color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 14px; line-height: 1.6;
       animation: aiMeIn .35s cubic-bezier(.34,1.56,.64,1) both; transform-origin: bottom right; overflow-wrap: anywhere; }
     @keyframes aiMeIn { from { opacity: 0; transform: scale(.85) translateY(8px); } }
     .aiPanel .ab { align-self: flex-start; max-width: 94%; background: #15181e; border: 1px solid #2c313c; border-radius: 14px 14px 14px 4px; padding: 10px 12px; font-size: 14px; line-height: 1.7; color: #e9ebef;
       animation: wbIn .35s ${WBE} both; overflow-wrap: anywhere; user-select: text; cursor: text; }
-    .aiPanel .ab b { color: #ffd84d; font-weight: 700; }
+    .aiPanel .ab b { color: #b9e86a; font-weight: 700; }
     .aiPanel .ab .src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .aiPanel .ab .src span { font-size: 11px; color: #9fd0ff; background: #1b2a40; border-radius: 6px; padding: 1px 7px; animation: aiCIn .4s ${WBE} both; }
-    .aiPanel .ab .cur { display: inline-block; width: 7px; height: 15px; background: #9fd0ff; vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: aiBlink .8s steps(1) infinite; }
+    .aiPanel .ab .src span { font-size: 11px; color: #cdf58a; background: #2d3340; border-radius: 6px; padding: 1px 7px; animation: aiCIn .4s ${WBE} both; }
+    .aiPanel .ab .cur { display: inline-block; width: 7px; height: 15px; background: #8cc63f; vertical-align: -2px; margin-left: 2px; border-radius: 1px; animation: aiBlink .8s steps(1) infinite; }
     @keyframes aiBlink { 50% { opacity: 0; } }
     .aiPanel .ab .er { color: #ff9d90; font-size: 13px; }
     .aiPanel .ab .stp { color: #8f98a8; font-size: 12px; margin-top: 4px; }
@@ -4343,12 +4348,12 @@
     .aiPanel .ab .acts button { all: unset; cursor: pointer; background: #2d3340; color: #ddd; border-radius: 5px; padding: 0 7px; font-size: 11px; line-height: 20px; transition: background .15s, transform .1s; }
     .aiPanel .ab .acts button:hover { background: #3b4352; }
     .aiPanel .ab .acts button:active { transform: scale(.9); }
-    .aiPanel .ab .acts button.ok { background: #1d3a2b; color: #8fe3b3; }
+    .aiPanel .ab .acts button.ok { background: #2d3340; color: #b9e86a; }
     .aiPanel .inp { border-top: 1px solid #2c313c; padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; }
     .aiPanel .inp textarea { flex: 1; min-width: 0; resize: none; background: #0f1115; border: 1px solid #2c313c; color: #e9ebef; border-radius: 10px; padding: 8px 11px; font: inherit; font-size: 14px; line-height: 1.45;
       outline: none; max-height: 110px; transition: border-color .15s, opacity .2s; cursor: text; }
     .aiPanel .inp textarea:focus { border-color: #4a5160; }
-    .aiPanel .go { all: unset; flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: #ffd84d; color: #1c1f26;
+    .aiPanel .go { all: unset; flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: #8cc63f; color: #0f3d24;
       transition: filter .12s, transform .15s, opacity .2s, background .2s; }
     .aiPanel .go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ${WBE}; }
     .aiPanel .go:hover { filter: brightness(1.08); }
@@ -4361,11 +4366,11 @@
     .aiPanel .cap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ${WBE}; }
     .aiPanel .cap.on { grid-template-rows: 1fr; }
     .aiPanel .cap > div { overflow: hidden; }
-    .aiPanel .cap .in3 { margin: 10px 12px 0; background: #2c2a1a; border: 1px solid #5a4a00; border-radius: 10px; padding: 9px 12px; font-size: 12px; line-height: 1.55; color: #f3e6b0; display: flex; gap: 10px; align-items: center; }
-    .aiPanel .cap .in3 b { color: #ffd84d; }
-    .aiPanel .cap .ring { flex: none; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#ffd84d var(--p, 0%), #3a3313 0); display: grid; place-items: center; }
-    .aiPanel .cap .ring::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #2c2a1a; }
-    .aiPanel .cap .cd { font-variant-numeric: tabular-nums; color: #ffd84d; font-weight: 700; }
+    .aiPanel .cap .in3 { margin: 10px 12px 0; background: #2d3340; border: 1px solid #3a3f4b; border-radius: 10px; padding: 9px 12px; font-size: 12px; line-height: 1.55; color: #e9ebef; display: flex; gap: 10px; align-items: center; }
+    .aiPanel .cap .in3 b { color: #b9e86a; }
+    .aiPanel .cap .ring { flex: none; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#8cc63f var(--p, 0%), #15181e 0); display: grid; place-items: center; }
+    .aiPanel .cap .ring::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #2d3340; }
+    .aiPanel .cap .cd { font-variant-numeric: tabular-nums; color: #b9e86a; font-weight: 700; }
     .aiPanel.capped .chip, .aiPanel.capped .pill, .aiPanel.nokey .chip, .aiPanel.nokey .pill { opacity: .4; pointer-events: none; }
     .aiPanel.capped .inp textarea, .aiPanel.nokey .inp textarea { opacity: .5; }
     .aiPanel .wfoot { border-top: 0; padding: 0 12px 8px; font-size: 11px; }
@@ -4374,7 +4379,7 @@
     .aiPanel .prov + .wx { margin-left: 0; }
     .aiPanel .prov button { all: unset; cursor: pointer; font-size: 11px; font-weight: 700; color: #8f98a8; padding: 2px 9px; border-radius: 999px; transition: background .2s, color .2s, transform .1s; }
     .aiPanel .prov button:hover { color: #dfe2e7; }
-    .aiPanel .prov button.on { background: #2b3a55; color: #fff; }
+    .aiPanel .prov button.on { background: #8cc63f; color: #0f3d24; }
     .aiPanel .prov button:active { transform: scale(.94); }
     .aiPanel .ab .acts .mdl { font-size: 10px; color: #8f98a8; margin-left: auto; align-self: center; }
     @media (prefers-reduced-motion: reduce) { .aiBtn .sp4 { animation: none !important; } }`;
@@ -4456,10 +4461,10 @@
     st.textContent = AI_CSS;
     const wrap = document.createElement("div");
     wrap.innerHTML = `
-      <button class="wbBtn ico aiBtn" title="いまのシーンについて AI に聞く" aria-label="AIに聞く"><svg viewBox="0 0 24 24"><path fill="#9fd0ff" d="M12 2Q13.5 10.5 21 12Q13.5 13.5 12 22Q10.5 13.5 3 12Q10.5 10.5 12 2Z"/></svg></button>
+      <button class="wbBtn ico aiBtn" title="いまのシーンについて AI に聞く" aria-label="AIに聞く"><svg viewBox="0 0 24 24"><path fill="#8cc63f" d="M12 2Q13.5 10.5 21 12Q13.5 13.5 12 22Q10.5 13.5 3 12Q10.5 10.5 12 2Z"/></svg></button>
       <div class="wbPanel aiPanel" role="dialog" aria-label="AIに聞く">
         <div class="wph">
-          <div class="wrow"><h2>💬 AIに聞く</h2><div class="prov" title="答える AI を切り替える"><button data-p="gemini">Gemini</button><button data-p="claude">Haiku</button></div><button class="wx" title="閉じる（Esc）">✕</button></div>
+          <div class="wrow"><h2>AIに聞く</h2><div class="prov" title="答える AI を切り替える"><button data-p="gemini">Gemini</button><button data-p="claude">Haiku</button></div><button class="wx" title="閉じる（Esc）">✕</button></div>
           <div class="ctx"><span class="t"></span><span class="at"></span><button class="sw" data-tip="${AI_TIP_NO}"><i></i><span class="swT">ネタバレなし</span></button></div>
         </div>
         <div class="chat"></div>
@@ -4577,7 +4582,7 @@
       transition: height .34s cubic-bezier(.4,0,.2,1), width .24s cubic-bezier(.4,0,.2,1), border-radius .24s, right .24s cubic-bezier(.4,0,.2,1), border-color .2s, background .2s, opacity .22s .08s, transform .32s cubic-bezier(.22,1,.36,1) .08s, visibility 0s .34s; }
     .sbg.show { opacity: 1; visibility: visible; transform: none; pointer-events: auto;
       transition: height .34s cubic-bezier(.4,0,.2,1), width .24s cubic-bezier(.4,0,.2,1), border-radius .24s, right .24s cubic-bezier(.4,0,.2,1), border-color .2s, background .2s, opacity .22s .08s, transform .32s cubic-bezier(.22,1,.36,1) .08s, visibility 0s; }
-    .sbg.show.open { width: 46px; right: 20px; height: 177px; border-radius: 23px; border: 2px solid #ffd600; background: rgba(17,17,17,.94); cursor: default;
+    .sbg.show.open { width: 46px; right: 20px; height: 177px; border-radius: 23px; border: 2px solid #8cc63f; background: rgba(17,17,17,.94); cursor: default;
       transition: height .46s cubic-bezier(.34,1.4,.64,1) .1s, width .3s cubic-bezier(.34,1.56,.64,1), border-radius .3s, right .3s cubic-bezier(.34,1.56,.64,1), border-color .2s, background .2s; }
     .sbg .gear { position: absolute; left: 50%; top: 17px; width: 22px; height: 22px; margin: -11px 0 0 -11px; transition: transform .34s cubic-bezier(.34,1.56,.64,1) .12s, opacity .2s .14s; }
     .sbg.open .gear { transform: rotate(270deg) scale(.2); opacity: 0; pointer-events: none; transition: transform .32s cubic-bezier(.5,0,.75,0), opacity .14s .18s; }
@@ -4590,8 +4595,8 @@
     .sbg.open button:hover { background: #3b3b3b; transform: scale(1.1); }
     .sbg.open button:active, .sbg.open button.press { transform: scale(.92); }
     .sbg button:focus-visible { outline: 2px solid #fff; }
-    .sbg.open button.lang { height: 30px; background: #ffd600; color: #111; }
-    .sbg.open button.lang:hover { background: #ffe14d; }
+    .sbg.open button.lang { height: 30px; background: #8cc63f; color: #0f3d24; }
+    .sbg.open button.lang:hover { background: #a6dc52; }
     .sbg button.lang b { font-size: 10px; }
     .sbg button.lang b.one { font-size: 13px; }
     .sbg button b { display: block; font-weight: 700; }
@@ -4661,7 +4666,7 @@
   }
   function sbFlash(keys) {
     for (const key of keys) for (const el of sbSubEls(key))
-      sbAnim(el, [{ color: "#ffd600", textShadow: "0 0 8px #ffd600" }, { color: "#ffd600", textShadow: "0 0 8px #ffd600", offset: 0.55 }, {}], { duration: 650 });
+      sbAnim(el, [{ color: "#b9e86a", textShadow: "0 0 8px #8cc63f" }, { color: "#b9e86a", textShadow: "0 0 8px #8cc63f", offset: 0.55 }, {}], { duration: 650 });
   }
   const sbShake = (el) => sbAnim(el, [{ translate: "0" }, { translate: "-4px" }, { translate: "4px" }, { translate: "-3px" }, { translate: "2px" }, { translate: "0" }], { duration: 320 });
   // 押すと少しだけ、押し続けるとなめらかに変わる
@@ -4764,7 +4769,7 @@
     $("rs").addEventListener("click", () => {
       sbAnim($("rs").firstElementChild, [{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 450, easing: "ease-in-out" });
       sbReset();
-      for (const key of ["subEn", "subJa"]) for (const el of sbSubEls(key)) sbAnim(el, [{}, { textShadow: "0 0 10px #ffd600" }, {}], { duration: 700 });
+      for (const key of ["subEn", "subJa"]) for (const el of sbSubEls(key)) sbAnim(el, [{}, { textShadow: "0 0 10px #8cc63f" }, {}], { duration: 700 });
     });
     sbg.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") { wbOverBtn = true; sbOpen(); } });
     sbg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { wbOverBtn = false; wbIdleArm(); sbClose(350); } });
@@ -4890,7 +4895,7 @@
   function aiSugHtml(r) {
     let body;
     if (r.list) body = `<div class="chips">${r.list.map((q, i) => `<button class="chip in" data-q="${esc(q)}" style="animation-delay:${i * 70}ms"><span class="q">Q</span>${esc(q)}</button>`).join("")}</div>`;
-    else if (r.code === "nokey") body = `<div class="note">AI を使うには、ツールバーの<b>SubBleat</b>のアイコンを押して、「💬 AIに聞く」に、使う AI（${aiStat && aiStat.provider === "claude" ? "Claude" : "Gemini"}）のキーを入れてください。</div>`;
+    else if (r.code === "nokey") body = `<div class="note">AI を使うには、ツールバーの<b>SubBleat</b>のアイコンを押して、「AIに聞く」に、使う AI（${aiStat && aiStat.provider === "claude" ? "Claude" : "Gemini"}）のキーを入れてください。</div>`;
     else if (r.cap) { const d = new Date(r.cap.until); body = `<div class="note">候補は <b>${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}</b> まで出せません。下の質問や、自分で打った質問は聞けます。</div>`; }
     else body = `<div class="note">候補を出せませんでした（${esc(r.msg || "")}）。下の質問や、自分で打った質問は聞けます。</div>`;
     return `<div class="lb2">このシーンで聞きたそうなこと<button class="rf" data-tip="別の質問を出す"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg>ほかの質問</button></div>` +

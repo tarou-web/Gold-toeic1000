@@ -55,7 +55,7 @@ function draw() {
         ${v.phonetic ? `<span class="ph">${esc(v.phonetic)}</span>` : ""}
         ${v.base && v.base.toLowerCase() !== (v.word || "").toLowerCase() ? `<span class="base">原形: ${esc(v.base)}</span>` : ""}
         <span class="actions">
-          <button class="spk" title="発音">🔊</button>
+          <button class="spk" title="発音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
           <button class="del" title="単語帳から削除">削除</button>
         </span>
       </div>
