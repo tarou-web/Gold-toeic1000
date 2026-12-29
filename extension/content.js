@@ -54,10 +54,14 @@
     }
     const r = player.getBoundingClientRect();
     const ctl = !player.classList.contains("ytp-autohide"); // 再生バーが出ているか
-    const fs = Math.round(Math.max(13, Math.round(r.height * 0.034)) * sbK("subEn")); // v3.28.2: 少し小さく（0.042→0.034）。まとまりを2行で出すため
-    const key = (line ? line.start + "|" + line.words.map((x) => x[1]).join(" ") : "") + "|" + fs + "|" + ctl;
+    const fs = Math.round(Math.max(13, Math.round(r.height * 0.034)) * sbK("subEn") * 100) / 100; // v3.28.2: 少し小さく（0.042→0.034）。まとまりを2行で出すため
+    const tkey = line ? line.start + "|" + line.words.map((x) => x[1]).join(" ") : "";
+    const key = tkey + "|" + fs + "|" + ctl;
     if (key === ytOvKey) { sbYtPlace(r, ctl); return; }
+    // v3.39.0: 大きさや再生バーが変わっただけなら作り直さない（作り直すと、大きさを変える間ちらつく）
+    const same = tkey && ytOvKey.startsWith(tkey + "|") && ytOv.firstChild;
     ytOvKey = key;
+    if (same) { ytOv.firstChild.style.fontSize = fs + "px"; sbYtPlace(r, ctl); return; }
     // v3.28.2: 次のまとまりの日本語訳を先に頼んでおく（出たときにすぐ訳が出るように）
     if (line && settings.showJaSub) for (const nx of [line.text, line.next, line.next2]) if (nx) { try { getSentence(nx).catch(() => {}); } catch {} }
     sbYtPlace(r, ctl);
@@ -1015,13 +1019,17 @@
     if (inPopupZone(lastX, lastY)) return; // ポップアップを見ている間はそのまま
 
     const { hit, overText, lineText } = scanAt(lastX, lastY);
+    // v3.39.0: カーソルが消えている間は、字幕が重なっても止めない・説明を出さない（マウスを動かして出てきたら反応する）
+    const gone = overText && pointerGone();
 
-    if (overText) {
+    if (overText && !gone) {
       if (!hoverSuspended) pauseVideo();
       prefetchLine(lineText);
     }
 
-    const target = settings.requireShift && !shiftDown ? null : hit;
+    let target = settings.requireShift && !shiftDown ? null : hit;
+    // 消える前に開いた説明はそのまま。新しい単語には反応しない
+    if (gone && target && (!current || current.node !== target.node || current.start !== target.start)) target = null;
     if (target) {
       if (!current || current.node !== target.node || current.start !== target.start) {
         show(target);
@@ -1033,6 +1041,14 @@
     if (!overText && !current) resumeVideo();
   }
 
+  // v3.39.0: マウスカーソルがいま見えていないか（この拡張機能が消した／サービス側が cursor:none にしている）
+  function pointerGone() {
+    if (cursorHidden) return true;
+    let el = document.elementFromPoint(lastX, lastY);
+    while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(lastX, lastY); if (!inner || inner === el) break; el = inner; }
+    return !!el && getComputedStyle(el).cursor === "none";
+  }
+
   const schedule = () => {
     if (!rafPending) { rafPending = true; requestAnimationFrame(update); }
   };
@@ -1040,6 +1056,7 @@
   let mouseInside = false;
   let hoverSuspended = null; // 矢印キーで移動した直後は、マウスを動かすまで字幕ホバーで止めない
   document.addEventListener("mousemove", (e) => {
+    if (e.clientX === lastX && e.clientY === lastY) return; // 動いていないのに届いたものは無視
     lastX = e.clientX; lastY = e.clientY;
     mouseInside = true;
     if (hoverSuspended && Math.hypot(lastX - hoverSuspended.x, lastY - hoverSuspended.y) > 6) hoverSuspended = null;
@@ -2323,9 +2340,9 @@
     useRegion(sbRegion(subs));
 
     let pos = measure(subs);
-    const jfs = Math.round(Math.max(14, Math.round((pos.fs || 28) * 0.78)) * sbK("subJa"));
+    const jfs = Math.round(Math.max(14, Math.round((pos.fs || 28) * 0.78)) * sbK("subJa") * 100) / 100;
     span.style.fontSize = jfs + "px";
-    m.style.fontSize = Math.max(12, Math.round(jfs * 0.8)) + "px";
+    m.style.fontSize = Math.max(12, Math.round(jfs * 80) / 100) + "px";
     m.style.fontFamily = span.style.fontFamily; m.style.textShadow = span.style.textShadow;
     box.style.left = pos.x + "px";
     box.style.top = (pos.bottom + 6) + "px";
@@ -4598,13 +4615,34 @@
     settings.subPos = n; sbDraw();
     return true;
   }
-  // v3.38.0: Shift＋↑/↓ で字幕を上下に動かす（キーは nav.js が受け取って呼ぶ。↑/↓ だけなら各サービスの音量のまま）
+  // v3.39.0: Shift＋↑/↓ で字幕を上下に、Shift＋←/→ で小さく・大きく（キーは nav.js が受け取って呼ぶ。Shift なしは各サービスのまま）
+  // 歯車のボタンと同じく、画面の描き替えに合わせて少しずつ変える（キーのくり返しは使わない）。押すと少し、押し続けるとなめらかに
+  const SB_ARROWS = { ArrowUp: [12, 170, (d) => sbMove(d)], ArrowDown: [-12, 170, (d) => sbMove(d)], ArrowRight: [5, 45, (d) => sbZoom(d)], ArrowLeft: [-5, 45, (d) => sbZoom(d)] };
+  const sbRamps = new Map(); // 押している途中のキー -> 動き
   let sbKeyT = 0;
-  window.__subdictShiftArrow = (dir, type, repeat) => {
+  function sbRamp(step, perSec, fn) {
+    const dir = Math.sign(step), min = Math.abs(step);
+    let raf = 0, last = performance.now() - 16, moved = 0, held = true;
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(sbKeyT); sbKeyT = setTimeout(sbSave, 400); }; // 保存は押し終わってから
+    const loop = (t) => {
+      const dt = Math.max(0, Math.min(t - last, 50)) / 1000; last = t;
+      let d = perSec * dt;
+      if (!held) d = Math.min(d, min - moved);
+      if (d > 0) { if (!fn(dir * d)) { stop(); return; } moved += d; }
+      if (!held && moved >= min - 1e-6) { stop(); return; }
+      raf = requestAnimationFrame(loop);
+    };
+    loop(performance.now());
+    return { release: () => { held = false; }, stop };
+  }
+  window.addEventListener("blur", () => { for (const r of sbRamps.values()) r.release(); sbRamps.clear(); }); // keyup が届かないとき
+  window.__subdictShiftArrow = (key, type, repeat) => {
+    if (type === "keyup") { const r = sbRamps.get(key); if (r) r.release(); sbRamps.delete(key); return true; }
     if (!settings.enabled || wbOpen || !wbMainVideo()) return false; // false のときはキーをそのままサービスへ
-    if (type !== "keydown") return true;
+    if (type !== "keydown" || repeat) return true;
     sbStopHold(); cancelAnimationFrame(sbResetRaf);
-    if (sbMove(dir * (repeat ? 6 : 12))) { clearTimeout(sbKeyT); sbKeyT = setTimeout(sbSave, 400); } // 保存は押し終わってから
+    const old = sbRamps.get(key); if (old) old.stop();
+    sbRamps.set(key, sbRamp(...SB_ARROWS[key]));
     return true;
   };
   function sbZoom(d) {

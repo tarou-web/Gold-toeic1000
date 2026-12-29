@@ -453,25 +453,27 @@
     pendingNative = null;
     seekTo(v, target);
   }
-  for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onKey, true);
 
-  // v3.38.0: Shift＋↑/↓ は字幕の上下移動（content.js）。サービス側には渡さない
+  // v3.39.0: Shift＋矢印は字幕の位置と大きさ（content.js）。サービス側には渡さない
   const shiftHeld = new Set(); // 自分で処理して、まだ離されていないキー
   function onShiftArrow(e) {
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    if (e.type !== "keydown") {
-      // Shift を先に離しても、処理したキーの keyup はサービスに渡さない
-      if (shiftHeld.has(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === "keyup") shiftHeld.delete(e.key); }
+    if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
+    const move = window.__subdictShiftArrow;
+    const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    // Shift を先に離しても、処理したキーの続き（くり返し・keyup）はサービスに渡さない（←/→ の移動もしない）
+    if (shiftHeld.has(e.key) && (e.type !== "keydown" || e.repeat)) {
+      eat();
+      if (e.type === "keyup") { shiftHeld.delete(e.key); if (move) move(e.key, "keyup"); }
       return;
     }
-    if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || isTyping(e)) return;
-    const move = window.__subdictShiftArrow;
-    if (!move || !move(e.key === "ArrowUp" ? 1 : -1, e.type, e.repeat)) return;
+    if (e.type !== "keydown" || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || isTyping(e)) return;
+    if (!move || !move(e.key, "keydown", e.repeat)) return;
     shiftHeld.add(e.key);
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    eat();
   }
+  // onKey より先に登録する（←/→ の後始末に keyup を取られないように）
   for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onShiftArrow, true);
+  for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, onKey, true);
 
   // ---------- 字幕の単語クリック（単語帳への保存）----------
   // Disney+ は再生画面のクリックを自分で先に受け取って止めてしまうので、
