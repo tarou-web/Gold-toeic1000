@@ -165,6 +165,8 @@
   function findVideos(root = document, out = []) {
     root.querySelectorAll("video").forEach((v) => out.push(v));
     root.querySelectorAll("*").forEach((el) => el.shadowRoot && findVideos(el.shadowRoot, out));
+    // v3.40.2: YouTube は本編のプレイヤーの動画だけ（一覧のプレビューは使わない）
+    if (IS_YT && root === document) return out.filter((v) => v.closest("#movie_player, #shorts-player, #c4-player"));
     return out;
   }
   function mainVideo() {

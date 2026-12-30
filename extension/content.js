@@ -9,6 +9,7 @@
   const IS_DP = /(^|\.)disneyplus\.com$/.test(location.hostname);
   const IS_NF = /(^|\.)netflix\.com$/.test(location.hostname);
   const IS_PV = /(^|\.)(primevideo\.com|amazon\.co\.jp|amazon\.com)$/.test(location.hostname);
+  const YT_PLAYERS = "#movie_player, #shorts-player, #c4-player";
   function scanRoots() {
     // Prime Video は字幕の文字の部品の中だけを調べる（作品紹介や買い物の画面の英語を拾わない）
     if (IS_PV) return [...document.querySelectorAll(".atvwebplayersdk-captions-text")];
@@ -16,7 +17,13 @@
     if (IS_NF) return [...document.querySelectorAll(".player-timedtext")];
     if (!IS_YT) return [document.body || document.documentElement];
     if (ytOverlayOn()) return [ytOv]; // v3.28.0: 自動字幕を拡張機能が出しているときは、それだけを調べる
-    return [...document.querySelectorAll(".ytp-caption-window-container")];
+    return [...document.querySelectorAll(".ytp-caption-window-container")].filter((e) => e.closest(YT_PLAYERS));
+  }
+  // v3.40.2: YouTube で相手にするプレイヤー（ふつうの動画と埋め込み・ショート・チャンネル上部の紹介動画）。
+  // 一覧でサムネイルに乗せると再生されるプレビュー（#inline-preview-player）は入れない
+  function ytPlayer() {
+    const all = [...document.querySelectorAll(YT_PLAYERS)];
+    return all.find((p) => p.getBoundingClientRect().width > 0) || all[0] || null;
   }
 
   // ---------- v3.28.0: YouTube の自動字幕を、拡張機能が1行ずつ出す ----------
@@ -30,7 +37,7 @@
   function ytRender() {
     let want = false, line = null, player = null, v = null;
     try {
-      player = document.querySelector(".html5-video-player");
+      player = ytPlayer();
       v = player && player.querySelector("video");
       want = !!(settings.enabled && player && v && window.__subdictYtHasWords && window.__subdictYtHasWords());
       if (want) line = window.__subdictYtLine(v.currentTime);
@@ -39,7 +46,7 @@
     } catch { want = false; }
     if (want && !ytHide) {
       ytHide = document.createElement("style");
-      ytHide.textContent = ".ytp-caption-window-container .caption-window{opacity:0!important}";
+      ytHide.textContent = YT_PLAYERS.split(",").map((p) => p.trim() + " .ytp-caption-window-container .caption-window").join(",") + "{opacity:0!important}";
       (document.head || document.documentElement).appendChild(ytHide);
     }
     if (!want && ytHide) { ytHide.remove(); ytHide = null; }
@@ -201,7 +208,7 @@
     ytBtn.title = label; ytBtn.setAttribute("aria-label", label); ytBtn.setAttribute("aria-pressed", on ? "true" : "false");
   }
   function ytBtnEnsure() {
-    const left = document.querySelector(".html5-video-player .ytp-left-controls");
+    const left = ytPlayer()?.querySelector(".ytp-left-controls");
     if (!left) return;
     if (!ytBtn) {
       ytBtn = document.createElement("button");
@@ -425,7 +432,7 @@
   // 日本語字幕などを出してよい下の端（YouTube は動画の枠の中）
   function bottomLimit() {
     if (!IS_YT) return window.innerHeight;
-    const p = document.querySelector(".html5-video-player");
+    const p = ytPlayer();
     const r = p && p.getBoundingClientRect();
     return r && r.height ? Math.min(window.innerHeight, r.bottom) : window.innerHeight;
   }
@@ -769,6 +776,8 @@
   function findVideos(root = document, out = []) {
     root.querySelectorAll("video").forEach((v) => out.push(v));
     root.querySelectorAll("*").forEach((el) => el.shadowRoot && findVideos(el.shadowRoot, out));
+    // v3.40.2: YouTube は本編のプレイヤーの動画だけ（一覧のプレビューは止めない・ボタンも出さない）
+    if (IS_YT && root === document) return out.filter((v) => v.closest(YT_PLAYERS));
     // Prime Video は、プレーヤーの中の動画だけを使う（商品ページの宣伝の動画などは使わない）
     if (IS_PV && root === document) return out.filter((v) => v.closest('#dv-web-player, .webPlayerSDKContainer, [class*="atvwebplayersdk"]') || (/primevideo\.com$/.test(location.hostname) && v.clientWidth > 400));
     return out;

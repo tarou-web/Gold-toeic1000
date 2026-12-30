@@ -177,10 +177,18 @@
     // 終わりが次の字幕の始まりより後ろになっているもの（自動生成字幕の重なり）はそのまま
     return cues;
   }
+  function ytIsPreview(v) {
+    const idOf = (id) => { try { return document.getElementById(id).getVideoData().video_id || ""; } catch { return ""; } };
+    if (idOf("inline-preview-player") !== v) return false;
+    const urlId = new URLSearchParams(location.search).get("v") || (location.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/) || [])[1];
+    return urlId !== v && idOf("movie_player") !== v && idOf("shorts-player") !== v;
+  }
   function handleTimedtext(url, text) {
     let u;
     try { u = new URL(url); } catch { return; }
     const v = u.searchParams.get("v") || "";
+    // v3.40.2: 一覧のプレビュー（サムネイルに乗せると再生される小さい画面）の字幕は使わない（見ている動画の字幕と入れ替わらないように）
+    if (v && ytIsPreview(v)) return;
     if (v && v !== ytVideo) {
       ytVideo = v;
       gen++;
