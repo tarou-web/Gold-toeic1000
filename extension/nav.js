@@ -85,21 +85,40 @@
   const JA_GAP = 0.6, JA_MIN = 8, JA_MAX = 26, JA_HARD = 38;
   const jaLen = (w) => w.replace(/[\s。、！？!?.,]/g, "").length;
   const jaDur = (w) => 0.2 + 0.25 * Math.max(1, jaLen(w)); // その単語を話すのにかかる時間の上限（間を含めないため）
-  const JA_SEC = 0.16; // 時刻のない日本語の、1文字を話す時間の目安（秒）
-  // YouTube の字幕データには、単語ごとの時刻がなく何文もひとかたまりの行がある。句読点と長さで分けて、時刻は文字数から見積もる
-  function jaGuess(start, text, until) {
+  const JA_SEC = 0.22; // 時刻のない日本語で、手がかりがないときの1文字を話す時間の目安（秒）
+  // YouTube の字幕データには、単語ごとの時刻がなく何文もひとかたまりの行がある。句読点と長さで分けて、時刻は見積もる。
+  // ref（英語の吹き替えの字幕の単語と時刻）があれば、その行の間で実際に話しているところに合わせる。なければ文字数から
+  function jaGuess(start, text, until, ref) {
     const parts = [];
     for (const m of text.replace(/\[[^\]]*\]/g, "").match(/[^。！？!?、]+[。！？!?、]*/g) || [])
       for (let i = 0; i < m.length; i += JA_MAX) parts.push(m.slice(i, i + JA_MAX));
     const total = parts.reduce((s, x) => s + jaLen(x), 0);
+    const said = (ref || []).filter(([t]) => t >= start - 0.3 && t < until - 0.3);
+    let done = 0;
+    if (said.length > 1 && total) {
+      const spans = said.map(([t, w], i) => [t, Math.min(said[i + 1] ? said[i + 1][0] - t : 0.6, 0.2 + 0.1 * w.length), w.length]);
+      const all = spans.reduce((s, x) => s + x[2], 0);
+      const timeAt = (f, begin) => {
+        let left = f * all;
+        for (const [t, d, k] of spans) { if (begin ? left < k : left <= k) return t + d * (left / k); left -= k; }
+        const l = spans[spans.length - 1];
+        return l[0] + l[1];
+      };
+      return parts.map((x) => {
+        const at = timeAt(done / total, true);
+        done += jaLen(x);
+        return [at, x, Math.max(0.1, timeAt(done / total, false) - at)];
+      });
+    }
     const per = Math.min(JA_SEC, Math.max(0, until - start) / (total || 1));
     let at = start;
     return parts.map((x) => { const d = per * jaLen(x), r = [at, x, d]; at += d; return r; });
   }
-  function jaSplit(list) {
+  function jaSplit(list, ref) {
+    const said = (ref || []).map(([t, w]) => [t, w.replace(/\[[^\]]*\]|>>/g, "").replace(/[^A-Za-z0-9']/g, "")]).filter((x) => x[1]).sort((a, b) => a[0] - b[0]);
     const words = [];
     list.forEach(([s, , t, ws], i) => {
-      for (const [at, w, d] of ws || jaGuess(s, t, list[i + 1] ? list[i + 1][0] : Infinity)) {
+      for (const [at, w, d] of ws || jaGuess(s, t, list[i + 1] ? list[i + 1][0] : s + 30, said)) {
         const x = w.replace(/\[[^\]]*\]/g, "").trim();
         if (x) words.push([at, x, d]);
       }
@@ -207,7 +226,7 @@
     if (d.fromJa) ytFromJa = true; // v3.41.0: 日本語の動画（英語は翻訳、日本語が元の字幕）
     if (typeof d.gen === "number" && d.gen < curGen) return; // 前の作品のデータは使わない
     if (d.lang === "jawords") {
-      jaPhrases = jaSplit(d.cues);
+      jaPhrases = jaSplit(d.cues, d.ref);
       jaCues.length = 0;
       for (const p of jaPhrases) jaCues.push({ start: p.start, end: p.end, text: p.text });
       jaFails = 0; jaWait = 0;
@@ -720,7 +739,8 @@
     if (i < 0) return null;
     const best = B[i];
     const last = best.words[best.words.length - 1][0];
-    if (t > Math.max(last + 1.2, Math.min(best.end, last + 2.5))) return null; // 話し終えてしばらくたった
+    // 日本語の動画は、話している途中で消えないように、次の区切りが始まるまで（長くても話し終わりの3秒後まで）出しておく
+    if (t > (best.ja ? Math.max(best.end + 3, last + 1.2) : Math.max(last + 1.2, Math.min(best.end, last + 2.5)))) return null; // 話し終えてしばらくたった
     return { start: best.words[0][0], cueStart: best.starts[0], end: best.end, text: best.text, words: best.words, starts: best.starts, ja: best.ja,
       next: B[i + 1] ? B[i + 1].text : "", next2: B[i + 2] ? B[i + 2].text : "" };
   };

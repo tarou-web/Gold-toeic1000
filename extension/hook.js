@@ -236,6 +236,20 @@
     } catch {}
   }, 700);
   let ytJaMode = "", ytJaGen = -1, ytPosted = "";
+  // v3.41.5: 英語の自動吹き替えがある動画は、英語の自動字幕の単語の時刻から「話している場所」が分かる。
+  // 時刻のない日本語の行の時刻を決めるのに使う（取れなければ使わない）
+  async function ytDubWords(u) {
+    try {
+      const pr = ytMain().getPlayerResponse();
+      const tr = pr.captions.playerCaptionsTracklistRenderer.captionTracks.find((t) => t.kind === "asr" && /^en/.test(t.languageCode));
+      if (!tr) return [];
+      const h = new URL(tr.baseUrl, location.origin);
+      for (const k of ["pot", "potc", "fmt", "xorb", "xobt", "xovt", "cbr", "cbrver", "c", "cver", "cplayer", "cos", "cosver", "cplatform"]) if (u.searchParams.has(k)) h.searchParams.set(k, u.searchParams.get(k));
+      const r = await origFetch(h.href, { credentials: "include" });
+      if (!r.ok) { hlog("ja video: en HTTP " + r.status); return []; }
+      return parseTimedtext(await r.text()).flatMap((c) => c[3] || [[c[0], c[2]]]);
+    } catch (e) { hlog("ja video: " + e.message); return []; }
+  }
   async function ytFromJa(u, cues) {
     if (ytJaGen === gen) return;
     const myGen = ytJaGen = gen;
@@ -254,7 +268,9 @@
     }
     if (myGen !== gen) return;
     if (!ja.length) { ytJaGen = -1; window.postMessage({ __subdict: "jafail" }, "*"); return; }
-    window.postMessage({ __subdict: "cues", lang: "jawords", cues: ja, gen: myGen, fromJa: true }, "*");
+    const ref = await ytDubWords(u);
+    if (myGen !== gen) return;
+    window.postMessage({ __subdict: "cues", lang: "jawords", cues: ja, ref, gen: myGen, fromJa: true }, "*");
   }
   function handleTimedtext(url, text) {
     let u;
