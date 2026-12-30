@@ -85,21 +85,35 @@
   const JA_GAP = 0.6, JA_MIN = 8, JA_MAX = 26, JA_HARD = 38;
   const jaLen = (w) => w.replace(/[\s。、！？!?.,]/g, "").length;
   const jaDur = (w) => 0.2 + 0.25 * Math.max(1, jaLen(w)); // その単語を話すのにかかる時間の上限（間を含めないため）
+  const JA_SEC = 0.16; // 時刻のない日本語の、1文字を話す時間の目安（秒）
+  // YouTube の字幕データには、単語ごとの時刻がなく何文もひとかたまりの行がある。句読点と長さで分けて、時刻は文字数から見積もる
+  function jaGuess(start, text, until) {
+    const parts = [];
+    for (const m of text.replace(/\[[^\]]*\]/g, "").match(/[^。！？!?、]+[。！？!?、]*/g) || [])
+      for (let i = 0; i < m.length; i += JA_MAX) parts.push(m.slice(i, i + JA_MAX));
+    const total = parts.reduce((s, x) => s + jaLen(x), 0);
+    const per = Math.min(JA_SEC, Math.max(0, until - start) / (total || 1));
+    let at = start;
+    return parts.map((x) => { const d = per * jaLen(x), r = [at, x, d]; at += d; return r; });
+  }
   function jaSplit(list) {
     const words = [];
-    for (const [s, , t, ws] of list) for (const [at, w] of ws || [[s, t]]) {
-      const x = w.replace(/\[[^\]]*\]/g, "").trim();
-      if (x) words.push([at, x]);
-    }
+    list.forEach(([s, , t, ws], i) => {
+      for (const [at, w, d] of ws || jaGuess(s, t, list[i + 1] ? list[i + 1][0] : Infinity)) {
+        const x = w.replace(/\[[^\]]*\]/g, "").trim();
+        if (x) words.push([at, x, d]);
+      }
+    });
     words.sort((a, b) => a[0] - b[0]);
     const out = [];
     let cur = [], len = 0;
-    words.forEach(([t, w], i) => {
-      cur.push([t, w]); len += w.length;
+    words.forEach(([t, w, d], i) => {
+      const dur = d || jaDur(w);
+      cur.push([t, w, d]); len += w.length;
       const next = words[i + 1];
-      const gap = next ? next[0] - t - jaDur(w) : Infinity;
+      const gap = next ? next[0] - t - dur : Infinity;
       if (gap > JA_GAP || (/[。！？!?]$/.test(w) && len >= JA_MIN) || (/、$/.test(w) && len >= JA_MAX) || len >= JA_HARD) {
-        const end = next ? Math.min(next[0], t + jaDur(w)) : t + jaDur(w);
+        const end = next ? Math.min(next[0], t + dur) : t + dur;
         const text = cur.map((x) => x[1]).join("");
         if (jaLen(text)) out.push({ start: cur[0][0], end, text, words: cur, done: false });
         cur = []; len = 0;
@@ -110,7 +124,7 @@
   // 英語の各単語の時刻を、日本語を話すペースに合わせて割り振る（間では進まない）
   function jaPace(p, english) {
     const ws = english.split(/\s+/).filter(Boolean);
-    const spans = p.words.map(([t, w], i) => [t, Math.max(0, Math.min((p.words[i + 1] ? p.words[i + 1][0] : p.end) - t, jaDur(w))), jaLen(w)]).filter((x) => x[2]);
+    const spans = p.words.map(([t, w, d], i) => [t, Math.max(0, Math.min((p.words[i + 1] ? p.words[i + 1][0] : p.end) - t, d || jaDur(w))), jaLen(w)]).filter((x) => x[2]);
     const total = spans.reduce((s, x) => s + x[2], 0);
     const all = ws.reduce((s, w) => s + w.length + 1, 0);
     let at = 0;
