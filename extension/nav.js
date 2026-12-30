@@ -178,6 +178,22 @@
     try { chrome.runtime.sendMessage({ type: "translate", text, sl: "ja", tl: "en" }, (r) => ok(chrome.runtime.lastError || !r || r.error ? null : r.ja || null)); }
     catch { ok(null); }
   });
+  // 自動字幕は、イクラ（魚の卵）などをひらがなで書くことがあり、翻訳が別の意味（いくら＝値段）になる。
+  // 動画のタイトルにカタカナで書かれた言葉（3文字以上。2文字は別の言葉の一部になりやすい）がひらがなで出てきたら、カタカナに直す
+  function jaFix(text, title) {
+    for (const k of new Set(title.match(/[ァ-ヴー]{3,}/g) || [])) {
+      const h = k.replace(/[ァ-ヴ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      text = text.replace(new RegExp(h, "g"), (m, i, all) => {
+        if (h !== "いくら") return k;
+        const rest = all.slice(i + m.length).split(/[。！？!?]/)[0], end = all.slice(i + m.length);
+        // 値段や「いくら〜ても」の言い方は、そのままにする
+        if (/^(です|でしょ|だろ|だった|[？?]|か(?!ら)|でも|何でも|なんでも|まで|くらい|ぐらい|した|する|かか|で(す|売|買))/.test(end)) return m;
+        if (!/^[をがはのとも]/.test(end) && /ても|でも/.test(rest)) return m;
+        return k;
+      });
+    }
+    return text;
+  }
   // いま見ているところから先を、まとめて少しずつ訳す（10分先まで。移動したら、移動した先から）
   async function jaPump() {
     if (jaBusy || !jaPhrases.length || Date.now() < jaWait) return;
@@ -189,6 +205,7 @@
     for (let size = 0; i < jaPhrases.length && !jaPhrases[i].done && size + jaPhrases[i].text.length <= 300; i++) { batch.push(jaPhrases[i]); size += jaPhrases[i].text.length + 1; }
     jaBusy = true;
     const list = jaPhrases;
+    for (const p of batch) p.text = jaFix(p.text, document.title);
     try {
       const r = await jaTranslate(batch.map((p) => p.text).join("\n"));
       let parts = r === null ? null : r.split("\n").filter((x) => x.trim());
