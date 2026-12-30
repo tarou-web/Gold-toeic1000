@@ -53,18 +53,17 @@
       ytOvKey = "";
     }
     const r = player.getBoundingClientRect();
-    const ctl = !player.classList.contains("ytp-autohide"); // 再生バーが出ているか
     const fs = Math.round(Math.max(13, Math.round(r.height * 0.034)) * sbK("subEn") * 100) / 100; // v3.28.2: 少し小さく（0.042→0.034）。まとまりを2行で出すため
     const tkey = line ? line.start + "|" + line.words.map((x) => x[1]).join(" ") : "";
-    const key = tkey + "|" + fs + "|" + ctl;
-    if (key === ytOvKey) { sbYtPlace(r, ctl); return; }
+    const key = tkey + "|" + fs + "|" + Math.round(r.height);
+    if (key === ytOvKey) { sbYtPlace(r); return; }
     // v3.39.0: 大きさや再生バーが変わっただけなら作り直さない（作り直すと、大きさを変える間ちらつく）
     const same = tkey && ytOvKey.startsWith(tkey + "|") && ytOv.firstChild;
     ytOvKey = key;
-    if (same) { ytOv.firstChild.style.fontSize = fs + "px"; sbYtPlace(r, ctl); return; }
+    if (same) { ytOv.firstChild.style.fontSize = fs + "px"; sbYtPlace(r); return; }
     // v3.28.2: 次のまとまりの日本語訳を先に頼んでおく（出たときにすぐ訳が出るように）
     if (line && settings.showJaSub) for (const nx of [line.text, line.next, line.next2]) if (nx) { try { getSentence(nx).catch(() => {}); } catch {} }
-    sbYtPlace(r, ctl);
+    sbYtPlace(r);
     if (!line) { ytOv.textContent = ""; ytOv.__times = null; return; }
     // 1行を1つの文字のかたまりにする（1文字の単語 I・a も字幕として数えられるように）。単語の時刻は文字の位置で覚える
     let text = "";
@@ -76,7 +75,7 @@
     ytOv.textContent = "";
     ytOv.appendChild(sp);
     ytOv.__times = times;
-    sbYtPlace(r, ctl);
+    sbYtPlace(r);
   }
   // その単語（文字の位置 start）の、字幕データ上の話し始めの時刻
   function ytTimeAt(node, start) {
@@ -403,6 +402,25 @@
         (document.head || document.documentElement).appendChild(pvStyle);
       } else if (!settings.enabled && pvStyle) { pvStyle.remove(); pvStyle = null; }
     }, 200);
+  }
+  if (IS_YT) {
+    // v3.40.1: YouTube の字幕は再生バーが出ると上がるので、ずっと同じ高さ（バーに重ならない高さ）にする（オフのあいだは YouTube のまま）
+    let capStyle = null;
+    setInterval(() => {
+      if (settings.enabled && settingsLoaded && !capStyle) {
+        capStyle = document.createElement("style");
+        capStyle.textContent = "#movie_player:not(.ytp-player-minimized) .caption-window.ytp-caption-window-bottom{bottom:max(60px,10%)!important;margin-bottom:0!important}";
+        (document.head || document.documentElement).appendChild(capStyle);
+      } else if (!settings.enabled && capStyle) { capStyle.remove(); capStyle = null; }
+    }, 200);
+    // v3.40.1: 単語の上の枠や説明は YouTube のプレイヤーの外にあるので、乗るたびに「マウスが外に出た」と扱われて
+    // 再生バーが出たり消えたりしていた。SubBleat の部品へ移っただけのときは、YouTube に知らせない
+    for (const t of ["mouseout", "mouseleave", "pointerout", "pointerleave"]) window.addEventListener(t, (e) => {
+      if (!settings.enabled || !host || e.relatedTarget !== host) return;
+      const el = e.target;
+      if (!el || !el.closest || !el.closest("#movie_player") || el.closest(".ytp-chrome-bottom")) return;
+      e.stopPropagation();
+    }, true);
   }
   // 日本語字幕などを出してよい下の端（YouTube は動画の枠の中）
   function bottomLimit() {
@@ -2289,9 +2307,10 @@
     }
     applyShift();
   }
-  function sbYtPlace(r, ctl) {
+  function sbYtPlace(r) {
     if (!ytOv) return;
-    const base = Math.round(ctl ? Math.max(60, r.height * 0.1) : r.height * 0.05);
+    // v3.40.1: 再生バーが出ていても出ていなくても同じ高さ（バーに重ならない高さ）にして、字幕が上下しないようにする
+    const base = Math.round(Math.max(60, r.height * 0.1));
     let lift = sbWantPos();
     const sp = ytOv.firstChild;
     if (lift && sp && sp.nodeType === 1) lift = sbClamp(lift, 0, Math.max(0, sp.getBoundingClientRect().top - r.top + sbYtLift - 12));
