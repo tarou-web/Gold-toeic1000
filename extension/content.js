@@ -1050,7 +1050,8 @@
     }
     if (inPopupZone(lastX, lastY)) return; // ポップアップを見ている間はそのまま
 
-    const { hit, overText, lineText } = scanAt(lastX, lastY);
+    let { hit, overText, lineText } = scanAt(lastX, lastY);
+    if (overText && underYtUI(lastX, lastY)) { hit = null; overText = false; }
     // v3.39.0: カーソルが消えている間は、字幕が重なっても止めない・説明を出さない（マウスを動かして出てきたら反応する）
     const gone = overText && pointerGone();
 
@@ -1109,7 +1110,7 @@
   // v3.17.0 押したときは覚えておくだけ。離したときに、動かしていなければ今までどおり単語を保存、
   // なぞっていればその範囲をフレーズにする（nav.js がページ読み込み前に登録した window のリスナーから呼ばれる）
   window.__subdictWordPress = (e) => {
-    if (!settings.enabled) return false;
+    if (!settings.enabled || underYtUI(e.clientX, e.clientY)) return false;
     const path = e.composedPath ? e.composedPath() : [];
     if (box && path.includes(box)) return false; // ポップアップ内のボタンなど
     const x = e.clientX, y = e.clientY;
@@ -1451,7 +1452,7 @@
       const segs = [...document.querySelectorAll(".ytp-caption-segment")];
       return { containers: scanRoots().length, segments: segs.slice(0, 4).map((e) => e.textContent.slice(0, 50)), enNodes: nativeEnglishNodes().length,
         visible: segs.slice(0, 2).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), e.firstChild ? isVisibleText(e, r) : null]; }),
-        jaHost: !!(host && host.isConnected), jaBox: shadow ? (shadow.querySelector(".jasub") || {}).style?.display : null,
+        jaHost: !!(host && host.isConnected), jaBox: shadow ? (jaBoxEl() || {}).style?.display : null,
         // v3.29.0: 再生バーのボタンと、ほかの拡張機能の部品（LR などの見つけ方を直すため）
         dp: IS_DP ? { on: dpOnNow(), vol: dpVol && dpVol.isConnected ? dpName(dpVol).slice(0, 120) : null, shown: dpBtn ? dpBtn.style.opacity : null } : null,
         btn: { on: ytOnNow(), shown: !!(ytBtn && ytBtn.isConnected), lr: (() => { const l = lrToggle(); return l ? { on: l.on, tag: l.el.tagName, cls: String(l.el.className || "").slice(0, 60) } : null; })() },
@@ -2032,7 +2033,7 @@
     lastShadowScan = Date.now();
     document.querySelectorAll("*").forEach((el) => {
       const sr = el.shadowRoot;
-      if (sr && sr !== shadow && !observedRoots.has(sr)) { observedRoots.add(sr); mo.observe(sr, MO_OPTS); }
+      if (sr && sr !== shadow && el !== jaLayer && !observedRoots.has(sr)) { observedRoots.add(sr); mo.observe(sr, MO_OPTS); }
     });
   }
   setInterval(hideDuplicateSubs, 300);
@@ -2338,12 +2339,45 @@
     return Math.max(0, window.innerHeight - 220); // 字幕が出ていない間
   }
 
+  // v3.40.3: YouTube では日本語字幕をプレイヤーの中の、再生バーやメニューより下の層に置く（重なったらバーが上になる）
+  let jaNode = null, jaLayer = null;
+  function jaBoxEl() {
+    if (!shadow) return null;
+    if (!jaNode) jaNode = shadow.querySelector(".jasub");
+    if (!IS_YT || !jaNode) return jaNode;
+    const p = ytPlayer();
+    if (!p) { if (jaNode.getRootNode() !== shadow) shadow.appendChild(jaNode); return jaNode; }
+    if (!jaLayer) {
+      jaLayer = document.createElement("div");
+      jaLayer.id = "__subdict_ytja";
+      jaLayer.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:40;pointer-events:none;";
+      const root = jaLayer.attachShadow({ mode: "open" });
+      const st = document.createElement("style");
+      const rules = [...shadow.querySelector("style").sheet.cssRules].filter((r) => r.selectorText && r.selectorText.startsWith(".jasub"));
+      st.textContent = ":host{all:initial}" + rules.map((r) => r.cssText).join("") + ".jasub{position:absolute;width:max-content;max-width:90%}";
+      root.appendChild(st);
+    }
+    if (jaLayer.parentElement !== p) p.appendChild(jaLayer);
+    if (jaNode.getRootNode() !== jaLayer.shadowRoot) jaLayer.shadowRoot.appendChild(jaNode);
+    return jaNode;
+  }
+  // 画面の座標から、日本語字幕を置く場所へ
+  function jaPlace(box, x, y) {
+    const o = IS_YT && jaLayer && box.getRootNode() === jaLayer.shadowRoot ? jaLayer.getBoundingClientRect() : { left: 0, top: 0 };
+    box.style.left = x - o.left + "px";
+    box.style.top = y - o.top + "px";
+  }
+  // v3.40.3: カーソルが YouTube の再生バーや設定メニューの上にあるときは、下の字幕には反応しない
+  function underYtUI(x, y) {
+    return IS_YT && document.elementsFromPoint(x, y).some((e) => e.closest && e.closest(".ytp-chrome-bottom, .ytp-settings-menu, .ytp-popup"));
+  }
+
   function drawJa() {
-    const el = shadow && shadow.querySelector(".jasub");
+    const el = jaBoxEl();
     if (!jaText && !jaText2) { clearShift(); paintNativeBg([]); if (el) el.style.display = "none"; return; }
     ensureUI();
     attachHost();
-    const box = shadow.querySelector(".jasub");
+    const box = jaBoxEl();
     const span = box.firstElementChild;
     const m = box.querySelector(".m");
     // いま実際に出ている英語字幕（古い部品は使わない）
@@ -2377,8 +2411,7 @@
     span.style.fontSize = jfs + "px";
     m.style.fontSize = Math.max(12, Math.round(jfs * 80) / 100) + "px";
     m.style.fontFamily = span.style.fontFamily; m.style.textShadow = span.style.textShadow;
-    box.style.left = pos.x + "px";
-    box.style.top = (pos.bottom + 6) + "px";
+    jaPlace(box, pos.x, pos.bottom + 6);
     box.style.display = "block";
 
     const H = bottomLimit(), h = box.offsetHeight || 0;
@@ -2392,8 +2425,7 @@
       pos = measure(subs) || pos; // ずらしたあとの実際の位置を測り直す
     }
     // 英語のすぐ下に置く（測った実際の位置なので、英語と重ならない）
-    box.style.left = pos.x + "px";
-    box.style.top = (pos.bottom + 6) + "px";
+    jaPlace(box, pos.x, pos.bottom + 6);
   }
 
   setInterval(updateJa, 200);
@@ -4689,7 +4721,7 @@
   }
   // どちらの大きさを変えるかを切り替えたとき、その字幕を黄色く光らせる
   function sbSubEls(key) {
-    if (key === "subJa") { const b = shadow.querySelector(".jasub"); return b ? [b.firstElementChild, b.querySelector(".m")] : []; }
+    if (key === "subJa") { const b = jaBoxEl(); return b ? [b.firstElementChild, b.querySelector(".m")] : []; }
     return [...new Set(sbOnlySubs(currentEnglishNodes()).map((n) => n.parentElement))];
   }
   function sbFlash(keys) {
