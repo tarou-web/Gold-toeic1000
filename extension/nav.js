@@ -51,6 +51,7 @@
     chrome.storage.onChanged.addListener((ch) => { if (ch.enabled || ch.pvEnabled) read(); });
   } catch {}
   let enabled = true;
+  const onShorts = () => /(^|\.)youtube\.com$/.test(location.hostname) && location.pathname.startsWith("/shorts"); // v3.42.1
   try {
     chrome.storage.sync.get({ arrowNav: true }, (s) => (enabled = s.arrowNav));
     chrome.storage.onChanged.addListener((ch) => { if (ch.arrowNav) enabled = ch.arrowNav.newValue; });
@@ -579,7 +580,7 @@
 
 
   function onKey(e) {
-    if (!enabled || nfOff) return;
+    if (!enabled || nfOff || onShorts()) return;
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTyping(e)) return;
     if (e.type !== "keydown") {
@@ -623,6 +624,7 @@
     const move = window.__subdictShiftArrow;
     const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     // Shift を先に離しても、処理したキーの続き（くり返し・keyup）はサービスに渡さない（←/→ の移動もしない）
+    if (onShorts()) return; // v3.42.1: YouTube ショートではキーをそのまま通す
     if (shiftHeld.has(e.key) && (e.type !== "keydown" || e.repeat)) {
       eat();
       if (e.type === "keyup") { shiftHeld.delete(e.key); if (move) move(e.key, "keyup"); }

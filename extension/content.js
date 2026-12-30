@@ -443,7 +443,9 @@
   let settings = { pauseOnHover: true, requireShift: false, enabled: true, hideCursor: true, hideDupSubs: true, showJaSub: true, jaMachine: false, jaBoth: false, wordSync: "color", syncModel: true, syncML: "normal", subPos: 0, subEn: 100, subJa: 100, ytEnabled: true, ytWinner: "us", dpEnabled: true, pvEnabled: true, nfEnabled: true, nfWinner: "us" };
   // v3.29.0: YouTube の再生バーのボタンで YouTube だけ休ませる（ytEnabled）。settings.enabled は「ポップアップでオン」かつ「YouTube ならボタンもオン」
   let userEnabled = true, settingsLoaded = false;
-  const applyEnabled = () => { settings.enabled = userEnabled && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false) && !(IS_NF && settings.nfEnabled === false) && !(IS_PV && settings.pvEnabled === false); };
+  // v3.42.1: YouTube ショート（/shorts/）では何もしない
+  const onShorts = () => IS_YT && location.pathname.startsWith("/shorts");
+  const applyEnabled = () => { settings.enabled = userEnabled && !onShorts() && !(IS_YT && settings.ytEnabled === false) && !(IS_DP && settings.dpEnabled === false) && !(IS_NF && settings.nfEnabled === false) && !(IS_PV && settings.pvEnabled === false); };
   try {
     chrome.storage.sync.get(settings, (s) => { settings = { ...settings, ...s }; userEnabled = settings.enabled !== false; applyEnabled(); settingsLoaded = true; });
     chrome.storage.onChanged.addListener((ch, area) => {
@@ -454,6 +456,18 @@
       if (!settings.enabled) { press = null; clearPhrase(); hideNow(); resumeVideo(); }
     });
   } catch {}
+
+  // YouTube はページを読み直さずに移動するので、ショートに出入りしたかを見ておく
+  if (IS_YT) {
+    let wasShorts = onShorts();
+    const check = () => {
+      if (onShorts() === wasShorts) return;
+      wasShorts = onShorts(); applyEnabled();
+      if (wasShorts) { press = null; clearPhrase(); hideNow(); resumeVideo(); wbHide(); if (aiOpen) aiHide(); wbCheck(); }
+    };
+    setInterval(check, 200);
+    document.addEventListener("yt-navigate-finish", check);
+  }
 
   let host, shadow, box, mark;
   const log = (m) => { try { window.__subdictLog && window.__subdictLog(m); } catch {} };
