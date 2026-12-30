@@ -85,6 +85,7 @@
   const JA_GAP = 0.6, JA_MIN = 8, JA_MAX = 26, JA_HARD = 38;
   const jaLen = (w) => w.replace(/[\s。、！？!?.,]/g, "").length;
   const jaDur = (w) => 0.2 + 0.25 * Math.max(1, jaLen(w)); // その単語を話すのにかかる時間の上限（間を含めないため）
+  const JA_MIN_SEC = 0.12; // 話す速さの上限（1文字の秒数）
   const JA_SEC = 0.22; // 時刻のない日本語で、手がかりがないときの1文字を話す時間の目安（秒）
   // YouTube の字幕データには、単語ごとの時刻がなく何文もひとかたまりの行がある。句読点と長さで分けて、時刻は見積もる。
   // ref（英語の吹き替えの字幕の単語と時刻）があれば、その行の間で実際に話しているところに合わせる。なければ文字数から
@@ -95,7 +96,7 @@
     const total = parts.reduce((s, x) => s + jaLen(x), 0);
     const said = (ref || []).filter(([t]) => t >= start - 0.3 && t < until - 0.3);
     let done = 0;
-    if (said.length > 1 && total) {
+    if (said.length > 1 && total && said[said.length - 1][0] + 0.6 - said[0][0] >= total * JA_MIN_SEC * 0.7) {
       const spans = said.map(([t, w], i) => [t, Math.min(said[i + 1] ? said[i + 1][0] - t : 0.6, 0.2 + 0.1 * w.length), w.length]);
       const all = spans.reduce((s, x) => s + x[2], 0);
       const timeAt = (f, begin) => {
@@ -117,13 +118,22 @@
   function jaSplit(list, ref) {
     const said = (ref || []).map(([t, w]) => [t, w.replace(/\[[^\]]*\]|>>/g, "").replace(/[^A-Za-z0-9']/g, "")]).filter((x) => x[1]).sort((a, b) => a[0] - b[0]);
     const words = [];
-    list.forEach(([s, , t, ws], i) => {
-      for (const [at, w, d] of ws || jaGuess(s, t, list[i + 1] ? list[i + 1][0] : s + 30, said)) {
+    // [笑い] などの音の説明だけの行は、せりふの区切りに数えない（直前のせりふがその時刻までに押し込まれてしまう）
+    const lines = list.filter((c) => jaLen(c[2].replace(/\[[^\]]*\]/g, "")));
+    let cursor = 0; // 前の行のせりふが終わる時刻
+    lines.forEach(([s, , t, ws], i) => {
+      const start = Math.max(s, cursor);
+      // 次の行がすぐ始まるときも、1文字 JA_MIN_SEC 秒より速くはしない
+      const need = jaLen(t.replace(/\[[^\]]*\]/g, "")) * JA_MIN_SEC;
+      const until = Math.max(lines[i + 1] ? lines[i + 1][0] : s + 30, start + need);
+      for (const [at, w, d] of ws || jaGuess(start, t, until, said)) {
         const x = w.replace(/\[[^\]]*\]/g, "").trim();
-        if (x) words.push([at, x, d]);
+        if (!x) continue;
+        const time = Math.max(at, cursor);
+        words.push([time, x, d]);
+        cursor = time + (d || 0.05);
       }
     });
-    words.sort((a, b) => a[0] - b[0]);
     const out = [];
     let cur = [], len = 0;
     words.forEach(([t, w, d], i) => {
