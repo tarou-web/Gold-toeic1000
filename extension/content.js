@@ -2048,6 +2048,7 @@
   let jaNodes = [];   // いま画面に出ている Disney+ の英語字幕の文字
   let shiftEl = null, enShift = 0; // ずらしている字幕の入れ物と、日本語を入れるために自動で上げている量
   let sbDyWant = 0;                // v3.33.0: 自分で上げた量（px）
+  var wbCover = null, wbFitRaf = 0, sbDx = 0; // v3.42.0: 単語帳が動画に重なっている幅と、字幕を左に寄せた量
   let jaText = "";
   let jaLastPos = null;
 
@@ -2217,7 +2218,7 @@
   function applyShift() { // 日本語のための自動の量と、自分で上げた量を足してずらす
     if (!shiftEl) return;
     const t = enShift + sbDyWant;
-    const v = t > 0 ? "0px -" + Math.round(t * 100) / 100 + "px" : "";
+    const v = t > 0 || sbDx ? (sbDx ? "-" + sbDx + "px" : "0px") + " " + (t > 0 ? "-" + Math.round(t * 100) / 100 + "px" : "0px") : "";
     if (v) shiftEl.style.setProperty("translate", v, "important");
     else shiftEl.style.removeProperty("translate");
     shiftEl.__sbLift = sbDyWant;
@@ -2312,7 +2313,9 @@
   // 毎フレーム：選んだ大きさと位置を、英語字幕に当て直す（YouTube の自前字幕は ytRender が行う）
   function sbApply() {
     const k = sbK("subEn"), pos = sbWantPos();
-    if (k === 1 && !pos && !sbSized.size && !sbDyWant) return;
+    const dx = !IS_YT && wbCover ? Math.round(wbCover.px / 2) : 0; // v3.42.0: 単語帳をよけて左へ
+    if (!dx && sbDx) { sbDx = 0; applyShift(); }
+    if (k === 1 && !pos && !sbSized.size && !sbDyWant && !dx) return;
     for (const el of [...sbSized]) if (!el.isConnected || k === 1 || ytOverlayOn()) sbUnsize(el);
     if (ytOverlayOn() || !pos) { sbDyWant = 0; applyShift(); }
     if (ytOverlayOn()) return;
@@ -2324,10 +2327,13 @@
       const top = sbTopOf(nodes); // いま上げている分を含んだ位置
       sbDyWant = top < Infinity ? sbClamp(pos, 0, Math.max(0, top + (shiftEl.__sbLift || 0) - 12)) : pos;
     }
+    sbDx = dx;
     applyShift();
   }
   function sbYtPlace(r) {
     if (!ytOv) return;
+    const rt = (wbCover ? wbCover.px : 0) + "px"; // v3.42.0: 単語帳の分だけ幅を狭くして、空いた所の中央に出す
+    if (ytOv.style.right !== rt) ytOv.style.right = rt;
     // v3.40.1: 再生バーが出ていても出ていなくても同じ高さ（バーに重ならない高さ）にして、字幕が上下しないようにする
     const base = Math.round(Math.max(60, r.height * 0.1));
     let lift = sbWantPos();
@@ -2420,6 +2426,8 @@
     span.style.fontSize = jfs + "px";
     m.style.fontSize = Math.max(12, Math.round(jfs * 80) / 100) + "px";
     m.style.fontFamily = span.style.fontFamily; m.style.textShadow = span.style.textShadow;
+    const jmw = wbCover ? Math.round(wbCover.free * .94) + "px" : "";
+    if (box.style.maxWidth !== jmw) box.style.maxWidth = jmw;
     jaPlace(box, pos.x, pos.bottom + 6);
     box.style.display = "block";
 
@@ -3724,6 +3732,36 @@
     .wbPanel * { box-sizing: border-box; cursor: inherit; }
     .wbPanel button, .wbPanel .wc { cursor: pointer; }
     .wph { padding: 12px 14px 10px; border-bottom: 1px solid #2c313c; display: grid; gap: 8px; }
+    /* v3.42.0: 単語帳を動画の枠の中で右側に重ねる（場所と大きさは wbFit が決める） */
+    .wbPanel.fit { right: auto; bottom: auto; border: 1px solid #3a3f4b; border-radius: 0 10px 10px 0; box-shadow: -8px 0 24px rgba(0,0,0,.45);
+      transform: translateX(100%); clip-path: inset(0 100% 0 0); transition: transform .26s cubic-bezier(.4,0,1,1), clip-path .26s cubic-bezier(.4,0,1,1), visibility 0s .26s; }
+    .wbPanel.fit.open { transform: none; clip-path: inset(-600px 0 -600px -600px); transition: transform .42s ${WBE}, clip-path .42s ${WBE}, visibility 0s; }
+    .wbPanel.fit.scr { border-radius: 0; border-width: 0 0 0 1px; }
+    .wbPanel.fit .wpr { display: none; }
+    .wbPanel.fit .dmenu { max-height: calc(var(--wbh) - 110px); }
+    .wbPanel.fit .wmenu { max-height: calc(var(--wbh) - 100px); overflow-y: auto; }
+    .wmb.wsb { display: none; }
+    .wbPanel.cmp .wph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; position: relative; }
+    .wbPanel.cmp .wrow { display: contents; }
+    .wbPanel.cmp .wph h2 { order: 1; font-size: 15px; }
+    .wbPanel.cmp .wcnt { order: 2; }
+    .wbPanel.cmp .dst { order: 3; flex: 1 1 0; min-width: 0; position: static; }
+    .wbPanel.cmp .wx { order: 4; margin-left: 0; width: 26px; height: 28px; }
+    .wbPanel.cmp .wph::after { content: ""; order: 5; flex-basis: 100%; height: 0; margin-top: -6px; }
+    .wbPanel.cmp .wseg { order: 6; flex: 1 1 0; }
+    .wbPanel.cmp .wseg button { font-size: 12px; }
+    .wbPanel.cmp .wsrow { order: 7; flex: none; }
+    .wbPanel.cmp .wsrow.searching { flex: 1 0 100%; }
+    .wbPanel.cmp .wsrow:not(.searching) .wq { display: none; }
+    .wbPanel.cmp .wsb { display: grid; }
+    .wbPanel.cmp .dbtn { padding: 3px 8px; gap: 6px; }
+    .wbPanel.cmp .dbtn .lb, .wbPanel.cmp .dbtn .dc, .wbPanel.cmp .dbtn .syt { display: none; }
+    .wbPanel.cmp .dbtn .nm { font-size: 12px; min-width: 0; }
+    .wbPanel.cmp .dbtn .sy { order: -1; margin-left: 0; }
+    .wbPanel.cmp .dbtn .cv { margin-left: auto; }
+    .wbPanel.cmp .dmenu { top: 40px; left: 10px; right: 10px; }
+    .wbPanel.tiny .wcnt, .wbPanel.tiny .wfoot, .wbPanel.tiny .wmeta .wpf, .wbPanel.tiny .wmeta .tt, .wbPanel.tiny .wmeta > span:not([class]) { display: none; }
+    .wbPanel.tiny .wmeta { min-height: 0; }
     .wrow { display: flex; align-items: center; gap: 8px; }
     .wph h2 { margin: 0; font-size: 17px; font-weight: 700; color: #fff; }
     .wcnt { color: #8f98a8; font-size: 12px; }
@@ -3917,6 +3955,7 @@
           </div>
           <div class="wseg"><button class="on" data-f="all">すべて</button><button data-f="title">この作品</button></div>
           <div class="wsrow">
+            <button class="wmb wsb" title="検索" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4 4"/></svg></button>
             <input class="wq" type="search" placeholder="検索（英語・日本語）" autocomplete="off" spellcheck="false">
             <button class="wmb" title="しぼりこみ・並び順"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span class="dot"></span></button>
             <div class="wmenu"></div>
@@ -3933,7 +3972,7 @@
     wbEl = {
       btn: wrap.querySelector(".wbBtn"), n: wrap.querySelector(".wbBtn .n"), panel: wrap.querySelector(".wbPanel"),
       cnt: wrap.querySelector(".wcnt"), seg: wrap.querySelector(".wseg"), q: wrap.querySelector(".wq"),
-      mb: wrap.querySelector(".wmb"), menu: wrap.querySelector(".wmenu"), list: wrap.querySelector(".wlist"),
+      mb: wrap.querySelector(".wmb:not(.wsb)"), sb: wrap.querySelector(".wsb"), menu: wrap.querySelector(".wmenu"), list: wrap.querySelector(".wlist"),
       dst: wrap.querySelector(".dst"), dbtn: wrap.querySelector(".dbtn"), dmenu: wrap.querySelector(".dmenu"),
       send: wrap.querySelector(".wsend"), toast: wrap.querySelector(".wtoast"), tip: wrap.querySelector(".wtip")
     };
@@ -3966,6 +4005,13 @@
       wbDraw(1);
     });
     wbEl.q.addEventListener("input", () => wbDraw(1));
+    // v3.42.0: 上を詰めた形のときは、虫眼鏡を押すと検索欄が出る（もう一度押すと消して閉じる）
+    wbEl.sb.addEventListener("click", () => {
+      const on = !wbEl.q.parentElement.classList.contains("searching");
+      wbEl.q.parentElement.classList.toggle("searching", on);
+      if (on) wbEl.q.focus();
+      else if (wbEl.q.value) { wbEl.q.value = ""; wbDraw(1); }
+    });
     wbEl.mb.addEventListener("click", (e) => { e.stopPropagation(); wbMenu(true); }); // 乗せて開いたあとに押しても閉じない
     // 三本線も、マウスを乗せるだけで開き（0.12秒）、三本線とメニューから外すだけで閉じる（0.3秒）
     let mEnterT = 0, mLeaveT = 0;
@@ -4283,13 +4329,18 @@
     const v = wbMainVideo();
     if (v && !v.paused) { wbPausedV = v; v.pause(); }
     else if (v && v === sbPausedV) { wbPausedV = v; sbPausedV = null; }
+    // v3.42.0: 開く前に、アニメーションなしで場所を決める
+    wbEl.panel.style.transition = "none"; wbFit(); void wbEl.panel.offsetWidth; wbEl.panel.style.transition = "";
+    wbEl.q.parentElement.classList.toggle("searching", !!wbEl.q.value);
     wbEl.panel.classList.add("open"); wbEl.btn.classList.remove("show"); aiBtnShow(false);
+    cancelAnimationFrame(wbFitRaf); wbFitRaf = requestAnimationFrame(wbFollow);
     wbDraw("panel");
     mmLoad(true);
   }
   function wbHide() {
     if (!wbEl || !wbOpen) return;
     wbOpen = false; wbMenu(false); mmMenu(false); mmTip(null); clearTimeout(mmPollT);
+    cancelAnimationFrame(wbFitRaf); wbCover = null;
     wbEl.panel.classList.remove("open");
     try { wbEl.q.blur(); const a = shadow.activeElement; if (a && a.blur) a.blur(); } catch {}
     const v = wbPausedV; wbPausedV = null;
@@ -4297,6 +4348,50 @@
     wbMoveAt = 0; // 閉じたあとはボタンを出しっぱなしにしない（マウスを動かすとまた出る）
     wbCheck();
   }
+  // ---------- v3.42.0: 単語帳を、動画の枠の中で右側に重ねる（動画の大きさは変えない） ----------
+  // 動画の枠のうち、画面に見えている部分。小さすぎるとき（ショートなど）は null（今までどおり画面の上から下まで）
+  function wbFrameRect() {
+    const v = wbMainVideo(), el = (IS_YT && ytPlayer()) || v;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    let top = Math.max(0, r.top);
+    if (IS_YT && !document.fullscreenElement) {
+      const m = document.querySelector("#masthead-container"), mr = m && m.getBoundingClientRect(); // YouTube の上のバーには重ねない
+      if (mr && mr.height && mr.bottom > 0) top = Math.max(top, mr.bottom);
+    }
+    const left = Math.max(0, r.left), right = Math.min(window.innerWidth, r.right), bottom = Math.min(window.innerHeight, r.bottom);
+    if (right - left < 480 || bottom - top < 240) return null;
+    return { left, top, right, width: right - left, height: bottom - top, playerRight: r.right };
+  }
+  function wbFit() {
+    const p = wbEl.panel, f = wbFrameRect();
+    const scr = !!f && (!!document.fullscreenElement || (f.width >= window.innerWidth * .95 && f.height >= window.innerHeight * .95)); // 全画面
+    const w = f ? Math.round(Math.min(346, Math.max(280, f.width * .37))) : 0;
+    p.classList.toggle("fit", !!f);
+    p.classList.toggle("scr", scr);
+    p.classList.toggle("cmp", !!f && (!scr || f.height < 450));
+    p.classList.toggle("tiny", !!f && f.height < 450);
+    const css = f ? { left: Math.round(f.right - w) + "px", top: Math.round(f.top) + "px", width: w + "px", height: Math.round(f.height) + "px" }
+      : { left: "", top: "", width: "", height: "" };
+    for (const k in css) if (p.style[k] !== css[k]) p.style[k] = css[k];
+    if (f) p.style.setProperty("--wbh", Math.round(f.height) + "px");
+    // 字幕をよける量（単語帳が動画に重なっている幅）
+    wbCover = f ? { px: Math.round(w + f.playerRight - f.right), free: f.width - w } : null;
+  }
+  // 開いているあいだは、スクロールや窓の大きさの変化についていく
+  function wbFollow() {
+    if (!wbOpen) return;
+    try { wbFit(); } catch {}
+    wbFitRaf = requestAnimationFrame(wbFollow);
+  }
+  // YouTube の自前の字幕（単語ごとに白くする字幕を出していないとき）も、空いている所の中央へ寄せる
+  let wbCapStyle = null;
+  if (IS_YT) setInterval(() => {
+    const css = wbCover ? "#movie_player .ytp-caption-window-container{transform:translateX(-" + Math.round(wbCover.px / 2) + "px)}" : "";
+    if (!css && !wbCapStyle) return;
+    if (!wbCapStyle) { wbCapStyle = document.createElement("style"); (document.head || document.documentElement).appendChild(wbCapStyle); }
+    if (wbCapStyle.textContent !== css) wbCapStyle.textContent = css;
+  }, 100);
   // いちばん大きく映っている動画が、自分で一時停止されているか
   function wbMainVideo() {
     let best = null, area = 0;
