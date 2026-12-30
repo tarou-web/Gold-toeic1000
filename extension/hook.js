@@ -235,9 +235,27 @@
       }
     } catch {}
   }, 700);
-  // 翻訳の字幕には単語ごとの時刻がないので、文字数の割合で割り振る。長い行は分け、音の説明（[Clear throat] など）は出さない
-  function ytSpread(cues) {
+  // v3.41.2: 日本語を話している進み具合。f（0〜1）の割合まで話し終える時刻を返す関数。間（黙っているところ）では進まない
+  function ytPace(cue, end) {
+    const ws = ((cue && cue[3]) || []).map(([t, w]) => [t, w.replace(/\[[^\]]*\]/g, "").replace(/[\s。、！？!?.,]/g, "").length]).filter((x) => x[1]);
+    if (!ws.length) return null;
+    const spans = ws.map(([t, n], i) => {
+      const nx = ws[i + 1] ? ws[i + 1][0] : end;
+      return [t, Math.max(0, Math.min(nx - t, 0.2 + 0.25 * n)), n];
+    });
+    const total = spans.reduce((s, x) => s + x[2], 0);
+    return (f) => {
+      let left = f * total;
+      for (const [t, d, n] of spans) { if (left < n) return t + d * (left / n); left -= n; }
+      const l = spans[spans.length - 1];
+      return l[0] + l[1];
+    };
+  }
+  // 翻訳の字幕の単語の時刻は仮のものなので、同じ行の日本語を話すペースに合わせて割り振る（日本語の時刻がない行は文字数の割合）。
+  // 長い行は分け、音の説明（[Clear throat] など）は出さない
+  function ytSpread(cues, ja) {
     const out = [];
+    const jaAt = new Map((ja || []).map((c) => [c[0], c]));
     cues.forEach((c, i) => {
       const next = cues[i + 1] ? cues[i + 1][0] : c[1];
       const end = next > c[0] ? Math.min(c[1], next) : c[1];
@@ -246,7 +264,8 @@
       if (!total) return;
       const times = [];
       let at = 0;
-      for (const w of ws) { times.push([c[0] + (end - c[0]) * 0.9 * (at / total), w]); at += w.length + 1; }
+      const pace = ytPace(jaAt.get(c[0]), end);
+      for (const w of ws) { times.push([pace ? pace(at / total) : c[0] + (end - c[0]) * 0.9 * (at / total), w]); at += w.length + 1; }
       let part = [], len = 0;
       const flush = (until) => { if (part.length) out.push([part[0][0], until, part.map((x) => x[1]).join(" "), part]); part = []; len = 0; };
       for (const [t, w] of times) {
@@ -280,7 +299,7 @@
     if (myGen !== gen) return;
     if (!en.length) { ytJaGen = -1; window.postMessage({ __subdict: "jafail" }, "*"); return; }
     window.postMessage({ __subdict: "cues", lang: "ja", cues: ja.map((c) => [c[0], c[1], c[2]]), gen: myGen, fromJa: true }, "*");
-    window.postMessage({ __subdict: "cues", lang: "en", cues: ytSpread(en), gen: myGen, fromJa: true }, "*");
+    window.postMessage({ __subdict: "cues", lang: "en", cues: ytSpread(en, ja), gen: myGen, fromJa: true }, "*");
   }
   function handleTimedtext(url, text) {
     let u;
