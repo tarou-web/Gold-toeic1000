@@ -35,7 +35,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true; // 非同期で返す
   }
   if (msg && msg.type === "translate") {
-    subdictTranslate(msg.text)
+    subdictTranslate(msg.text, msg.sl, msg.tl)
       .then((ja) => sendResponse({ ja }))
       .catch((e) => sendResponse({ error: String(e) }));
     return true;

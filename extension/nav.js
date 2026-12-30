@@ -70,6 +70,7 @@
     cueKeys.clear();
     jaCues.length = 0;
     ytFromJa = false;
+    jaPhrases = [];
     jaKeys.clear();
     offset = 0;
     deltas.length = 0;
@@ -78,6 +79,93 @@
     try { log("reset subtitles for a new title (gen " + curGen + ")"); } catch {}
   }
   const cueKeys = new Set();
+
+  // ---------- v3.41.3: YouTube の日本語の動画。日本語を話している切れ目で短く区切り、区切りごとに英語に訳して出す ----------
+  let jaPhrases = [], jaBusy = false, jaFails = 0, jaWait = 0;
+  const JA_GAP = 0.6, JA_MIN = 8, JA_MAX = 26, JA_HARD = 38;
+  const jaLen = (w) => w.replace(/[\s。、！？!?.,]/g, "").length;
+  const jaDur = (w) => 0.2 + 0.25 * Math.max(1, jaLen(w)); // その単語を話すのにかかる時間の上限（間を含めないため）
+  function jaSplit(list) {
+    const words = [];
+    for (const [s, , t, ws] of list) for (const [at, w] of ws || [[s, t]]) {
+      const x = w.replace(/\[[^\]]*\]/g, "").trim();
+      if (x) words.push([at, x]);
+    }
+    words.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let cur = [], len = 0;
+    words.forEach(([t, w], i) => {
+      cur.push([t, w]); len += w.length;
+      const next = words[i + 1];
+      const gap = next ? next[0] - t - jaDur(w) : Infinity;
+      if (gap > JA_GAP || (/[。！？!?]$/.test(w) && len >= JA_MIN) || (/、$/.test(w) && len >= JA_MAX) || len >= JA_HARD) {
+        const end = next ? Math.min(next[0], t + jaDur(w)) : t + jaDur(w);
+        const text = cur.map((x) => x[1]).join("");
+        if (jaLen(text)) out.push({ start: cur[0][0], end, text, words: cur, done: false });
+        cur = []; len = 0;
+      }
+    });
+    return out;
+  }
+  // 英語の各単語の時刻を、日本語を話すペースに合わせて割り振る（間では進まない）
+  function jaPace(p, english) {
+    const ws = english.split(/\s+/).filter(Boolean);
+    const spans = p.words.map(([t, w], i) => [t, Math.max(0, Math.min((p.words[i + 1] ? p.words[i + 1][0] : p.end) - t, jaDur(w))), jaLen(w)]).filter((x) => x[2]);
+    const total = spans.reduce((s, x) => s + x[2], 0);
+    const all = ws.reduce((s, w) => s + w.length + 1, 0);
+    let at = 0;
+    return ws.map((w) => {
+      let left = (at / all) * total, time = p.start;
+      at += w.length + 1;
+      for (const [t, d, k] of spans) { time = t + d * Math.min(1, left / k); if (left < k) break; left -= k; }
+      return [time, w];
+    });
+  }
+  function jaSetEnglish(p, english) {
+    const t = (english || "").replace(/\s+/g, " ").trim();
+    p.done = true;
+    if (!t || cueKeys.has(p.start.toFixed(2) + "|ja")) return;
+    cueKeys.add(p.start.toFixed(2) + "|ja");
+    cues.push({ start: p.start, end: p.end, norm: norm(t), text: t, words: jaPace(p, t), ja: p.text });
+    cues.sort((a, b) => a.start - b.start);
+    if (!deltas.length) { deltas.push(0); offset = 0; }
+    logCues("en");
+  }
+  const jaTranslate = (text) => new Promise((ok) => {
+    try { chrome.runtime.sendMessage({ type: "translate", text, sl: "ja", tl: "en" }, (r) => ok(chrome.runtime.lastError || !r || r.error ? null : r.ja || null)); }
+    catch { ok(null); }
+  });
+  // いま見ているところから先を、まとめて少しずつ訳す（10分先まで。移動したら、移動した先から）
+  async function jaPump() {
+    if (jaBusy || !jaPhrases.length || Date.now() < jaWait) return;
+    const v = getVideo();
+    const now = v ? v.currentTime : 0;
+    let i = jaPhrases.findIndex((p) => !p.done && p.end >= now - 8 && p.start <= now + 600);
+    if (i < 0) return;
+    const batch = [];
+    for (let size = 0; i < jaPhrases.length && !jaPhrases[i].done && size + jaPhrases[i].text.length <= 300; i++) { batch.push(jaPhrases[i]); size += jaPhrases[i].text.length + 1; }
+    jaBusy = true;
+    const list = jaPhrases;
+    try {
+      const r = await jaTranslate(batch.map((p) => p.text).join("\n"));
+      let parts = r === null ? null : r.split("\n").filter((x) => x.trim());
+      if (parts && parts.length !== batch.length) { // 行の数がずれたら、1つずつ訳す
+        parts = [];
+        for (const p of batch) { const one = await jaTranslate(p.text); if (one === null) break; parts.push(one); }
+        if (!parts.length) parts = null;
+      }
+      if (list !== jaPhrases) return; // 別の動画になった
+      if (!parts) {
+        jaWait = Date.now() + 3000 * ++jaFails;
+        if (jaFails === 3) window.postMessage({ __subdict: "jafail" }, "*");
+        return;
+      }
+      jaFails = 0;
+      parts.forEach((x, k) => jaSetEnglish(batch[k], x));
+      jaWait = Date.now() + 250;
+    } finally { jaBusy = false; }
+  }
+  setInterval(() => { jaPump().catch(() => {}); }, 200);
   // v3.21.1: 日本語字幕が出なかった字幕の記録（診断ログ用。最近30件。表示の動きには使わない）
   const jaMiss = [];
   let lastCueLog = 0, cueLogGen = -1;
@@ -104,6 +192,14 @@
     if (d.__subdict !== "cues" || !Array.isArray(d.cues)) return;
     if (d.fromJa) ytFromJa = true; // v3.41.0: 日本語の動画（英語は翻訳、日本語が元の字幕）
     if (typeof d.gen === "number" && d.gen < curGen) return; // 前の作品のデータは使わない
+    if (d.lang === "jawords") {
+      jaPhrases = jaSplit(d.cues);
+      jaCues.length = 0;
+      for (const p of jaPhrases) jaCues.push({ start: p.start, end: p.end, text: p.text });
+      jaFails = 0; jaWait = 0;
+      logCues("ja");
+      return;
+    }
     if (d.lang === "ja") {
       let addedJa = false;
       for (const [s, en, t] of d.cues) {
@@ -595,7 +691,7 @@
       const lastW = cur && cur.words.length ? cur.words[cur.words.length - 1] : null;
       const gap = lastW ? c.words[0][0] - lastW[0] : 0;
       const sentEnd = lastW && /[.?!]["'”’)]*$/.test(lastW[1]) && cur.chars >= 30;
-      if (!cur || (cur.chars && cur.chars + add > YT_BLOCK_CHARS) || gap > YT_BLOCK_GAP || sentEnd) { cur = { words: [], chars: 0, starts: [], end: 0 }; B.push(cur); }
+      if (!cur || c.ja || cur.ja || (cur.chars && cur.chars + add > YT_BLOCK_CHARS) || gap > YT_BLOCK_GAP || sentEnd) { cur = { words: [], chars: 0, starts: [], end: 0, ja: c.ja }; B.push(cur); }
       cur.words.push(...c.words); cur.chars += add; cur.starts.push(c.start); cur.end = Math.max(cur.end, c.end);
     }
     for (const k of B) k.text = k.words.filter(([, w]) => !isNoise(w)).map(([, w]) => w).join(" ");
@@ -611,23 +707,15 @@
     const best = B[i];
     const last = best.words[best.words.length - 1][0];
     if (t > Math.max(last + 1.2, Math.min(best.end, last + 2.5))) return null; // 話し終えてしばらくたった
-    return { start: best.words[0][0], cueStart: best.starts[0], end: best.end, text: best.text, words: best.words, starts: best.starts,
+    return { start: best.words[0][0], cueStart: best.starts[0], end: best.end, text: best.text, words: best.words, starts: best.starts, ja: best.ja,
       next: B[i + 1] ? B[i + 1].text : "", next2: B[i + 2] ? B[i + 2].text : "" };
   };
   // v3.28.1: いまのまとまりの日本語（YouTube の翻訳。行ごとに同じ時刻のものをつなげる）。v3.28.2 からは機械翻訳が取れなかったときの予備
   window.__subdictYtJa = (t) => {
     const line = window.__subdictYtLine(t);
     if (!line) return null;
+    if (ytFromJa) return { text: line.ja || "", noisy: false };
     const out = [];
-    if (ytFromJa) {
-      // 日本語の動画：このまとまりを話している間の、元の日本語をつなげる（字幕の表示時間は次の行と重なるので、次の行の始まりまでとみなす）
-      const a = line.words[0][0] + 0.05, b = line.words[line.words.length - 1][0];
-      jaCues.forEach((c, i) => {
-        const end = jaCues[i + 1] ? Math.min(c.end, jaCues[i + 1].start) : c.end;
-        if (c.start <= b && end > a) out.push(c.text);
-      });
-      return { text: out.join("").replace(/\[[^\]]*\]/g, "").trim(), noisy: false };
-    }
     for (const st of line.starts) {
       let best = null, bd = 0.3;
       for (const c of jaCues) { const d = Math.abs(c.start - st); if (d < bd) { bd = d; best = c; } }

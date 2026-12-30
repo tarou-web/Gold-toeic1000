@@ -103,12 +103,12 @@ function lemmaCandidates(w) {
 
 // 字幕の文全体を日本語に翻訳
 var subdictSentenceCache = new Map();
-async function subdictTranslate(text) {
-  const key = text.trim();
+async function subdictTranslate(text, sl = "en", tl = "ja") {
+  const key = sl === "en" ? text.trim() : sl + ">" + tl + "|" + text.trim();
   if (subdictSentenceCache.has(key)) return subdictSentenceCache.get(key);
   const url =
-    "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ja&dt=t&q=" +
-    encodeURIComponent(key);
+    `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=` +
+    encodeURIComponent(text.trim());
   const res = await fetch(url);
   if (!res.ok) throw new Error("翻訳 HTTP " + res.status);
   const data = await res.json();
