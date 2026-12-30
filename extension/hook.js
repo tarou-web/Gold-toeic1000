@@ -187,13 +187,20 @@
   //  v3.41.0：日本語の動画は、日本語の自動生成字幕に切り替えて、その翻訳を英語字幕にする（上が英語・下が日本語）
   // =====================================================================
   const ytMain = () => document.getElementById(location.pathname.startsWith("/shorts/") ? "shorts-player" : "movie_player");
-  // 話している言葉が日本語か：自動生成字幕（話している言葉で作られる）が日本語だけのとき
+  // いま流れている音声（音声トラックがない動画は null）
+  function ytAudio() {
+    try { const i = ytMain().getAudioTrack().getLanguageInfo(); return i && i.id && !/^und/.test(i.id) ? i : null; } catch { return null; }
+  }
+  // 話している言葉が日本語か。吹き替えのある動画は自動生成字幕が英語と日本語の両方あるので、
+  // いま流れている音声が「日本語で、自動吹き替えではない」かで決める。音声の情報がない動画は、自動生成字幕が日本語だけかで決める
   function ytIsJaVideo(v) {
     try {
       const pr = ytMain().getPlayerResponse();
       if (v && pr.videoDetails.videoId !== v) return false;
       const asr = pr.captions.playerCaptionsTracklistRenderer.captionTracks.filter((t) => t.kind === "asr");
-      return asr.length > 0 && asr.every((t) => /^ja/.test(t.languageCode));
+      if (!asr.some((t) => /^ja/.test(t.languageCode))) return false;
+      const a = ytAudio();
+      return a ? /^ja/.test(a.id) && !a.isAutoDubbed : asr.every((t) => /^ja/.test(t.languageCode));
     } catch { return false; }
   }
   // 字幕を出している日本語の動画では、日本語の自動生成字幕に切り替える（1本の動画につき1回。そのあと自分で変えた選択はそのまま）
@@ -205,20 +212,21 @@
       if (!/(^|\.)youtube\.com$/.test(location.hostname) || document.documentElement.dataset.subdictOn !== "1") return;
       const p = ytMain();
       const id = p.getVideoData().video_id;
-      if (!id || id === ytSwitched || p.classList.contains("ad-showing")) return;
+      const key = id + "|" + ((ytAudio() || {}).id || "");
+      if (!id || key === ytSwitched || p.classList.contains("ad-showing")) return;
       const cur = p.getOption("captions", "track") || {};
       if (!cur.languageCode) return; // 字幕を消しているときは何もしない
       const list = p.getOption("captions", "tracklist", { includeAsr: true }) || [];
       const tl = cur.translationLanguage && cur.translationLanguage.languageCode;
       if (ytIsJaVideo(id)) {
-        ytSwitched = id;
+        ytSwitched = key;
         if (/^ja/.test(cur.languageCode) && cur.kind === "asr" && !tl) return;
         const t = list.find((x) => x.kind === "asr" && /^ja/.test(x.languageCode)) || { languageCode: "ja", kind: "asr", vss_id: "a.ja" };
         p.setOption("captions", "track", t);
         ytForced(true);
         hlog("japanese video: switched to ja asr");
       } else if (p.getPlayerResponse().videoDetails.videoId === id) {
-        ytSwitched = id;
+        ytSwitched = key;
         // こちらで日本語に変えたあとの、日本語でない動画では英語に戻す
         if (ytForced() && /^ja/.test(tl || cur.languageCode)) {
           const t = list.find((x) => /^en/.test(x.languageCode) && x.kind !== "asr") || list.find((x) => /^en/.test(x.languageCode));
@@ -227,16 +235,28 @@
       }
     } catch {}
   }, 700);
-  // 翻訳の字幕には単語ごとの時刻がないので、文字数の割合で割り振る
+  // 翻訳の字幕には単語ごとの時刻がないので、文字数の割合で割り振る。長い行は分け、音の説明（[Clear throat] など）は出さない
   function ytSpread(cues) {
-    return cues.map((c, i) => {
+    const out = [];
+    cues.forEach((c, i) => {
       const next = cues[i + 1] ? cues[i + 1][0] : c[1];
       const end = next > c[0] ? Math.min(c[1], next) : c[1];
-      const ws = c[2].split(/\s+/).filter(Boolean);
-      const total = ws.reduce((n, w) => n + w.length + 1, 0) || 1;
+      const ws = c[2].replace(/\[[^\]]*\]/g, " ").replace(/^[\s.,!?]+/, "").split(/\s+/).filter(Boolean);
+      const total = ws.reduce((n, w) => n + w.length + 1, 0);
+      if (!total) return;
+      const times = [];
       let at = 0;
-      return [c[0], end, c[2], ws.map((w) => { const t = c[0] + (end - c[0]) * 0.9 * (at / total); at += w.length + 1; return [t, w]; })];
+      for (const w of ws) { times.push([c[0] + (end - c[0]) * 0.9 * (at / total), w]); at += w.length + 1; }
+      let part = [], len = 0;
+      const flush = (until) => { if (part.length) out.push([part[0][0], until, part.map((x) => x[1]).join(" "), part]); part = []; len = 0; };
+      for (const [t, w] of times) {
+        if (len && len + w.length > 70) flush(t);
+        part.push([t, w]); len += w.length + 1;
+        if (len >= 40 && /[.?!]["'”’)]*$/.test(w)) flush(Math.min(end, t + 1));
+      }
+      flush(end);
     });
+    return out;
   }
   let ytJaMode = "", ytJaGen = -1, ytPosted = "";
   async function ytFromJa(u, cues) {

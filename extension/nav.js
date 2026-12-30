@@ -620,9 +620,12 @@
     if (!line) return null;
     const out = [];
     if (ytFromJa) {
-      // 日本語の動画：このまとまりの時間に話している、元の日本語をつなげる
-      const a = line.starts[0] - 0.2, b = line.starts[line.starts.length - 1] + 0.2;
-      for (const c of jaCues) if (c.start >= a && c.start <= b) out.push(c.text);
+      // 日本語の動画：このまとまりを話している間の、元の日本語をつなげる（字幕の表示時間は次の行と重なるので、次の行の始まりまでとみなす）
+      const a = line.words[0][0] + 0.05, b = line.words[line.words.length - 1][0];
+      jaCues.forEach((c, i) => {
+        const end = jaCues[i + 1] ? Math.min(c.end, jaCues[i + 1].start) : c.end;
+        if (c.start <= b && end > a) out.push(c.text);
+      });
       return { text: out.join("").replace(/\[[^\]]*\]/g, "").trim(), noisy: false };
     }
     for (const st of line.starts) {
