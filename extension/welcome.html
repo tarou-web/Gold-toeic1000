@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>SubBleat：日本語の翻訳</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: #0f1115; color: #eee; font-family: -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
+  main { margin: 32px auto; width: 520px; max-width: calc(100% - 32px); box-sizing: border-box; background: #1c1f26; border: 1px solid #3a3f4b; border-radius: 14px; padding: 26px 28px; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; }
+  .brand img { width: 36px; height: 36px; }
+  h2 { margin: 18px 0 6px; font-size: 21px; line-height: 1.4; color: #fff; }
+  p { margin: 0; font-size: 14px; line-height: 1.7; color: #c9ced6; }
+  .ex { margin-top: 14px; background: #15181e; border: 1px solid #2c313c; border-radius: 8px; padding: 10px 14px; }
+  .ex div { display: flex; gap: 10px; align-items: baseline; margin-top: 6px; font-size: 14px; color: #8f98a8; }
+  .ex span { flex: none; width: 76px; font-size: 11px; }
+  .ex .ja { color: #fff; } .ex .ja span { color: #8f98a8; } .ex .ai { color: #b9e86a; }
+  .info { margin-top: 12px; font-size: 12px; color: #9aa4b5; }
+  button { font: inherit; cursor: pointer; border: 0; width: 100%; transition: filter .12s, transform .1s; }
+  button:active { transform: scale(.98); }
+  .go { margin-top: 18px; background: #8cc63f; color: #0f3d24; font-weight: 700; font-size: 15px; border-radius: 8px; padding: 12px; }
+  .go:hover { filter: brightness(1.08); }
+  .later { margin-top: 10px; background: none; color: #9aa4b5; font-size: 13px; }
+  .bar { margin-top: 18px; height: 10px; background: #0f1115; border: 1px solid #2c313c; border-radius: 999px; overflow: hidden; }
+  .bar i { display: block; width: 0; height: 100%; background: #8cc63f; transition: width .3s; }
+  .pc { display: flex; margin-top: 6px; font-size: 12px; color: #9aa4b5; }
+  .pc b { margin-left: auto; color: #b9e86a; }
+  #err { margin-top: 10px; font-size: 13px; color: #ff9d90; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="icons/icon128.png" alt="">SubBleat</div>
+  <section id="intro" hidden>
+    <h2>日本語の動画の英語を、もっと自然に</h2>
+    <p>YouTube の日本語の動画で出る英語字幕を、Chrome の AI で訳せます。</p>
+    <div class="ex">
+      <div class="ja"><span>日本語</span>これ、家でもできんじゃん。</div>
+      <div><span>今の翻訳</span>You can't do this at home.</div>
+      <div class="ai"><span>AI の翻訳</span>You can do this at home too!</div>
+    </div>
+    <p class="info">約4GB・無料。このパソコンの中で動きます。<br>Wi-Fi などの定額の通信で、空き容量が22GB以上あるときに始めてください。</p>
+    <button class="go" id="go">ダウンロードする（約4GB）</button>
+    <button class="later" id="later">あとで（今の翻訳のまま使う）</button>
+    <div id="err"></div>
+  </section>
+  <section id="loading" hidden>
+    <h2>ダウンロードしています</h2>
+    <p>終わるまで、このページを開いたままにしてください。動画は別のタブで見られます。</p>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="pc"><span>ダウンロード中</span><b id="pct">0%</b></div>
+  </section>
+  <section id="done" hidden>
+    <h2>準備できました</h2>
+    <p>次に開く日本語の動画から、AI の翻訳を使います。このページは閉じて大丈夫です。</p>
+    <button class="go close">閉じる</button>
+  </section>
+  <section id="none" hidden>
+    <h2>このパソコンでは使えません</h2>
+    <p>Chrome の AI に必要な条件を満たしていないようです。翻訳は今までどおり使えます。</p>
+    <button class="go close">閉じる</button>
+  </section>
+</main>
+<script src="tr-common.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

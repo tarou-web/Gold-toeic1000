@@ -362,3 +362,19 @@ mm("mmCheck").addEventListener("click", async () => {
   chrome.storage.sync.get({ syncML: "normal" }, (r) => { el.value = r.syncML; });
   el.addEventListener("change", () => chrome.storage.sync.set({ syncML: el.value }));
 })();
+
+// v3.43.0: 日本語の翻訳に使う Chrome 内蔵の AI の状態
+trAvailability().then(async (a) => {
+  if (a === "unavailable") return; // 使えないパソコンでは何も出さない
+  document.getElementById("tr").hidden = false;
+  const msg = document.getElementById("trMsg"), go = document.getElementById("trGo");
+  if (a === "available") {
+    const { trLast } = await chrome.storage.local.get({ trLast: null });
+    msg.textContent = trLast && !trLast.ok ? "前回は使えなかったので、今までの翻訳にしました（" + trLast.error + "）" : "使っています。日本語の動画の英語を AI で訳します。";
+    return;
+  }
+  msg.textContent = a === "downloading" ? "ダウンロード中です。" : "日本語の動画の英語が、もっと自然になります。約4GB・無料。";
+  go.textContent = a === "downloading" ? "進み具合を見る" : "ダウンロードする";
+  go.hidden = false;
+  go.addEventListener("click", () => { chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }); window.close(); });
+});

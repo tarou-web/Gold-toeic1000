@@ -35,8 +35,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true; // 非同期で返す
   }
   if (msg && msg.type === "translate") {
-    subdictTranslate(msg.text, msg.sl, msg.tl)
-      .then((ja) => sendResponse({ ja }))
+    // v3.43.0: 日本語の動画の先の行は、Chrome 内蔵の AI で訳す。使えない・失敗したときは Google 翻訳
+    (async () => {
+      if (msg.ai) {
+        const en = await aiLines(msg);
+        if (en) return { ja: en.join("\n"), ai: true };
+      }
+      return { ja: await subdictTranslate(msg.text, msg.sl, msg.tl), ai: false };
+    })()
+      .then(sendResponse)
       .catch((e) => sendResponse({ error: String(e) }));
     return true;
   }
@@ -201,4 +208,30 @@ chrome.runtime.onConnect.addListener((port) => {
       onError: (e) => post({ t: "error", ...e })
     }).catch((e) => post({ t: "error", msg: String(e && e.message || e) }));
   });
+});
+
+// ---------- v3.43.0: Chrome 内蔵の AI（中身は tr-offscreen.js） ----------
+async function askTr(m) {
+  await ensureOffscreen();
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r({ error: "timeout" }), 25000); });
+  try { return await Promise.race([chrome.runtime.sendMessage({ target: "trans", ...m }), late]); } finally { clearTimeout(timer); }
+}
+async function aiLines(msg) {
+  try {
+    const lines = msg.text.split("\n");
+    const r = await askTr({ type: "translate", lines, prev: msg.prev, title: msg.title });
+    const ok = !!(r && r.lines && r.lines.length === lines.length);
+    // 設定画面に出すために、最後の結果を覚えておく
+    if (ok || (r && r.error)) chrome.storage.local.set({ trLast: { ok, error: ok ? "" : r.error, at: Date.now() } });
+    return ok ? r.lines : null;
+  } catch { return null; }
+}
+// 入れた直後だけ、内蔵 AI が使えるのにモデルがまだ無いパソコンでは案内ページを開く
+chrome.runtime.onInstalled.addListener(async (d) => {
+  if (d.reason !== "install") return;
+  try {
+    const r = await askTr({ type: "status" });
+    if (r && (r.status === "downloadable" || r.status === "downloading")) chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  } catch {}
 });

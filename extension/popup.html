@@ -63,6 +63,11 @@
     <small id="aiUse"></small>
     <small id="aiMsg" style="margin-top:2px"></small>
   </div>
+  <div id="tr" hidden style="margin:0 0 10px;padding:8px;border:1px solid #3a3f4b;border-radius:8px">
+    <div style="font-weight:600">日本語の翻訳（Chrome の AI）</div>
+    <small id="trMsg"></small>
+    <button id="trGo" hidden style="width:100%;margin-top:6px;padding:6px;border:0;border-radius:8px;background:#8cc63f;color:#0f3d24;font-weight:700;cursor:pointer">ダウンロードする</button>
+  </div>
   <label><input type="checkbox" id="enabled"> <span>有効にする</span></label>
   <label><input type="checkbox" id="pauseOnHover"> <span>字幕にマウスを乗せている間は動画を一時停止<small>字幕から離れるとすぐ再生を再開します</small></span></label>
   <label><input type="checkbox" id="arrowNav"> <span>← → キーで前／次の字幕へ移動<small>オフにするとDisney+本来の10秒移動に戻ります</small></span></label>
@@ -109,6 +114,7 @@
   <div id="replayMsg" style="font-size:12px;color:#9aa4b5;margin-top:4px"></div>
   <button id="saveTrain" style="width:100%;margin-top:6px;padding:6px;border:1px solid #3a3f4b;border-radius:8px;background:#262a33;color:#ccc;font-size:12px;cursor:pointer">学習用の記録をファイルに保存 <span id="trainCount"></span></button>
   <div style="display:flex;gap:6px;margin-top:4px"><small id="trainMsg" style="flex:1;color:#9aa4b5">音声を使って見ると、自動でたまります（ページを開き直しても消えません）</small><button id="clearTrain" style="flex:none;padding:2px 8px;border:0;border-radius:6px;background:#3a3f4b;color:#ddd;font-size:11px;cursor:pointer">消す</button></div>
+  <script src="tr-common.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

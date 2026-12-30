@@ -175,10 +175,30 @@
     if (!deltas.length) { deltas.push(0); offset = 0; }
     logCues("en");
   }
-  const jaTranslate = (text) => new Promise((ok) => {
-    try { chrome.runtime.sendMessage({ type: "translate", text, sl: "ja", tl: "en" }, (r) => ok(chrome.runtime.lastError || !r || r.error ? null : r.ja || null)); }
+  // extra.ai があれば Chrome 内蔵の AI に頼む（使えないときは background.js が Google 翻訳にして ai:false を返す）
+  const jaTranslate = (text, extra) => new Promise((ok) => {
+    try { chrome.runtime.sendMessage({ type: "translate", text, sl: "ja", tl: "en", ...extra }, (r) => ok(chrome.runtime.lastError || !r || r.error || !r.ja ? null : r)); }
     catch { ok(null); }
   });
+  // v3.43.0: すぐ要る行（8秒以内）は速い Google 翻訳、その先の行は AI で少しずつ訳しておく
+  const JA_SOON = 8, JA_AI_LINES = 4;
+  let aiBusy = false, aiOffUntil = 0;
+  async function jaAiPump(list, from, now) {
+    if (aiBusy || Date.now() < aiOffUntil) return;
+    const i = list.findIndex((p, k) => k >= from && !p.done && !p.busy && p.start >= now + JA_SOON && p.start <= now + 180);
+    if (i < 0) return;
+    const batch = [];
+    for (let k = i; k < list.length && batch.length < JA_AI_LINES && !list[k].done && !list[k].busy; k++) batch.push(list[k]);
+    aiBusy = true;
+    for (const p of batch) { p.busy = true; p.text = jaFix(p.text, document.title); }
+    try {
+      const r = await jaTranslate(batch.map((p) => p.text).join("\n"), { ai: true, prev: list.slice(Math.max(0, i - 2), i).map((p) => p.text), title: document.title.replace(/ - YouTube$/, "") });
+      if (!r || !r.ai) aiOffUntil = Date.now() + 60000; // 使えないパソコン・失敗：しばらく Google 翻訳だけにする
+      if (list !== jaPhrases || !r) return;
+      const parts = r.ja.split("\n").filter((x) => x.trim());
+      if (parts.length === batch.length) parts.forEach((x, k) => { if (!batch[k].done) jaSetEnglish(batch[k], x); });
+    } finally { for (const p of batch) p.busy = false; aiBusy = false; }
+  }
   // 自動字幕は、イクラ（魚の卵）などをひらがなで書くことがあり、翻訳が別の意味（いくら＝値段）になる。
   // 動画のタイトルにカタカナで書かれた言葉（3文字以上。2文字は別の言葉の一部になりやすい）がひらがなで出てきたら、カタカナに直す
   function jaFix(text, title) {
@@ -197,22 +217,28 @@
   }
   // いま見ているところから先を、まとめて少しずつ訳す（10分先まで。移動したら、移動した先から）
   async function jaPump() {
-    if (jaBusy || !jaPhrases.length || Date.now() < jaWait) return;
+    if (!jaPhrases.length) return;
     const v = getVideo();
     const now = v ? v.currentTime : 0;
-    let i = jaPhrases.findIndex((p) => !p.done && p.end >= now - 8 && p.start <= now + 600);
+    const first = jaPhrases.findIndex((p) => !p.done && p.end >= now - 8);
+    if (first >= 0) jaAiPump(jaPhrases, first, now).catch(() => {});
+    if (jaBusy || Date.now() < jaWait) return;
+    // AI が使えるあいだは、Google 翻訳はすぐ要る行だけ
+    const horizon = Date.now() < aiOffUntil ? 600 : JA_SOON;
+    const free = (p) => !p.busy || p.start <= now + 3; // AI が間に合いそうにない行は Google 翻訳で出す
+    let i = jaPhrases.findIndex((p) => !p.done && free(p) && p.end >= now - 8 && p.start <= now + horizon);
     if (i < 0) return;
     const batch = [];
-    for (let size = 0; i < jaPhrases.length && !jaPhrases[i].done && size + jaPhrases[i].text.length <= 300; i++) { batch.push(jaPhrases[i]); size += jaPhrases[i].text.length + 1; }
+    for (let size = 0; i < jaPhrases.length && !jaPhrases[i].done && free(jaPhrases[i]) && jaPhrases[i].start <= now + horizon && size + jaPhrases[i].text.length <= 300; i++) { batch.push(jaPhrases[i]); size += jaPhrases[i].text.length + 1; }
     jaBusy = true;
     const list = jaPhrases;
     for (const p of batch) p.text = jaFix(p.text, document.title);
     try {
       const r = await jaTranslate(batch.map((p) => p.text).join("\n"));
-      let parts = r === null ? null : r.split("\n").filter((x) => x.trim());
+      let parts = r === null ? null : r.ja.split("\n").filter((x) => x.trim());
       if (parts && parts.length !== batch.length) { // 行の数がずれたら、1つずつ訳す
         parts = [];
-        for (const p of batch) { const one = await jaTranslate(p.text); if (one === null) break; parts.push(one); }
+        for (const p of batch) { const one = await jaTranslate(p.text); if (one === null) break; parts.push(one.ja); }
         if (!parts.length) parts = null;
       }
       if (list !== jaPhrases) return; // 別の動画になった
