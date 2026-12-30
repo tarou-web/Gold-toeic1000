@@ -183,6 +183,85 @@
     const urlId = new URLSearchParams(location.search).get("v") || (location.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/) || [])[1];
     return urlId !== v && idOf("movie_player") !== v && idOf("shorts-player") !== v;
   }
+  // =====================================================================
+  //  v3.41.0：日本語の動画は、日本語の自動生成字幕に切り替えて、その翻訳を英語字幕にする（上が英語・下が日本語）
+  // =====================================================================
+  const ytMain = () => document.getElementById(location.pathname.startsWith("/shorts/") ? "shorts-player" : "movie_player");
+  // 話している言葉が日本語か：自動生成字幕（話している言葉で作られる）が日本語だけのとき
+  function ytIsJaVideo(v) {
+    try {
+      const pr = ytMain().getPlayerResponse();
+      if (v && pr.videoDetails.videoId !== v) return false;
+      const asr = pr.captions.playerCaptionsTracklistRenderer.captionTracks.filter((t) => t.kind === "asr");
+      return asr.length > 0 && asr.every((t) => /^ja/.test(t.languageCode));
+    } catch { return false; }
+  }
+  // 字幕を出している日本語の動画では、日本語の自動生成字幕に切り替える（1本の動画につき1回。そのあと自分で変えた選択はそのまま）
+  let ytSwitched = "";
+  // こちらで日本語に変えたかどうかは、読み込み直しても覚えておく
+  const ytForced = (val) => { try { if (val === undefined) return localStorage.getItem("__sbYtJa") === "1"; localStorage.setItem("__sbYtJa", val ? "1" : "0"); } catch {} return false; };
+  setInterval(() => {
+    try {
+      if (!/(^|\.)youtube\.com$/.test(location.hostname) || document.documentElement.dataset.subdictOn !== "1") return;
+      const p = ytMain();
+      const id = p.getVideoData().video_id;
+      if (!id || id === ytSwitched || p.classList.contains("ad-showing")) return;
+      const cur = p.getOption("captions", "track") || {};
+      if (!cur.languageCode) return; // 字幕を消しているときは何もしない
+      const list = p.getOption("captions", "tracklist", { includeAsr: true }) || [];
+      const tl = cur.translationLanguage && cur.translationLanguage.languageCode;
+      if (ytIsJaVideo(id)) {
+        ytSwitched = id;
+        if (/^ja/.test(cur.languageCode) && cur.kind === "asr" && !tl) return;
+        const t = list.find((x) => x.kind === "asr" && /^ja/.test(x.languageCode)) || { languageCode: "ja", kind: "asr", vss_id: "a.ja" };
+        p.setOption("captions", "track", t);
+        ytForced(true);
+        hlog("japanese video: switched to ja asr");
+      } else if (p.getPlayerResponse().videoDetails.videoId === id) {
+        ytSwitched = id;
+        // こちらで日本語に変えたあとの、日本語でない動画では英語に戻す
+        if (ytForced() && /^ja/.test(tl || cur.languageCode)) {
+          const t = list.find((x) => /^en/.test(x.languageCode) && x.kind !== "asr") || list.find((x) => /^en/.test(x.languageCode));
+          if (t) { p.setOption("captions", "track", t); ytForced(false); }
+        }
+      }
+    } catch {}
+  }, 700);
+  // 翻訳の字幕には単語ごとの時刻がないので、文字数の割合で割り振る
+  function ytSpread(cues) {
+    return cues.map((c, i) => {
+      const next = cues[i + 1] ? cues[i + 1][0] : c[1];
+      const end = next > c[0] ? Math.min(c[1], next) : c[1];
+      const ws = c[2].split(/\s+/).filter(Boolean);
+      const total = ws.reduce((n, w) => n + w.length + 1, 0) || 1;
+      let at = 0;
+      return [c[0], end, c[2], ws.map((w) => { const t = c[0] + (end - c[0]) * 0.9 * (at / total); at += w.length + 1; return [t, w]; })];
+    });
+  }
+  let ytJaMode = "", ytJaGen = -1, ytPosted = "";
+  async function ytFromJa(u, cues) {
+    if (ytJaGen === gen) return;
+    const myGen = ytJaGen = gen;
+    const get = async (tlang) => {
+      if ((u.searchParams.get("tlang") || "") === tlang) return cues;
+      const h = new URL(u);
+      if (tlang) h.searchParams.set("tlang", tlang); else h.searchParams.delete("tlang");
+      for (let i = 0; i < 3; i++) {
+        try {
+          const r = await origFetch(h.href, { credentials: "include" });
+          if (r.ok) { const c = parseTimedtext(await r.text()); if (c.length) return c; }
+          hlog("ja video: " + (tlang || "ja") + " HTTP " + r.status);
+        } catch (e) { hlog("ja video: " + e.message); }
+        await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+      }
+      return [];
+    };
+    const ja = await get(""), en = await get("en");
+    if (myGen !== gen) return;
+    if (!en.length) { ytJaGen = -1; window.postMessage({ __subdict: "jafail" }, "*"); return; }
+    window.postMessage({ __subdict: "cues", lang: "ja", cues: ja.map((c) => [c[0], c[1], c[2]]), gen: myGen, fromJa: true }, "*");
+    window.postMessage({ __subdict: "cues", lang: "en", cues: ytSpread(en), gen: myGen, fromJa: true }, "*");
+  }
   function handleTimedtext(url, text) {
     let u;
     try { u = new URL(url); } catch { return; }
@@ -197,12 +276,21 @@
     let cues;
     try { cues = parseTimedtext(text); } catch { return; }
     if (!cues.length) return;
+    // v3.41.0: 日本語の動画の日本語自動生成字幕（翻訳して表示しているときも）
+    const mode = /^ja/.test(u.searchParams.get("lang") || "") && u.searchParams.get("kind") === "asr" && ytIsJaVideo(v) ? "ja:" + v : "";
+    if (mode !== ytJaMode) {
+      // 同じ動画でふつうの字幕と切り替わったら、前の字幕を捨てる
+      if (ytJaMode.endsWith(":" + v) || (mode && ytPosted === v)) { gen++; window.postMessage({ __subdict: "reset", gen }, "*"); }
+      ytJaMode = mode;
+    }
+    if (mode) { ytFromJa(u, cues); return; }
     const lang = (u.searchParams.get("tlang") || u.searchParams.get("lang") || "").toLowerCase();
     const isJa = /^ja/.test(lang) || isJapanese(cues);
     // 英語・日本語以外の字幕（ほかの言語の吹き替えなど）は使わない
     const latin = cues.filter((c) => /[A-Za-z]{2}/.test(c[2])).length / cues.length;
     const isEn = (/^en/.test(lang) || (!lang && latin > 0.8)) && latin > 0.6;
     if (!isJa && !isEn) return;
+    ytPosted = v;
     post(cues, isJa ? "ja" : "en");
     // 英語の字幕を読んだら、日本語も取ってくる（人が作った日本語字幕があればそれ、なければ自動翻訳）
     if (isEn && !ytJaTried.has(v)) {

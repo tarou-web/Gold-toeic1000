@@ -69,7 +69,7 @@
     ytOvKey = key;
     if (same) { ytOv.firstChild.style.fontSize = fs + "px"; sbYtPlace(r); return; }
     // v3.28.2: 次のまとまりの日本語訳を先に頼んでおく（出たときにすぐ訳が出るように）
-    if (line && settings.showJaSub) for (const nx of [line.text, line.next, line.next2]) if (nx) { try { getSentence(nx).catch(() => {}); } catch {} }
+    if (line && settings.showJaSub && !(window.__subdictYtFromJa && window.__subdictYtFromJa())) for (const nx of [line.text, line.next, line.next2]) if (nx) { try { getSentence(nx).catch(() => {}); } catch {} }
     sbYtPlace(r);
     if (!line) { ytOv.textContent = ""; ytOv.__times = null; return; }
     // 1行を1つの文字のかたまりにする（1文字の単語 I・a も字幕として数えられるように）。単語の時刻は文字の位置で覚える
@@ -413,7 +413,10 @@
   if (IS_YT) {
     // v3.40.1: YouTube の字幕は再生バーが出ると上がるので、ずっと同じ高さ（バーに重ならない高さ）にする（オフのあいだは YouTube のまま）
     let capStyle = null;
+    // v3.41.0: 日本語の動画の切り替え（ページ側の hook.js）に、オン・オフを伝える
+    window.addEventListener("message", (e) => { if (e.source === window && e.data && e.data.__subdict === "jafail" && settings.enabled) sdToast("英語の字幕を取れませんでした（少し待って、字幕をオフ→オンしてください）", 4000); });
     setInterval(() => {
+      document.documentElement.dataset.subdictOn = settings.enabled && settingsLoaded ? "1" : "0";
       if (settings.enabled && settingsLoaded && !capStyle) {
         capStyle = document.createElement("style");
         capStyle.textContent = "#movie_player:not(.ytp-player-minimized) .caption-window.ytp-caption-window-bottom{bottom:max(60px,10%)!important;margin-bottom:0!important}";
@@ -2145,6 +2148,12 @@
     jaNodes = currentEnglishNodes();
     jaSrc = jaNodes.map((n) => n.nodeValue.trim()).join(" ");
     const src = jaNodes.map((n) => n.nodeValue.trim()).filter(Boolean).join(" ");
+    // v3.41.0: 日本語の動画は、下に元の日本語を出す（英語を訳し直さない）
+    if (ytOverlayOn() && window.__subdictYtFromJa && window.__subdictYtFromJa()) {
+      let yj = null;
+      try { const v0 = sVid(); yj = v0 && window.__subdictYtJa(v0.currentTime); } catch {}
+      jaText2 = ""; machineSrc = ""; jaText = src && yj ? yj.text : ""; drawJa(); return;
+    }
     if (settings.jaMachine) {
       // 機械翻訳だけ：いま画面に出ている英語の文をそのまま日本語に訳す（かならず英語と同じ内容になる）
       jaText2 = "";

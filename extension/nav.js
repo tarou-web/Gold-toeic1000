@@ -59,6 +59,8 @@
   // ---------- 字幕の時刻データ ----------
   let cues = []; // { start, end, norm }
   const jaCues = []; // 日本語字幕 { start, end, text }
+  let ytFromJa = false; // v3.41.0
+  window.__subdictYtFromJa = () => ytFromJa;
   const jaKeys = new Set();
   let curGen = 0;
   // 別の作品を開いたら、前の作品の字幕データと時刻合わせを全部捨てる
@@ -67,6 +69,7 @@
     cues = [];
     cueKeys.clear();
     jaCues.length = 0;
+    ytFromJa = false;
     jaKeys.clear();
     offset = 0;
     deltas.length = 0;
@@ -99,6 +102,7 @@
     if (d.__subdict === "reset") { resetCues(d.gen); return; }
     if (d.__subdict === "log" && typeof d.m === "string") { log(d.m.slice(0, 200)); return; }
     if (d.__subdict !== "cues" || !Array.isArray(d.cues)) return;
+    if (d.fromJa) ytFromJa = true; // v3.41.0: 日本語の動画（英語は翻訳、日本語が元の字幕）
     if (typeof d.gen === "number" && d.gen < curGen) return; // 前の作品のデータは使わない
     if (d.lang === "ja") {
       let addedJa = false;
@@ -615,6 +619,12 @@
     const line = window.__subdictYtLine(t);
     if (!line) return null;
     const out = [];
+    if (ytFromJa) {
+      // 日本語の動画：このまとまりの時間に話している、元の日本語をつなげる
+      const a = line.starts[0] - 0.2, b = line.starts[line.starts.length - 1] + 0.2;
+      for (const c of jaCues) if (c.start >= a && c.start <= b) out.push(c.text);
+      return { text: out.join("").replace(/\[[^\]]*\]/g, "").trim(), noisy: false };
+    }
     for (const st of line.starts) {
       let best = null, bd = 0.3;
       for (const c of jaCues) { const d = Math.abs(c.start - st); if (d < bd) { bd = d; best = c; } }
